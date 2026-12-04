@@ -1,0 +1,19 @@
+[package]
+name = "croft-cli"
+description = "The croft command: mcp, action, serve, open"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+croft-protocol = { path = "../croft-protocol" }
+
+[[bin]]
+name = "croft"
+path = "src/main.rs"

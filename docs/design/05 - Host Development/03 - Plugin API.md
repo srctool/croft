@@ -1,0 +1,89 @@
+---
+tags: [croft, host-development, api]
+status: seedling
+---
+<!-- Generated from the Croft design notes by scripts/sync-design-docs.py. Edit the notes, not this file. -->
+
+# 03 - Plugin API
+
+The reference for **plugin API v0**: what views and sidecars can call, the events they get, and the rules. It's published first (in `croft-protocol` and both SDKs) so the host and every sprout build against the same contract (ADR-44). Concepts: [Plugin Model](../01%20-%20Foundations/03%20-%20Plugin%20Model.md), [Projects and Events](../01%20-%20Foundations/04%20-%20Projects%20and%20Events.md).
+
+## Transport
+
+| From | Transport | Notes |
+|---|---|---|
+| A view | `postMessage` to the shell bridge, through `@srctool/sprout` | request `{ id, method, params }`, response `{ id, result \| error }`, notifications without `id` |
+| A sidecar | JSON-RPC 2.0 over stdio, `Content-Length` framing (like LSP), through `srctool-sprout` | the host is the client for sidecar methods and the server for API methods |
+
+Same method names and schemas on both. Every request can be cancelled with `$/cancelRequest { id }`; long ones report `$/progress { token, value }`.
+
+## Handshake
+
+| Step | |
+|---|---|
+| `initialize` (host → sidecar, or the view's first call) | `{ apiVersion, sprout: { id, version }, field: { id }, device: { id }, locale, theme }` → `{ capabilities }` |
+| `initialized` | notification; the sprout may now call the API |
+| `shutdown` / `exit` | host → sidecar before stopping it |
+
+The host refuses a sprout whose `api` range it can't serve.
+
+## Namespaces (v0)
+
+| Namespace | Methods | Notes |
+|---|---|---|
+| `commands` | `register(id, title)`, `execute(id, args)` | commands declared in the manifest are registered for you |
+| `projects` | `list()`, `active()`, `roots(projectId)`, `selection()`, `setSelection()`, `addKind()` | read-mostly; host owns projects |
+| `events` | `subscribe(topic)`, `unsubscribe()`, `publish(topic, payload)` | topics namespaced by sprout id, schemas in manifest |
+| `fs` | `read`, `write`, `list`, `stat`, `delete` (to trash), `rename`, `watch`, `streamUrl(path)` | URIs, scoped by permissions; `streamUrl` supports ranges |
+| `process` | `spawn({ command, args, cwd, env })`, `write`, `kill`, events `output`, `exit` | named executables only; cleaned environment |
+| `terminal` | `open({ cwd, shell?, name? })`, `write`, `resize`, `close`, events `data`, `exit` | PTY; needs `terminal` |
+| `http` | `request({ method, url, headers, body, timeoutMs, … })`, `cancel` | per-host approval (`user-approved`) or named hosts |
+| `secrets` | `get(name)`, `set(name, value)`, `delete(name)` | per sprout and field |
+| `ui` | `notify`, `quickPick`, `input`, `confirm`, `progress`, `badge`, `statusItem` | rendered by the shell in Croft's look |
+| `settings` | `get(key)`, `onChange` | the sprout's own schema |
+| `storage` | `path()`, `cachePath()`, `usage()` | private folders |
+| `lifecycle` | events `hidden`, `shown`, `saveState` (request), `restoreState` | freeze and restore |
+| `tools` | `ensure(toolId, version)` → `{ path }` | on-demand tools in the tool cache |
+| `jobs` | `start(title)` → token, `update`, `finish`, event `cancel` | shown in the status bar |
+| `streams` | `open(kind)` → `streamId`, `write`, `close` | binary data between sidecar and view |
+| `openers` | `open(uri, { preferSprout? })` | resources and openers |
+| `providers` | `call(interface, method, params)`, `available(interface)` | calls another sprout through an interface |
+| `menus`, `switchers` | `setItems(switcherId, items)`, `setCurrent(switcherId, itemId)` | items for switchers (ADR-50) |
+| `companions` | `show(viewId)`, `hide(viewId)` | companion area (ADR-52) |
+| `integrations` | `available(interface)`, event `changed` | ADR-53 |
+| `mcp` | tool calls arrive as `mcp.call(tool, input)` requests to the sprout | tools declared in the manifest |
+
+Full schemas: `croft-protocol/schema/api/*.json`, generated into Rust and TypeScript types.
+
+## Host events
+
+| Topic | Payload |
+|---|---|
+| `project.opened`, `project.closed`, `project.activated` | project |
+| `sprout.focused`, `sprout.hidden` | sprout id |
+| `field.switched` | field id |
+| `selection.changed` | selection |
+| `fs.changed` | `{ root, paths, kind }`; `fs.rescan` after overflow or wake |
+| `theme.changed` | tokens |
+| `keymap.changed` | bindings for the sprout's commands |
+
+## Manifest keys (summary)
+
+`id`, `name`, `version`, `api`, `license`, `icon`, `[updates]`, `[[parts]]` (id, required, default, os, memory), `[interfaces]` (provides, requires, recommends), `[scope] state`, `[sidecar]` (command per target, keepAlive), `[permissions]`, `[[contributes.*]]`: workbench, views, viewTypes, commands, menus, keybindings, switchers, companions, openers, statusItems, fileTree, startActions, settings, contextActions, providers, mcpTools, systemActions, integrations. Validated by `sprout validate`.
+
+## Errors
+
+| Code | Meaning |
+|---|---|
+| `-32700…-32600` | JSON-RPC's own |
+| `-32000` | permission denied |
+| `-32001` | cancelled |
+| `-32002` | not found |
+| `-32003` | conflict |
+| `-32004` | not available (interface without a provider, part off) |
+| `-32005` | API version too old for this method |
+| `-32010…-32099` | the sprout's own |
+
+## Versioning
+
+SemVer. v0 may break between minor versions until 1.0 (L9), always with a changelog entry in `croft-protocol` before any track uses it. From 1.0, additive within a major; deprecations announced one major ahead.

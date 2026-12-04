@@ -1,0 +1,77 @@
+# Croft: instructions for coding agents
+
+Croft is an open, modular desktop workspace: a Rust host on Tauri 2 with Camouflage Web UI, where every tool is a **sprout** (sandboxed web views plus an optional sidecar speaking JSON-RPC). This repository holds the host, the plugin API contract, the SDKs, the CLIs and the sample sprouts. Each first-party sprout lives in its own repository.
+
+These instructions apply to every agent (Claude Code, Cursor, Copilot, …) and to people.
+
+## 1. Design docs are the source of truth
+
+The design is written **before** code, in the author's notes, and mirrored into [`docs/design/`](docs/design/00%20-%20Overview.md) by `scripts/sync-design-docs.py`. **Read them there; never edit `docs/design/` by hand.** If it's missing or out of date, say so and stop.
+
+Before any task, read:
+1. `00 - Overview.md`: the doc map and settled decisions.
+2. `03 - Project/02 - Decisions.md`: the ADRs. **Accepted ADRs are binding.**
+3. `03 - Project/01 - Roadmap.md`: what belongs to the current milestone.
+4. `05 - Host Development/`: Requirements (FR and NFR IDs), Architecture, Plugin API, UI Specification, Development, **Work Breakdown** (the numbered work items).
+5. `04 - Sprout Development/`: lifecycle, conventions, testing, CI and release rules shared with the sprouts.
+6. `01 - Foundations/05 - Security and Permissions.md` before touching the broker, processes, files, network or secrets.
+
+Rules:
+- **Docs win over code.** If code disagrees with a note, the note is right unless you've found a real problem in it.
+- **Gaps:** small ones become a *Ruling* in the ledger (§3); anything that changes a contract, an ADR or the plugin API, stop and ask.
+- **Don't build ahead.** Only the current milestone's plan.
+
+## 2. Architecture rules
+
+| Rule | Source |
+|---|---|
+| Only the host touches the OS; every sprout call goes through the permission broker | ADR-6, Security and Permissions |
+| `croft-core` has no Tauri dependency; the shell talks to the core only through typed commands and events | ADR-58, Host Architecture |
+| Resource addresses can name a device; views never read OS paths themselves | ADR-58 |
+| The plugin API is the contract: changes land in `croft-protocol` (schemas, changelog) before any use | ADR-44 |
+| Sprout views: one sandboxed iframe per view on `sprout://<id>/`, strict CSP, no network | ADR-18 |
+| Sidecars: JSON-RPC 2.0 over stdio with `Content-Length` framing | ADR-5, Tech Stack |
+| Errors carry codes `module-layer-function-type` and the shared JSON-RPC ranges | Sprout Development › Conventions |
+| Secrets only in the OS keychain; never in files, logs or test output | Security and Permissions |
+| Settings and manifests are TOML; SQLite only for caches | ADR-10 |
+
+## 3. How work is executed
+
+1. **One plan per milestone** in `plans/<milestone>.md` (L0 first), built from the Work Breakdown: numbered tasks, source notes, files, tests, *Done when*. A plan is reviewed before coding.
+2. **One task at a time:** read its notes, write tests first where it makes sense, implement, run the checks (§5), update `plans/progress.md`, then **stop and report** (what changed, real test output, rulings, what's next).
+3. **Ledger** `plans/progress.md`: one line per state change, plus `Ruling:` lines (`what — why — cost if wrong`).
+4. **Commits** only when the user approves: Conventional Commits, `git commit -s`, one per task unless asked otherwise.
+5. **GitHub:** tasks are issues in the milestone (L0…L9) and on the srctool **Croft** project; reference the issue in the PR.
+
+## 4. Testing rules
+
+- Tests named after the requirement they cover (`FR-41 …`).
+- No network in unit tests; no real tokens or keychain entries; temp directories for anything on disk.
+- The fake host (`packages/fake-host`) and the real host must pass the same API contract suite (from L2).
+- Broker tests are table-driven: one row per permission rule.
+
+## 5. Commands
+
+| Task | Command |
+|---|---|
+| Rust checks | `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` |
+| TypeScript | `pnpm install`, `pnpm lint`, `pnpm -r build` |
+| Sync the design docs | `scripts/sync-design-docs.py --src <vault>/projects/croft` (or set `$CROFT_DESIGN_DOCS`) |
+| Check they're current | `scripts/sync-design-docs.py --check` |
+
+Before reporting a task done, all checks pass; report real output, failures included.
+
+## 6. Code conventions
+
+- Every source file starts with `SPDX-License-Identifier: Apache-2.0` and `Copyright (C) <year> Croft contributors`.
+- Rust: edition 2024, rustfmt defaults, clippy clean, `thiserror` for errors, no `unwrap` outside tests, `tokio` for async.
+- TypeScript: strict, Biome; Lit components named `croft-<thing>`; views follow Event → Action → State + Effect.
+- Dependencies: Apache-2.0, MIT, BSD, ISC, MPL-2.0 only; say why in the PR.
+- Comments explain *why*. No secrets in logs.
+
+## 7. Current state
+
+| | |
+|---|---|
+| Milestone | **L0 Paper design and the contract** — plan in `plans/L0.md` (draft, waiting for review) |
+| Next | review `plans/L0.md`, then L0-2 (`croft-protocol` codec and handshake) |

@@ -1,0 +1,19 @@
+[package]
+name = "sprout-cli"
+description = "The sprout command: new, dev, validate, pack, keygen, sign"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+croft-protocol = { path = "../croft-protocol" }
+
+[[bin]]
+name = "sprout"
+path = "src/main.rs"

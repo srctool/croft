@@ -1,0 +1,15 @@
+[package]
+name = "croft-protocol"
+description = "Croft plugin API: types, schemas and the JSON-RPC codec, shared with sidecars"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+

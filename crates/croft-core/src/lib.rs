@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Croft contributors
+
+//! Croft's core: everything the host does without Tauri (permission broker, projects,
+//! sprouts, sidecars, the plugin API), so it can run headless (`croft serve`, R1) and in tests.
+//!
+//! Spec: `docs/design/05 - Host Development/02 - Architecture.md`. Modules arrive in L1 and L2.
+
+pub use croft_protocol::API_VERSION;

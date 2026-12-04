@@ -1,0 +1,15 @@
+[package]
+name = "croft-core"
+description = "Croft's core: broker, projects, sprouts, sidecars and the plugin API, without Tauri"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+croft-protocol = { path = "../croft-protocol" }

@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/croft-protocol",
+    "crates/croft-core",
+    "crates/croft-cli",
+    "crates/sprout",
+    "crates/sprout-cli",
+]
+# crates/croft-host (the Tauri app) joins in L1-1.
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/srctool/croft"
+authors = ["Croft contributors"]
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"

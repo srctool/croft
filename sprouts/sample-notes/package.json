@@ -1,0 +1,9 @@
+{
+  "name": "@srctool/sample-notes",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "scripts": {
+    "build": "echo 'sample-notes: views arrive in L1-17'"
+  }
+}
