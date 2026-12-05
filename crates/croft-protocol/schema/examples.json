@@ -1,0 +1,116 @@
+{
+  "initialize": {
+    "params": {
+      "apiVersion": "0.1.0",
+      "sprout": { "id": "srctool.bloom", "version": "0.1.0" },
+      "field": { "id": "software" },
+      "device": { "id": "local" },
+      "locale": "en",
+      "theme": { "--camo-color-primary": "#61afef" }
+    },
+    "result": { "capabilities": { "mcpTools": true } }
+  },
+  "initialized": {},
+  "shutdown": { "result": null },
+  "exit": {},
+  "$/cancelRequest": { "params": { "id": 7 } },
+  "$/progress": { "params": { "token": "thumbs", "value": { "done": 3, "total": 10 } } },
+
+  "commands.register": { "params": { "id": "bloom.refresh", "title": "Refresh gallery" }, "result": null },
+  "commands.execute": { "params": { "id": "bloom.refresh", "args": [1, "a"] }, "result": { "ok": true } },
+
+  "projects.list": { "result": { "projects": [{ "id": "p1", "name": "croft", "kinds": ["rust", "git"] }] } },
+  "projects.active": { "result": { "project": { "id": "p1", "name": "croft" } } },
+  "projects.roots": { "params": { "projectId": "p1" }, "result": { "roots": ["croft://local/p1/"] } },
+  "projects.selection": { "result": { "selection": { "projectId": "p1", "uris": ["croft://local/p1/src/main.rs"] } } },
+  "projects.setSelection": { "params": { "selection": { "uris": [] } }, "result": null },
+  "projects.addKind": { "params": { "projectId": "p1", "kind": "media" }, "result": null },
+
+  "events.subscribe": { "params": { "topic": "srctool.bloom.folderOpened" }, "result": null },
+  "events.unsubscribe": { "params": { "topic": "srctool.bloom.folderOpened" }, "result": null },
+  "events.publish": { "params": { "topic": "srctool.bloom.folderOpened", "payload": { "uri": "croft://local/p1/shots" } }, "result": null },
+  "events.event": { "params": { "topic": "project.activated", "payload": { "id": "p1", "name": "croft" } } },
+
+  "fs.read": { "params": { "uri": "croft://local/p1/a.txt", "encoding": "utf8", "offset": 0, "length": 100 }, "result": { "content": "hello", "encoding": "utf8", "size": 5 } },
+  "fs.write": { "params": { "uri": "croft://local/p1/a.txt", "content": "hello", "createParents": true }, "result": null },
+  "fs.list": { "params": { "uri": "croft://local/p1/" }, "result": { "entries": [{ "name": "a.txt", "uri": "croft://local/p1/a.txt", "kind": "file", "size": 5 }] } },
+  "fs.stat": { "params": { "uri": "croft://local/p1/a.txt" }, "result": { "kind": "file", "size": 5, "modifiedMs": 1764000000000, "readonly": false } },
+  "fs.delete": { "params": { "uri": "croft://local/p1/a.txt" }, "result": null },
+  "fs.rename": { "params": { "from": "croft://local/p1/a.txt", "to": "croft://local/p1/b.txt", "overwrite": false }, "result": null },
+  "fs.watch": { "params": { "uri": "croft://local/p1/", "recursive": true }, "result": { "watchId": "w1" } },
+  "fs.unwatch": { "params": { "watchId": "w1" }, "result": null },
+  "fs.streamUrl": { "params": { "uri": "croft://local/p1/clip.mp4" }, "result": { "url": "http://127.0.0.1:5100/s/abc/clip.mp4" } },
+  "fs.changed": { "params": { "watchId": "w1", "root": "croft://local/p1/", "paths": ["croft://local/p1/a.txt"], "kind": "modified" } },
+  "fs.rescan": { "params": { "watchId": "w1", "root": "croft://local/p1/" } },
+
+  "process.spawn": { "params": { "command": "git", "args": ["status"], "cwd": "croft://local/p1/", "env": { "LANG": "C" } }, "result": { "processId": "pr1" } },
+  "process.write": { "params": { "processId": "pr1", "data": "y\n", "encoding": "utf8" }, "result": null },
+  "process.kill": { "params": { "processId": "pr1", "signal": "term" }, "result": null },
+  "process.output": { "params": { "processId": "pr1", "stream": "stdout", "data": "On branch main\n", "encoding": "utf8" } },
+  "process.exit": { "params": { "processId": "pr1", "code": 0 } },
+
+  "terminal.open": { "params": { "cwd": "croft://local/p1/", "shell": "zsh", "name": "build" }, "result": { "terminalId": "t1" } },
+  "terminal.write": { "params": { "terminalId": "t1", "data": "ls\r" }, "result": null },
+  "terminal.resize": { "params": { "terminalId": "t1", "cols": 120, "rows": 30 }, "result": null },
+  "terminal.close": { "params": { "terminalId": "t1" }, "result": null },
+  "terminal.data": { "params": { "terminalId": "t1", "data": "a.txt\r\n" } },
+  "terminal.exit": { "params": { "terminalId": "t1", "code": 0 } },
+
+  "http.request": {
+    "params": { "method": "GET", "url": "https://api.example.com/items", "headers": { "Accept": "application/json" }, "timeoutMs": 5000, "followRedirects": true },
+    "result": { "status": 200, "statusText": "OK", "headers": { "content-type": "application/json" }, "body": { "data": "{}", "encoding": "utf8" }, "elapsedMs": 41 }
+  },
+  "http.cancel": { "params": { "id": 12 }, "result": null },
+
+  "secrets.get": { "params": { "name": "token" }, "result": { "value": null } },
+  "secrets.set": { "params": { "name": "token", "value": "s3cret" }, "result": null },
+  "secrets.delete": { "params": { "name": "token" }, "result": null },
+
+  "ui.notify": { "params": { "level": "info", "title": "Done", "message": "3 files copied" }, "result": null },
+  "ui.quickPick": { "params": { "items": [{ "id": "a", "label": "Alpha", "description": "first" }], "placeholder": "Pick one", "multiple": false }, "result": { "ids": ["a"] } },
+  "ui.input": { "params": { "prompt": "Branch name", "value": "main" }, "result": { "value": null } },
+  "ui.confirm": { "params": { "title": "Delete", "message": "Delete 3 files?", "confirmLabel": "Delete", "destructive": true }, "result": { "confirmed": true } },
+  "ui.progress": { "params": { "id": "scan", "title": "Scanning", "fraction": 0.5 }, "result": null },
+  "ui.badge": { "params": { "count": 3 }, "result": null },
+  "ui.statusItem": { "params": { "id": "branch", "text": "main", "tooltip": "Current branch", "command": "graft.switchBranch" }, "result": null },
+
+  "settings.get": { "params": { "key": "thumbnails.size" }, "result": { "value": 128 } },
+  "settings.changed": { "params": { "key": "thumbnails.size", "value": 256 } },
+
+  "storage.path": { "result": { "path": "/Users/a/Library/Application Support/Croft/data/software/srctool.bloom" } },
+  "storage.cachePath": { "result": { "path": "/Users/a/Library/Caches/Croft/srctool.bloom" } },
+  "storage.usage": { "result": { "dataBytes": 1024, "cacheBytes": 2048 } },
+
+  "lifecycle.hidden": {},
+  "lifecycle.shown": {},
+  "lifecycle.saveState": { "result": { "state": { "scroll": 120 } } },
+  "lifecycle.restoreState": { "params": { "state": { "scroll": 120 } }, "result": null },
+
+  "tools.ensure": { "params": { "toolId": "ffmpeg", "version": "7.1" }, "result": { "path": "/Users/a/Library/Caches/Croft/tools/ffmpeg/7.1/ffmpeg" } },
+
+  "jobs.start": { "params": { "title": "Making thumbnails", "cancellable": true }, "result": { "token": "j1" } },
+  "jobs.update": { "params": { "token": "j1", "fraction": 0.25, "message": "250 of 1000" }, "result": null },
+  "jobs.finish": { "params": { "token": "j1" }, "result": null },
+  "jobs.cancel": { "params": { "token": "j1" } },
+
+  "streams.open": { "params": { "kind": "thumbnail" }, "result": { "streamId": "s1" } },
+  "streams.write": { "params": { "streamId": "s1", "data": "AAEC" }, "result": null },
+  "streams.close": { "params": { "streamId": "s1" }, "result": null },
+
+  "openers.open": { "params": { "uri": "croft://local/p1/a.png", "preferSprout": "srctool.bloom" }, "result": { "opened": true, "sproutId": "srctool.bloom" } },
+
+  "providers.call": { "params": { "interface": "archive", "method": "list", "params": { "uri": "croft://local/p1/a.zip" } }, "result": { "entries": [] } },
+  "providers.available": { "params": { "interface": "archive" }, "result": { "available": true, "version": "1.0.0" } },
+
+  "switchers.setItems": { "params": { "switcherId": "environment", "items": [{ "id": "dev", "label": "Development" }] }, "result": null },
+  "switchers.setCurrent": { "params": { "switcherId": "environment", "itemId": "dev" }, "result": null },
+  "switchers.selected": { "params": { "switcherId": "environment", "itemId": "dev" } },
+
+  "companions.show": { "params": { "viewId": "mirror" }, "result": null },
+  "companions.hide": { "params": { "viewId": "mirror" }, "result": null },
+
+  "integrations.available": { "params": { "interface": "scm" }, "result": { "available": false } },
+  "integrations.changed": { "params": { "interface": "scm", "available": true } },
+
+  "mcp.call": { "params": { "tool": "bloom.open", "input": { "uri": "croft://local/p1/shots" } }, "result": { "output": { "opened": true } } }
+}

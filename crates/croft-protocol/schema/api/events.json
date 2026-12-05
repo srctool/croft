@@ -1,0 +1,78 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/events.json",
+  "title": "events",
+  "description": "Topics are namespaced by sprout id; schemas are declared in the manifest. Delivery is the events.event notification. The host's own topics are in x-topics.",
+  "x-methods": {
+    "events.subscribe": { "kind": "request", "direction": "sprout-to-host", "params": "EventsTopicParams", "result": "Null" },
+    "events.unsubscribe": { "kind": "request", "direction": "sprout-to-host", "params": "EventsTopicParams", "result": "Null" },
+    "events.publish": { "kind": "request", "direction": "sprout-to-host", "params": "EventsEventParams", "result": "Null" },
+    "events.event": { "kind": "notification", "direction": "host-to-sprout", "params": "EventsEventParams" }
+  },
+  "x-topics": {
+    "project.opened": "Project",
+    "project.closed": "Project",
+    "project.activated": "Project",
+    "sprout.focused": "EventsSproutPayload",
+    "sprout.hidden": "EventsSproutPayload",
+    "field.switched": "EventsFieldPayload",
+    "selection.changed": "Selection",
+    "fs.changed": "EventsFsChangedPayload",
+    "fs.rescan": "EventsFsRescanPayload",
+    "theme.changed": "EventsThemePayload",
+    "keymap.changed": "EventsKeymapPayload"
+  },
+  "definitions": {
+    "EventsTopicParams": {
+      "type": "object",
+      "required": ["topic"],
+      "properties": { "topic": { "type": "string", "minLength": 1 } }
+    },
+    "EventsEventParams": {
+      "type": "object",
+      "required": ["topic", "payload"],
+      "properties": { "topic": { "type": "string", "minLength": 1 }, "payload": { "$ref": "common.json#/definitions/Json" } }
+    },
+    "EventsSproutPayload": {
+      "type": "object",
+      "required": ["sproutId"],
+      "properties": { "sproutId": { "$ref": "common.json#/definitions/SproutId" } }
+    },
+    "EventsFieldPayload": {
+      "type": "object",
+      "required": ["fieldId"],
+      "properties": { "fieldId": { "$ref": "common.json#/definitions/FieldId" } }
+    },
+    "EventsFsChangedPayload": {
+      "type": "object",
+      "required": ["root", "paths", "kind"],
+      "properties": {
+        "root": { "$ref": "common.json#/definitions/Uri" },
+        "paths": { "type": "array", "items": { "$ref": "common.json#/definitions/Uri" } },
+        "kind": { "type": "string", "enum": ["created", "modified", "removed", "renamed"] }
+      }
+    },
+    "EventsFsRescanPayload": {
+      "description": "After an overflow or a wake: forget what you know under root and read it again.",
+      "type": "object",
+      "required": ["root"],
+      "properties": { "root": { "$ref": "common.json#/definitions/Uri" } }
+    },
+    "EventsThemePayload": {
+      "type": "object",
+      "required": ["tokens"],
+      "properties": { "tokens": { "type": "object", "additionalProperties": { "type": "string" } } }
+    },
+    "EventsKeymapPayload": {
+      "type": "object",
+      "required": ["bindings"],
+      "properties": {
+        "bindings": {
+          "description": "Command id to its keys, for the sprout's commands.",
+          "type": "object",
+          "additionalProperties": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/terminal.json",
+  "title": "terminal",
+  "description": "A PTY owned by the host; needs the terminal permission.",
+  "x-methods": {
+    "terminal.open": { "kind": "request", "direction": "sprout-to-host", "params": "TerminalOpenParams", "result": "TerminalOpenResult" },
+    "terminal.write": { "kind": "request", "direction": "sprout-to-host", "params": "TerminalWriteParams", "result": "Null" },
+    "terminal.resize": { "kind": "request", "direction": "sprout-to-host", "params": "TerminalResizeParams", "result": "Null" },
+    "terminal.close": { "kind": "request", "direction": "sprout-to-host", "params": "TerminalIdParams", "result": "Null" },
+    "terminal.data": { "kind": "notification", "direction": "host-to-sprout", "params": "TerminalDataParams" },
+    "terminal.exit": { "kind": "notification", "direction": "host-to-sprout", "params": "TerminalExitParams" }
+  },
+  "definitions": {
+    "TerminalIdParams": {
+      "type": "object",
+      "required": ["terminalId"],
+      "properties": { "terminalId": { "type": "string", "minLength": 1 } }
+    },
+    "TerminalOpenParams": {
+      "type": "object",
+      "required": ["cwd"],
+      "properties": {
+        "cwd": { "$ref": "common.json#/definitions/Uri" },
+        "shell": { "type": "string" },
+        "name": { "type": "string" }
+      }
+    },
+    "TerminalOpenResult": {
+      "type": "object",
+      "required": ["terminalId"],
+      "properties": { "terminalId": { "type": "string", "minLength": 1 } }
+    },
+    "TerminalWriteParams": {
+      "type": "object",
+      "required": ["terminalId", "data"],
+      "properties": { "terminalId": { "type": "string" }, "data": { "type": "string" } }
+    },
+    "TerminalResizeParams": {
+      "type": "object",
+      "required": ["terminalId", "cols", "rows"],
+      "properties": {
+        "terminalId": { "type": "string" },
+        "cols": { "type": "integer", "minimum": 1 },
+        "rows": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "TerminalDataParams": {
+      "type": "object",
+      "required": ["terminalId", "data"],
+      "properties": { "terminalId": { "type": "string" }, "data": { "type": "string" } }
+    },
+    "TerminalExitParams": {
+      "type": "object",
+      "required": ["terminalId"],
+      "properties": { "terminalId": { "type": "string" }, "code": { "type": "integer" } }
+    }
+  }
+}

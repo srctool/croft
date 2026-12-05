@@ -6,6 +6,7 @@ members = [
     "crates/croft-cli",
     "crates/sprout",
     "crates/sprout-cli",
+    "tools/codegen",
 ]
 # crates/croft-host (the Tauri app) joins in L1-1.
 

@@ -1,0 +1,56 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/protocol.json",
+  "title": "Handshake and protocol notifications",
+  "description": "initialize, initialized, shutdown, exit, $/cancelRequest and $/progress (Plugin API › Handshake). Same messages for views and sidecars.",
+  "x-methods": {
+    "initialize": { "kind": "request", "direction": "host-to-sprout", "params": "ProtocolInitializeParams", "result": "ProtocolInitializeResult" },
+    "initialized": { "kind": "notification", "direction": "host-to-sprout" },
+    "shutdown": { "kind": "request", "direction": "host-to-sprout", "result": "Null" },
+    "exit": { "kind": "notification", "direction": "host-to-sprout" },
+    "$/cancelRequest": { "kind": "notification", "direction": "both", "params": "ProtocolCancelParams" },
+    "$/progress": { "kind": "notification", "direction": "both", "params": "ProtocolProgressParams" }
+  },
+  "definitions": {
+    "ProtocolInitializeParams": {
+      "type": "object",
+      "required": ["apiVersion", "sprout", "field", "device", "locale", "theme"],
+      "properties": {
+        "apiVersion": { "description": "The plugin API version the host serves (SemVer).", "type": "string" },
+        "sprout": {
+          "type": "object",
+          "required": ["id", "version"],
+          "properties": { "id": { "$ref": "common.json#/definitions/SproutId" }, "version": { "type": "string" } }
+        },
+        "field": {
+          "type": "object",
+          "required": ["id"],
+          "properties": { "id": { "$ref": "common.json#/definitions/FieldId" } }
+        },
+        "device": {
+          "type": "object",
+          "required": ["id"],
+          "properties": { "id": { "$ref": "common.json#/definitions/DeviceId" } }
+        },
+        "locale": { "description": "BCP 47, for example en or id-ID.", "type": "string" },
+        "theme": { "description": "The field's theme tokens: --camo-* names to values.", "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    },
+    "ProtocolInitializeResult": {
+      "type": "object",
+      "properties": {
+        "capabilities": { "description": "What the sprout offers, for example which optional methods it serves.", "type": "object" }
+      }
+    },
+    "ProtocolCancelParams": {
+      "type": "object",
+      "required": ["id"],
+      "properties": { "id": { "$ref": "common.json#/definitions/Id" } }
+    },
+    "ProtocolProgressParams": {
+      "type": "object",
+      "required": ["token", "value"],
+      "properties": { "token": { "$ref": "common.json#/definitions/Id" }, "value": { "$ref": "common.json#/definitions/Json" } }
+    }
+  }
+}

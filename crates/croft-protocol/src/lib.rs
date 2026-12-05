@@ -11,10 +11,13 @@
 //! - [`handshake`]: `initialize`, `initialized`, `shutdown`, `exit`, `$/cancelRequest`,
 //!   `$/progress`, and the `api` range check.
 //! - [`error`]: the shared error codes and ranges.
+//! - [`generated`]: the API's request, result and event types, from `schema/api/*.json`.
 //! - `codec` (feature `tokio`): a `tokio_util::codec` over the framing.
 
 pub mod error;
 pub mod framing;
+#[rustfmt::skip]
+pub mod generated;
 pub mod handshake;
 pub mod message;
 

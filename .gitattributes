@@ -6,3 +6,6 @@
 *.ico binary
 *.icns binary
 *.sprout binary
+crates/croft-protocol/src/generated.rs linguist-generated
+crates/croft-protocol/schema/api.bundle.json linguist-generated
+packages/sprout/src/generated/** linguist-generated

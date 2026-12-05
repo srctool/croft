@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/lifecycle.json",
+  "title": "lifecycle",
+  "description": "Hidden and shown notifications, and the saveState and restoreState requests the host makes to freeze and restore a sprout (FR-27).",
+  "x-methods": {
+    "lifecycle.hidden": { "kind": "notification", "direction": "host-to-sprout" },
+    "lifecycle.shown": { "kind": "notification", "direction": "host-to-sprout" },
+    "lifecycle.saveState": { "kind": "request", "direction": "host-to-sprout", "result": "LifecycleSaveStateResult" },
+    "lifecycle.restoreState": { "kind": "request", "direction": "host-to-sprout", "params": "LifecycleRestoreStateParams", "result": "Null" }
+  },
+  "definitions": {
+    "LifecycleSaveStateResult": {
+      "type": "object",
+      "required": ["state"],
+      "properties": { "state": { "$ref": "common.json#/definitions/Json" } }
+    },
+    "LifecycleRestoreStateParams": {
+      "type": "object",
+      "required": ["state"],
+      "properties": { "state": { "$ref": "common.json#/definitions/Json" } }
+    }
+  }
+}
