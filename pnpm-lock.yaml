@@ -15,7 +15,15 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
-  packages/fake-host: {}
+  packages/fake-host:
+    dependencies:
+      '@srctool/sprout':
+        specifier: workspace:*
+        version: link:../sprout
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
 
   packages/shell: {}
 
@@ -30,7 +38,11 @@ importers:
 
   sprouts/sample-clock: {}
 
-  sprouts/sample-notes: {}
+  sprouts/sample-notes:
+    dependencies:
+      '@srctool/sprout':
+        specifier: workspace:*
+        version: link:../../packages/sprout
 
 packages:
 
