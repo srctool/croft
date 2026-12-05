@@ -38,10 +38,12 @@ Rules:
 ## 3. How work is executed
 
 1. **One plan per milestone** in `plans/<milestone>.md` (L0 first), built from the Work Breakdown: numbered tasks, source notes, files, tests, *Done when*. A plan is reviewed before coding.
-2. **One task at a time:** read its notes, write tests first where it makes sense, implement, run the checks (§5), update `plans/progress.md`, then **stop and report** (what changed, real test output, rulings, what's next).
+2. **One task at a time:** read its notes, write tests first where it makes sense, implement, run the checks (§5), update `plans/progress.md`, open the PR (6), then **stop and report** (what changed, real test output, rulings, the PR link, what's next).
 3. **Ledger** `plans/progress.md`: one line per state change, plus `Ruling:` lines (`what — why — cost if wrong`).
-4. **Commits** only when the user approves: Conventional Commits, `git commit -s`, one per task unless asked otherwise.
-5. **GitHub:** tasks are issues in the milestone (L0…L9) and on the srctool **Croft** project; reference the issue in the PR.
+4. **Worktrees:** every task runs in its **own git worktree** on its own branch, cut from `main` (`git worktree add -b <type>/<task-id>-<slug> <path> main`). Nothing is edited or committed in the main checkout, and nothing is committed directly to `main`.
+5. **Commits** on the task's branch: Conventional Commits, `git commit -s`, one per task unless asked otherwise.
+6. **Pull requests:** when the task is done and the checks pass, push the branch and open a **pull request to `main`**: what changed, real test output, rulings, `Closes #<issue>`. The user reviews and merges; then the worktree is removed.
+7. **GitHub:** tasks are issues in the milestone (L0…L9) and on the srctool **Croft** project; move the issue to In Progress when the task starts, and reference it in the PR.
 
 ## 4. Testing rules
 
