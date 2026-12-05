@@ -44,17 +44,20 @@ Switch views with the toggle in the toolbar, or with `Space` and `Esc`. (`⌘1�
 
 Videos play in the carousel with play and pause (`Space`), a scrubber, volume, loop and speed. In the grid they show their first frame and length.
 
-| Format | Plays |
-|---|---|
-| MP4 (H.264), WebM | everywhere |
-| MOV, HEVC | macOS (WebKit); Windows and Linux depend on what the system has |
-| anything else | shows its first frame if possible, with "Can't play this here" and **Open in default app** |
+Bloom plays **any format** (Bloom BL-5, from 1.1). The webview plays what it can directly; for everything else Bloom runs **FFmpeg** as a separate program:
 
-Converting unsupported videos with ffmpeg could come later as an on-demand tool ([Performance](../01%20-%20Foundations/11%20-%20Performance.md)); it isn't built in.
+| File | How it plays |
+|---|---|
+| MP4 (H.264), WebM; MOV and HEVC on macOS | directly in the webview |
+| supported codecs in another container (MKV, AVI, TS, FLV…) | **remuxed** to fragmented MP4, no re-encoding |
+| any other codec (HEVC or AV1 where missing, ProRes, MPEG-2, WMV, DivX…) | **transcoded live** to H.264/AAC, with the GPU when there is one |
+| audio (FLAC, Opus, ALAC, WMA…) | directly, or transcoded to AAC |
+
+FFmpeg comes from the system, or Bloom downloads a pinned build when the user presses **Get FFmpeg**; Bloom never ships codecs itself. Without FFmpeg, an unsupported file shows its first frame with **Get FFmpeg** and **Open in default app**. Audio and subtitle tracks can be picked in the player.
 
 ## Images
 
-PNG, JPEG, GIF (animated), WebP, AVIF and SVG on every platform; HEIC on macOS. The info panel (`⌘I`) shows name, folder, size, dimensions, dates and, later, EXIF.
+PNG, JPEG, GIF (animated), WebP, AVIF and SVG directly; HEIC, RAW, TIFF, PSD, JPEG XL and EXR decoded by Bloom's sidecar (1.1), on every platform. The info panel (`⌘I`) shows name, folder, size, dimensions, dates and, later, EXIF.
 
 ## Fast with thousands of files
 

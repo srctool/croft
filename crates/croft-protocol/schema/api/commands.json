@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/commands.json",
+  "title": "commands",
+  "description": "Commands declared in the manifest are registered for you; register adds commands at run time. execute runs one: a sprout calls the host to run any command, and the host calls the owning sprout with the same method.",
+  "x-methods": {
+    "commands.register": { "kind": "request", "direction": "sprout-to-host", "params": "CommandsRegisterParams", "result": "Null" },
+    "commands.execute": { "kind": "request", "direction": "both", "params": "CommandsExecuteParams", "result": "Json" }
+  },
+  "definitions": {
+    "CommandsRegisterParams": {
+      "type": "object",
+      "required": ["id", "title"],
+      "properties": { "id": { "type": "string", "minLength": 1 }, "title": { "type": "string" } }
+    },
+    "CommandsExecuteParams": {
+      "type": "object",
+      "required": ["id"],
+      "properties": { "id": { "type": "string", "minLength": 1 }, "args": { "$ref": "common.json#/definitions/Json" } }
+    }
+  }
+}

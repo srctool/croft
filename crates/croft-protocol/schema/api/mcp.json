@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/mcp.json",
+  "title": "mcp",
+  "description": "Tool calls from an agent arrive at the sprout as mcp.call requests; the tools are declared in the manifest.",
+  "x-methods": {
+    "mcp.call": { "kind": "request", "direction": "host-to-sprout", "params": "McpCallParams", "result": "McpCallResult" }
+  },
+  "definitions": {
+    "McpCallParams": {
+      "type": "object",
+      "required": ["tool", "input"],
+      "properties": { "tool": { "type": "string", "minLength": 1 }, "input": { "$ref": "common.json#/definitions/Json" } }
+    },
+    "McpCallResult": {
+      "type": "object",
+      "required": ["output"],
+      "properties": { "output": { "$ref": "common.json#/definitions/Json" }, "isError": { "type": "boolean" } }
+    }
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/common.json",
+  "title": "Shared types",
+  "description": "Types used by more than one namespace of plugin API v0.",
+  "definitions": {
+    "Json": {
+      "description": "Any JSON value.",
+      "tsType": "unknown"
+    },
+    "Null": {
+      "description": "The result of a method that returns nothing.",
+      "type": "null",
+      "tsType": "null"
+    },
+    "Id": {
+      "description": "A JSON-RPC request id or a progress token: an integer or a string.",
+      "oneOf": [{ "type": "integer" }, { "type": "string" }]
+    },
+    "Uri": {
+      "description": "A resource address: croft://<device>/<project>/<path>, with the local device implied (ADR-58). Views never see OS paths.",
+      "type": "string",
+      "minLength": 1
+    },
+    "SproutId": { "description": "A sprout id, for example srctool.bloom.", "type": "string", "minLength": 1 },
+    "FieldId": { "description": "A field id.", "type": "string", "minLength": 1 },
+    "DeviceId": { "description": "A device id; local unless a remote project (ADR-58).", "type": "string", "minLength": 1 },
+    "ProjectId": { "description": "A project id.", "type": "string", "minLength": 1 },
+    "Bytes": {
+      "description": "Binary data sent as text.",
+      "type": "object",
+      "required": ["data", "encoding"],
+      "properties": {
+        "data": { "type": "string" },
+        "encoding": { "$ref": "#/definitions/Encoding" }
+      }
+    },
+    "Encoding": {
+      "description": "How a string stands for bytes: utf8 text or base64.",
+      "type": "string",
+      "enum": ["utf8", "base64"]
+    },
+    "Project": {
+      "description": "An open project. The host owns projects; sprouts read them.",
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "$ref": "#/definitions/ProjectId" },
+        "name": { "type": "string" },
+        "kinds": { "description": "Kinds detected or added, for example rust or git.", "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "Selection": {
+      "description": "What is selected in the shared file tree.",
+      "type": "object",
+      "required": ["uris"],
+      "properties": {
+        "projectId": { "$ref": "#/definitions/ProjectId" },
+        "uris": { "type": "array", "items": { "$ref": "#/definitions/Uri" } }
+      }
+    }
+  }
+}

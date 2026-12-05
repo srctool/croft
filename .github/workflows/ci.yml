@@ -30,6 +30,9 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Generated types are checked in; fail when the schemas moved and they didn't.
+      - run: cargo run --locked -p croft-codegen -- --check
+      - run: pnpm --filter @srctool/sprout generate:check
       - run: pnpm exec biome ci .
       - run: pnpm -r build
 

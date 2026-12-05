@@ -9,3 +9,5 @@
 
 /** The plugin API version this SDK speaks. */
 export const API_VERSION = "0.0.0";
+
+export * from "./generated/api.js";

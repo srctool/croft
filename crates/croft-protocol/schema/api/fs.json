@@ -1,0 +1,126 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/fs.json",
+  "title": "fs",
+  "description": "Files by URI, scoped by permissions. delete moves to the trash. watch reports through the fs.changed and fs.rescan notifications. streamUrl supports ranges.",
+  "x-methods": {
+    "fs.read": { "kind": "request", "direction": "sprout-to-host", "params": "FsReadParams", "result": "FsReadResult" },
+    "fs.write": { "kind": "request", "direction": "sprout-to-host", "params": "FsWriteParams", "result": "Null" },
+    "fs.list": { "kind": "request", "direction": "sprout-to-host", "params": "FsUriParams", "result": "FsListResult" },
+    "fs.stat": { "kind": "request", "direction": "sprout-to-host", "params": "FsUriParams", "result": "FsStat" },
+    "fs.delete": { "kind": "request", "direction": "sprout-to-host", "params": "FsUriParams", "result": "Null" },
+    "fs.rename": { "kind": "request", "direction": "sprout-to-host", "params": "FsRenameParams", "result": "Null" },
+    "fs.watch": { "kind": "request", "direction": "sprout-to-host", "params": "FsWatchParams", "result": "FsWatchResult" },
+    "fs.unwatch": { "kind": "request", "direction": "sprout-to-host", "params": "FsUnwatchParams", "result": "Null" },
+    "fs.streamUrl": { "kind": "request", "direction": "sprout-to-host", "params": "FsUriParams", "result": "FsStreamUrlResult" },
+    "fs.changed": { "kind": "notification", "direction": "host-to-sprout", "params": "FsChangedParams" },
+    "fs.rescan": { "kind": "notification", "direction": "host-to-sprout", "params": "FsRescanParams" }
+  },
+  "definitions": {
+    "FsUriParams": {
+      "type": "object",
+      "required": ["uri"],
+      "properties": { "uri": { "$ref": "common.json#/definitions/Uri" } }
+    },
+    "FsReadParams": {
+      "type": "object",
+      "required": ["uri"],
+      "properties": {
+        "uri": { "$ref": "common.json#/definitions/Uri" },
+        "encoding": { "$ref": "common.json#/definitions/Encoding" },
+        "offset": { "description": "First byte to read.", "type": "integer", "minimum": 0 },
+        "length": { "description": "Bytes to read; to the end when left out.", "type": "integer", "minimum": 0 }
+      }
+    },
+    "FsReadResult": {
+      "type": "object",
+      "required": ["content", "encoding"],
+      "properties": {
+        "content": { "type": "string" },
+        "encoding": { "$ref": "common.json#/definitions/Encoding" },
+        "size": { "description": "Size of the whole file in bytes.", "type": "integer", "minimum": 0 }
+      }
+    },
+    "FsWriteParams": {
+      "description": "Writes are atomic: the host writes a temporary file and renames it.",
+      "type": "object",
+      "required": ["uri", "content"],
+      "properties": {
+        "uri": { "$ref": "common.json#/definitions/Uri" },
+        "content": { "type": "string" },
+        "encoding": { "$ref": "common.json#/definitions/Encoding" },
+        "createParents": { "type": "boolean" }
+      }
+    },
+    "FsEntryKind": { "type": "string", "enum": ["file", "dir", "symlink"] },
+    "FsEntry": {
+      "type": "object",
+      "required": ["name", "uri", "kind"],
+      "properties": {
+        "name": { "type": "string" },
+        "uri": { "$ref": "common.json#/definitions/Uri" },
+        "kind": { "$ref": "#/definitions/FsEntryKind" },
+        "size": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "FsListResult": {
+      "type": "object",
+      "required": ["entries"],
+      "properties": { "entries": { "type": "array", "items": { "$ref": "#/definitions/FsEntry" } } }
+    },
+    "FsStat": {
+      "type": "object",
+      "required": ["kind", "size"],
+      "properties": {
+        "kind": { "$ref": "#/definitions/FsEntryKind" },
+        "size": { "type": "integer", "minimum": 0 },
+        "modifiedMs": { "description": "Last change, in milliseconds since the Unix epoch.", "type": "integer" },
+        "readonly": { "type": "boolean" }
+      }
+    },
+    "FsRenameParams": {
+      "type": "object",
+      "required": ["from", "to"],
+      "properties": {
+        "from": { "$ref": "common.json#/definitions/Uri" },
+        "to": { "$ref": "common.json#/definitions/Uri" },
+        "overwrite": { "type": "boolean" }
+      }
+    },
+    "FsWatchParams": {
+      "type": "object",
+      "required": ["uri"],
+      "properties": { "uri": { "$ref": "common.json#/definitions/Uri" }, "recursive": { "type": "boolean" } }
+    },
+    "FsWatchResult": {
+      "type": "object",
+      "required": ["watchId"],
+      "properties": { "watchId": { "type": "string", "minLength": 1 } }
+    },
+    "FsUnwatchParams": {
+      "type": "object",
+      "required": ["watchId"],
+      "properties": { "watchId": { "type": "string", "minLength": 1 } }
+    },
+    "FsStreamUrlResult": {
+      "type": "object",
+      "required": ["url"],
+      "properties": { "url": { "description": "An http(s) URL the view can use in a media element; supports Range requests.", "type": "string" } }
+    },
+    "FsChangedParams": {
+      "type": "object",
+      "required": ["watchId", "root", "paths", "kind"],
+      "properties": {
+        "watchId": { "type": "string" },
+        "root": { "$ref": "common.json#/definitions/Uri" },
+        "paths": { "type": "array", "items": { "$ref": "common.json#/definitions/Uri" } },
+        "kind": { "type": "string", "enum": ["created", "modified", "removed", "renamed"] }
+      }
+    },
+    "FsRescanParams": {
+      "type": "object",
+      "required": ["watchId", "root"],
+      "properties": { "watchId": { "type": "string" }, "root": { "$ref": "common.json#/definitions/Uri" } }
+    }
+  }
+}
