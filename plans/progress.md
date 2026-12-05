@@ -12,3 +12,4 @@ One line per state change; `Ruling:` lines record decisions taken while building
 - Ruling: `croft --smoke` (or `CROFT_SMOKE=1`) exits 0 once the shell reports a rendered Camouflage component, 1 after 60 s — the three-OS startup check needs a deterministic exit — cost if wrong: none.
 - Ruling: `tauri.conf.json` keeps the default decorated window on Windows and Linux for now (macOS uses the overlay title bar); the custom title bar is L1-8 — cost if wrong: none.
 - Open from L1-1: R-13 (Camouflage Compact component-size overrides) not yet checked; it is checked when the Compact theme file is written in L1-8.
+- 2026-12-06 — L1-1: the `dco` job failed on PR #63 because it checked the PR's synthetic merge commit (no sign-off); it now checks `origin/<base>..<PR head sha>`. All `check` and `app-smoke` jobs passed on macOS, Windows and Linux.

@@ -81,5 +81,5 @@ jobs:
           fetch-depth: 0
       - name: Every commit is signed off
         run: |
-          missing=$(git log --format='%H %(trailers:key=Signed-off-by)' origin/${{ github.base_ref }}..HEAD | awk 'NF==1{print $1}')
+          missing=$(git log --format='%H %(trailers:key=Signed-off-by)' origin/${{ github.base_ref }}..${{ github.event.pull_request.head.sha }} | awk 'NF==1{print $1}')
           if [ -n "$missing" ]; then echo "Commits without Signed-off-by:"; echo "$missing"; exit 1; fi
