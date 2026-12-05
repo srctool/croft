@@ -1,0 +1,110 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/ui.json",
+  "title": "ui",
+  "description": "Host-rendered UI in Croft's look: notifications, pickers, dialogs, progress, dock badges and status bar items.",
+  "x-methods": {
+    "ui.notify": { "kind": "request", "direction": "sprout-to-host", "params": "UiNotifyParams", "result": "Null" },
+    "ui.quickPick": { "kind": "request", "direction": "sprout-to-host", "params": "UiQuickPickParams", "result": "UiQuickPickResult" },
+    "ui.input": { "kind": "request", "direction": "sprout-to-host", "params": "UiInputParams", "result": "UiInputResult" },
+    "ui.confirm": { "kind": "request", "direction": "sprout-to-host", "params": "UiConfirmParams", "result": "UiConfirmResult" },
+    "ui.progress": { "kind": "request", "direction": "sprout-to-host", "params": "UiProgressParams", "result": "Null" },
+    "ui.badge": { "kind": "request", "direction": "sprout-to-host", "params": "UiBadgeParams", "result": "Null" },
+    "ui.statusItem": { "kind": "request", "direction": "sprout-to-host", "params": "UiStatusItemParams", "result": "Null" }
+  },
+  "definitions": {
+    "UiNotifyParams": {
+      "type": "object",
+      "required": ["level", "message"],
+      "properties": {
+        "level": { "type": "string", "enum": ["info", "success", "warning", "error"] },
+        "title": { "type": "string" },
+        "message": { "type": "string" }
+      }
+    },
+    "UiPickItem": {
+      "type": "object",
+      "required": ["id", "label"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string" },
+        "description": { "type": "string" }
+      }
+    },
+    "UiQuickPickParams": {
+      "type": "object",
+      "required": ["items"],
+      "properties": {
+        "items": { "type": "array", "items": { "$ref": "#/definitions/UiPickItem" } },
+        "placeholder": { "type": "string" },
+        "multiple": { "type": "boolean" }
+      }
+    },
+    "UiQuickPickResult": {
+      "type": "object",
+      "required": ["ids"],
+      "properties": { "ids": { "description": "The chosen item ids; null when the user dismissed it.", "type": ["array", "null"], "items": { "type": "string" } } }
+    },
+    "UiInputParams": {
+      "type": "object",
+      "required": ["prompt"],
+      "properties": {
+        "prompt": { "type": "string" },
+        "value": { "type": "string" },
+        "placeholder": { "type": "string" },
+        "password": { "type": "boolean" }
+      }
+    },
+    "UiInputResult": {
+      "type": "object",
+      "required": ["value"],
+      "properties": { "value": { "description": "null when the user cancelled.", "type": ["string", "null"] } }
+    },
+    "UiConfirmParams": {
+      "type": "object",
+      "required": ["message"],
+      "properties": {
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "confirmLabel": { "type": "string" },
+        "destructive": { "type": "boolean" }
+      }
+    },
+    "UiConfirmResult": {
+      "type": "object",
+      "required": ["confirmed"],
+      "properties": { "confirmed": { "type": "boolean" } }
+    },
+    "UiProgressParams": {
+      "description": "Creates or updates the progress item with this id; done removes it. For work that belongs in the status bar's job list, use jobs.",
+      "type": "object",
+      "required": ["id", "title"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "fraction": { "description": "0 to 1; left out when the length is unknown.", "type": "number", "minimum": 0, "maximum": 1 },
+        "done": { "type": "boolean" }
+      }
+    },
+    "UiBadgeParams": {
+      "description": "The badge on the sprout's dock icon; both fields left out clears it.",
+      "type": "object",
+      "properties": {
+        "count": { "type": "integer", "minimum": 0 },
+        "dot": { "type": "boolean" }
+      }
+    },
+    "UiStatusItemParams": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "text": { "type": "string" },
+        "tooltip": { "type": "string" },
+        "command": { "description": "A command id run when the item is clicked.", "type": "string" },
+        "hidden": { "type": "boolean" }
+      }
+    }
+  }
+}

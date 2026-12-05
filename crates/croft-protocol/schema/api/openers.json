@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/openers.json",
+  "title": "openers",
+  "description": "Opens a resource by URI with the sprout that is its opener (FR-43).",
+  "x-methods": {
+    "openers.open": { "kind": "request", "direction": "sprout-to-host", "params": "OpenersOpenParams", "result": "OpenersOpenResult" }
+  },
+  "definitions": {
+    "OpenersOpenParams": {
+      "type": "object",
+      "required": ["uri"],
+      "properties": { "uri": { "$ref": "common.json#/definitions/Uri" }, "preferSprout": { "$ref": "common.json#/definitions/SproutId" } }
+    },
+    "OpenersOpenResult": {
+      "type": "object",
+      "required": ["opened"],
+      "properties": { "opened": { "type": "boolean" }, "sproutId": { "$ref": "common.json#/definitions/SproutId" } }
+    }
+  }
+}

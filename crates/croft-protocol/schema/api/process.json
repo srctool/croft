@@ -1,0 +1,63 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/process.json",
+  "title": "process",
+  "description": "Named executables only, with a cleaned environment. Output and exit come as notifications.",
+  "x-methods": {
+    "process.spawn": { "kind": "request", "direction": "sprout-to-host", "params": "ProcessSpawnParams", "result": "ProcessSpawnResult" },
+    "process.write": { "kind": "request", "direction": "sprout-to-host", "params": "ProcessWriteParams", "result": "Null" },
+    "process.kill": { "kind": "request", "direction": "sprout-to-host", "params": "ProcessKillParams", "result": "Null" },
+    "process.output": { "kind": "notification", "direction": "host-to-sprout", "params": "ProcessOutputParams" },
+    "process.exit": { "kind": "notification", "direction": "host-to-sprout", "params": "ProcessExitParams" }
+  },
+  "definitions": {
+    "ProcessSpawnParams": {
+      "type": "object",
+      "required": ["command"],
+      "properties": {
+        "command": { "description": "An executable name, resolved by the host.", "type": "string", "minLength": 1 },
+        "args": { "type": "array", "items": { "type": "string" } },
+        "cwd": { "$ref": "common.json#/definitions/Uri" },
+        "env": { "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    },
+    "ProcessSpawnResult": {
+      "type": "object",
+      "required": ["processId"],
+      "properties": { "processId": { "type": "string", "minLength": 1 } }
+    },
+    "ProcessWriteParams": {
+      "type": "object",
+      "required": ["processId", "data", "encoding"],
+      "properties": {
+        "processId": { "type": "string" },
+        "data": { "type": "string" },
+        "encoding": { "$ref": "common.json#/definitions/Encoding" }
+      }
+    },
+    "ProcessKillParams": {
+      "type": "object",
+      "required": ["processId"],
+      "properties": { "processId": { "type": "string" }, "signal": { "type": "string", "enum": ["term", "kill", "int"] } }
+    },
+    "ProcessOutputParams": {
+      "type": "object",
+      "required": ["processId", "stream", "data", "encoding"],
+      "properties": {
+        "processId": { "type": "string" },
+        "stream": { "type": "string", "enum": ["stdout", "stderr"] },
+        "data": { "type": "string" },
+        "encoding": { "$ref": "common.json#/definitions/Encoding" }
+      }
+    },
+    "ProcessExitParams": {
+      "type": "object",
+      "required": ["processId"],
+      "properties": {
+        "processId": { "type": "string" },
+        "code": { "description": "Exit code; absent when a signal ended the process.", "type": "integer" },
+        "signal": { "type": "string" }
+      }
+    }
+  }
+}

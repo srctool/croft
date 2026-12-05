@@ -1,0 +1,26 @@
+[package]
+name = "croft-codegen"
+description = "Bundles the plugin API JSON Schemas and generates croft-protocol's Rust types (and the data the TypeScript generator reads)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Licenses: typify (Apache-2.0), schemars (MIT), prettyplease and syn (MIT or Apache-2.0),
+# jsonschema (MIT). Dev tooling only: nothing here ships in croft-protocol.
+[dependencies]
+prettyplease = "0.2"
+schemars = "0.8"
+serde_json.workspace = true
+syn = "2"
+thiserror.workspace = true
+typify = "0.10"
+
+[dev-dependencies]
+jsonschema = { version = "0.64", default-features = false }
+croft-protocol = { path = "../../crates/croft-protocol" }

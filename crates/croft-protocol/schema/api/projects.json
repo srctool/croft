@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/projects.json",
+  "title": "projects",
+  "description": "Read-mostly: the host owns projects.",
+  "x-methods": {
+    "projects.list": { "kind": "request", "direction": "sprout-to-host", "result": "ProjectsListResult" },
+    "projects.active": { "kind": "request", "direction": "sprout-to-host", "result": "ProjectsActiveResult" },
+    "projects.roots": { "kind": "request", "direction": "sprout-to-host", "params": "ProjectsRootsParams", "result": "ProjectsRootsResult" },
+    "projects.selection": { "kind": "request", "direction": "sprout-to-host", "result": "ProjectsSelectionResult" },
+    "projects.setSelection": { "kind": "request", "direction": "sprout-to-host", "params": "ProjectsSetSelectionParams", "result": "Null" },
+    "projects.addKind": { "kind": "request", "direction": "sprout-to-host", "params": "ProjectsAddKindParams", "result": "Null" }
+  },
+  "definitions": {
+    "ProjectsListResult": {
+      "type": "object",
+      "required": ["projects"],
+      "properties": { "projects": { "type": "array", "items": { "$ref": "common.json#/definitions/Project" } } }
+    },
+    "ProjectsActiveResult": {
+      "type": "object",
+      "required": ["project"],
+      "properties": { "project": { "description": "null when no project is open.", "oneOf": [{ "$ref": "common.json#/definitions/Project" }, { "type": "null" }] } }
+    },
+    "ProjectsRootsParams": {
+      "type": "object",
+      "required": ["projectId"],
+      "properties": { "projectId": { "$ref": "common.json#/definitions/ProjectId" } }
+    },
+    "ProjectsRootsResult": {
+      "type": "object",
+      "required": ["roots"],
+      "properties": { "roots": { "type": "array", "items": { "$ref": "common.json#/definitions/Uri" } } }
+    },
+    "ProjectsSelectionResult": {
+      "type": "object",
+      "required": ["selection"],
+      "properties": { "selection": { "$ref": "common.json#/definitions/Selection" } }
+    },
+    "ProjectsSetSelectionParams": {
+      "type": "object",
+      "required": ["selection"],
+      "properties": { "selection": { "$ref": "common.json#/definitions/Selection" } }
+    },
+    "ProjectsAddKindParams": {
+      "type": "object",
+      "required": ["projectId", "kind"],
+      "properties": { "projectId": { "$ref": "common.json#/definitions/ProjectId" }, "kind": { "type": "string", "minLength": 1 } }
+    }
+  }
+}

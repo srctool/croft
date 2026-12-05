@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/integrations.json",
+  "title": "integrations",
+  "description": "Whether the other half of an integration is on (ADR-53); integrations.changed tells when that changes.",
+  "x-methods": {
+    "integrations.available": { "kind": "request", "direction": "sprout-to-host", "params": "IntegrationsAvailableParams", "result": "IntegrationsAvailableResult" },
+    "integrations.changed": { "kind": "notification", "direction": "host-to-sprout", "params": "IntegrationsChangedParams" }
+  },
+  "definitions": {
+    "IntegrationsAvailableParams": {
+      "type": "object",
+      "required": ["interface"],
+      "properties": { "interface": { "type": "string", "minLength": 1 } }
+    },
+    "IntegrationsAvailableResult": {
+      "type": "object",
+      "required": ["available"],
+      "properties": { "available": { "type": "boolean" } }
+    },
+    "IntegrationsChangedParams": {
+      "type": "object",
+      "required": ["interface", "available"],
+      "properties": { "interface": { "type": "string" }, "available": { "type": "boolean" } }
+    }
+  }
+}

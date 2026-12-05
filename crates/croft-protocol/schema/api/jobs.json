@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/jobs.json",
+  "title": "jobs",
+  "description": "Background work shown in the status bar. The host sends jobs.cancel when the user cancels one.",
+  "x-methods": {
+    "jobs.start": { "kind": "request", "direction": "sprout-to-host", "params": "JobsStartParams", "result": "JobsStartResult" },
+    "jobs.update": { "kind": "request", "direction": "sprout-to-host", "params": "JobsUpdateParams", "result": "Null" },
+    "jobs.finish": { "kind": "request", "direction": "sprout-to-host", "params": "JobsFinishParams", "result": "Null" },
+    "jobs.cancel": { "kind": "notification", "direction": "host-to-sprout", "params": "JobsTokenParams" }
+  },
+  "definitions": {
+    "JobsTokenParams": {
+      "type": "object",
+      "required": ["token"],
+      "properties": { "token": { "type": "string", "minLength": 1 } }
+    },
+    "JobsStartParams": {
+      "type": "object",
+      "required": ["title"],
+      "properties": { "title": { "type": "string" }, "cancellable": { "type": "boolean" } }
+    },
+    "JobsStartResult": {
+      "type": "object",
+      "required": ["token"],
+      "properties": { "token": { "type": "string", "minLength": 1 } }
+    },
+    "JobsUpdateParams": {
+      "type": "object",
+      "required": ["token"],
+      "properties": {
+        "token": { "type": "string" },
+        "fraction": { "type": "number", "minimum": 0, "maximum": 1 },
+        "message": { "type": "string" }
+      }
+    },
+    "JobsFinishParams": {
+      "type": "object",
+      "required": ["token"],
+      "properties": { "token": { "type": "string" }, "error": { "description": "Why the job failed; left out on success.", "type": "string" } }
+    }
+  }
+}

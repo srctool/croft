@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/settings.json",
+  "title": "settings",
+  "description": "The sprout's own settings, from the schema in its manifest. Changes arrive as the settings.changed notification.",
+  "x-methods": {
+    "settings.get": { "kind": "request", "direction": "sprout-to-host", "params": "SettingsGetParams", "result": "SettingsGetResult" },
+    "settings.changed": { "kind": "notification", "direction": "host-to-sprout", "params": "SettingsChangedParams" }
+  },
+  "definitions": {
+    "SettingsGetParams": {
+      "type": "object",
+      "required": ["key"],
+      "properties": { "key": { "type": "string", "minLength": 1 } }
+    },
+    "SettingsGetResult": {
+      "type": "object",
+      "required": ["value"],
+      "properties": { "value": { "$ref": "common.json#/definitions/Json" } }
+    },
+    "SettingsChangedParams": {
+      "type": "object",
+      "required": ["key", "value"],
+      "properties": { "key": { "type": "string" }, "value": { "$ref": "common.json#/definitions/Json" } }
+    }
+  }
+}

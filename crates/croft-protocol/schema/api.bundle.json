@@ -1,0 +1,2208 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "Bytes": {
+      "description": "Binary data sent as text.",
+      "properties": {
+        "data": {
+          "type": "string"
+        },
+        "encoding": {
+          "$ref": "#/definitions/Encoding"
+        }
+      },
+      "required": [
+        "data",
+        "encoding"
+      ],
+      "type": "object"
+    },
+    "CommandsExecuteParams": {
+      "properties": {
+        "args": {
+          "$ref": "#/definitions/Json"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "CommandsRegisterParams": {
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ],
+      "type": "object"
+    },
+    "CompanionsViewParams": {
+      "properties": {
+        "viewId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "viewId"
+      ],
+      "type": "object"
+    },
+    "DeviceId": {
+      "description": "A device id; local unless a remote project (ADR-58).",
+      "minLength": 1,
+      "type": "string"
+    },
+    "Encoding": {
+      "description": "How a string stands for bytes: utf8 text or base64.",
+      "enum": [
+        "utf8",
+        "base64"
+      ],
+      "type": "string"
+    },
+    "EventsEventParams": {
+      "properties": {
+        "payload": {
+          "$ref": "#/definitions/Json"
+        },
+        "topic": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "topic",
+        "payload"
+      ],
+      "type": "object"
+    },
+    "EventsFieldPayload": {
+      "properties": {
+        "fieldId": {
+          "$ref": "#/definitions/FieldId"
+        }
+      },
+      "required": [
+        "fieldId"
+      ],
+      "type": "object"
+    },
+    "EventsFsChangedPayload": {
+      "properties": {
+        "kind": {
+          "enum": [
+            "created",
+            "modified",
+            "removed",
+            "renamed"
+          ],
+          "type": "string"
+        },
+        "paths": {
+          "items": {
+            "$ref": "#/definitions/Uri"
+          },
+          "type": "array"
+        },
+        "root": {
+          "$ref": "#/definitions/Uri"
+        }
+      },
+      "required": [
+        "root",
+        "paths",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "EventsFsRescanPayload": {
+      "description": "After an overflow or a wake: forget what you know under root and read it again.",
+      "properties": {
+        "root": {
+          "$ref": "#/definitions/Uri"
+        }
+      },
+      "required": [
+        "root"
+      ],
+      "type": "object"
+    },
+    "EventsKeymapPayload": {
+      "properties": {
+        "bindings": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "description": "Command id to its keys, for the sprout's commands.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "bindings"
+      ],
+      "type": "object"
+    },
+    "EventsSproutPayload": {
+      "properties": {
+        "sproutId": {
+          "$ref": "#/definitions/SproutId"
+        }
+      },
+      "required": [
+        "sproutId"
+      ],
+      "type": "object"
+    },
+    "EventsThemePayload": {
+      "properties": {
+        "tokens": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "tokens"
+      ],
+      "type": "object"
+    },
+    "EventsTopicParams": {
+      "properties": {
+        "topic": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "topic"
+      ],
+      "type": "object"
+    },
+    "FieldId": {
+      "description": "A field id.",
+      "minLength": 1,
+      "type": "string"
+    },
+    "FsChangedParams": {
+      "properties": {
+        "kind": {
+          "enum": [
+            "created",
+            "modified",
+            "removed",
+            "renamed"
+          ],
+          "type": "string"
+        },
+        "paths": {
+          "items": {
+            "$ref": "#/definitions/Uri"
+          },
+          "type": "array"
+        },
+        "root": {
+          "$ref": "#/definitions/Uri"
+        },
+        "watchId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "watchId",
+        "root",
+        "paths",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "FsEntry": {
+      "properties": {
+        "kind": {
+          "$ref": "#/definitions/FsEntryKind"
+        },
+        "name": {
+          "type": "string"
+        },
+        "size": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "uri": {
+          "$ref": "#/definitions/Uri"
+        }
+      },
+      "required": [
+        "name",
+        "uri",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "FsEntryKind": {
+      "enum": [
+        "file",
+        "dir",
+        "symlink"
+      ],
+      "type": "string"
+    },
+    "FsListResult": {
+      "properties": {
+        "entries": {
+          "items": {
+            "$ref": "#/definitions/FsEntry"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "entries"
+      ],
+      "type": "object"
+    },
+    "FsReadParams": {
+      "properties": {
+        "encoding": {
+          "$ref": "#/definitions/Encoding"
+        },
+        "length": {
+          "description": "Bytes to read; to the end when left out.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "offset": {
+          "description": "First byte to read.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "uri": {
+          "$ref": "#/definitions/Uri"
+        }
+      },
+      "required": [
+        "uri"
+      ],
+      "type": "object"
+    },
+    "FsReadResult": {
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "encoding": {
+          "$ref": "#/definitions/Encoding"
+        },
+        "size": {
+          "description": "Size of the whole file in bytes.",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "content",
+        "encoding"
+      ],
+      "type": "object"
+    },
+    "FsRenameParams": {
+      "properties": {
+        "from": {
+          "$ref": "#/definitions/Uri"
+        },
+        "overwrite": {
+          "type": "boolean"
+        },
+        "to": {
+          "$ref": "#/definitions/Uri"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
+    "FsRescanParams": {
+      "properties": {
+        "root": {
+          "$ref": "#/definitions/Uri"
+        },
+        "watchId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "watchId",
+        "root"
+      ],
+      "type": "object"
+    },
+    "FsStat": {
+      "properties": {
+        "kind": {
+          "$ref": "#/definitions/FsEntryKind"
+        },
+        "modifiedMs": {
+          "description": "Last change, in milliseconds since the Unix epoch.",
+          "type": "integer"
+        },
+        "readonly": {
+          "type": "boolean"
+        },
+        "size": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "size"
+      ],
+      "type": "object"
+    },
+    "FsStreamUrlResult": {
+      "properties": {
+        "url": {
+          "description": "An http(s) URL the view can use in a media element; supports Range requests.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "type": "object"
+    },
+    "FsUnwatchParams": {
+      "properties": {
+        "watchId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "watchId"
+      ],
+      "type": "object"
+    },
+    "FsUriParams": {
+      "properties": {
+        "uri": {
+          "$ref": "#/definitions/Uri"
+        }
+      },
+      "required": [
+        "uri"
+      ],
+      "type": "object"
+    },
+    "FsWatchParams": {
+      "properties": {
+        "recursive": {
+          "type": "boolean"
+        },
+        "uri": {
+          "$ref": "#/definitions/Uri"
+        }
+      },
+      "required": [
+        "uri"
+      ],
+      "type": "object"
+    },
+    "FsWatchResult": {
+      "properties": {
+        "watchId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "watchId"
+      ],
+      "type": "object"
+    },
+    "FsWriteParams": {
+      "description": "Writes are atomic: the host writes a temporary file and renames it.",
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "createParents": {
+          "type": "boolean"
+        },
+        "encoding": {
+          "$ref": "#/definitions/Encoding"
+        },
+        "uri": {
+          "$ref": "#/definitions/Uri"
+        }
+      },
+      "required": [
+        "uri",
+        "content"
+      ],
+      "type": "object"
+    },
+    "HttpCancelParams": {
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/Id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "HttpHeaders": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Header names to values; a repeated header is joined with a comma.",
+      "type": "object"
+    },
+    "HttpRequestParams": {
+      "properties": {
+        "body": {
+          "$ref": "#/definitions/Bytes"
+        },
+        "followRedirects": {
+          "type": "boolean"
+        },
+        "headers": {
+          "$ref": "#/definitions/HttpHeaders"
+        },
+        "method": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "timeoutMs": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "url": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "method",
+        "url"
+      ],
+      "type": "object"
+    },
+    "HttpResponse": {
+      "properties": {
+        "body": {
+          "$ref": "#/definitions/Bytes"
+        },
+        "elapsedMs": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "headers": {
+          "$ref": "#/definitions/HttpHeaders"
+        },
+        "status": {
+          "maximum": 599,
+          "minimum": 100,
+          "type": "integer"
+        },
+        "statusText": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "headers",
+        "body"
+      ],
+      "type": "object"
+    },
+    "Id": {
+      "description": "A JSON-RPC request id or a progress token: an integer or a string.",
+      "oneOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "IntegrationsAvailableParams": {
+      "properties": {
+        "interface": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "interface"
+      ],
+      "type": "object"
+    },
+    "IntegrationsAvailableResult": {
+      "properties": {
+        "available": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "available"
+      ],
+      "type": "object"
+    },
+    "IntegrationsChangedParams": {
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "interface": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "interface",
+        "available"
+      ],
+      "type": "object"
+    },
+    "JobsFinishParams": {
+      "properties": {
+        "error": {
+          "description": "Why the job failed; left out on success.",
+          "type": "string"
+        },
+        "token": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "token"
+      ],
+      "type": "object"
+    },
+    "JobsStartParams": {
+      "properties": {
+        "cancellable": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "type": "object"
+    },
+    "JobsStartResult": {
+      "properties": {
+        "token": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "token"
+      ],
+      "type": "object"
+    },
+    "JobsTokenParams": {
+      "properties": {
+        "token": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "token"
+      ],
+      "type": "object"
+    },
+    "JobsUpdateParams": {
+      "properties": {
+        "fraction": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "message": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "token"
+      ],
+      "type": "object"
+    },
+    "Json": {
+      "description": "Any JSON value.",
+      "tsType": "unknown"
+    },
+    "LifecycleRestoreStateParams": {
+      "properties": {
+        "state": {
+          "$ref": "#/definitions/Json"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "type": "object"
+    },
+    "LifecycleSaveStateResult": {
+      "properties": {
+        "state": {
+          "$ref": "#/definitions/Json"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "type": "object"
+    },
+    "McpCallParams": {
+      "properties": {
+        "input": {
+          "$ref": "#/definitions/Json"
+        },
+        "tool": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "tool",
+        "input"
+      ],
+      "type": "object"
+    },
+    "McpCallResult": {
+      "properties": {
+        "isError": {
+          "type": "boolean"
+        },
+        "output": {
+          "$ref": "#/definitions/Json"
+        }
+      },
+      "required": [
+        "output"
+      ],
+      "type": "object"
+    },
+    "Null": {
+      "description": "The result of a method that returns nothing.",
+      "tsType": "null",
+      "type": "null"
+    },
+    "OpenersOpenParams": {
+      "properties": {
+        "preferSprout": {
+          "$ref": "#/definitions/SproutId"
+        },
+        "uri": {
+          "$ref": "#/definitions/Uri"
+        }
+      },
+      "required": [
+        "uri"
+      ],
+      "type": "object"
+    },
+    "OpenersOpenResult": {
+      "properties": {
+        "opened": {
+          "type": "boolean"
+        },
+        "sproutId": {
+          "$ref": "#/definitions/SproutId"
+        }
+      },
+      "required": [
+        "opened"
+      ],
+      "type": "object"
+    },
+    "ProcessExitParams": {
+      "properties": {
+        "code": {
+          "description": "Exit code; absent when a signal ended the process.",
+          "type": "integer"
+        },
+        "processId": {
+          "type": "string"
+        },
+        "signal": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "processId"
+      ],
+      "type": "object"
+    },
+    "ProcessKillParams": {
+      "properties": {
+        "processId": {
+          "type": "string"
+        },
+        "signal": {
+          "enum": [
+            "term",
+            "kill",
+            "int"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "processId"
+      ],
+      "type": "object"
+    },
+    "ProcessOutputParams": {
+      "properties": {
+        "data": {
+          "type": "string"
+        },
+        "encoding": {
+          "$ref": "#/definitions/Encoding"
+        },
+        "processId": {
+          "type": "string"
+        },
+        "stream": {
+          "enum": [
+            "stdout",
+            "stderr"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "processId",
+        "stream",
+        "data",
+        "encoding"
+      ],
+      "type": "object"
+    },
+    "ProcessSpawnParams": {
+      "properties": {
+        "args": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "command": {
+          "description": "An executable name, resolved by the host.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "cwd": {
+          "$ref": "#/definitions/Uri"
+        },
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "type": "object"
+    },
+    "ProcessSpawnResult": {
+      "properties": {
+        "processId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "processId"
+      ],
+      "type": "object"
+    },
+    "ProcessWriteParams": {
+      "properties": {
+        "data": {
+          "type": "string"
+        },
+        "encoding": {
+          "$ref": "#/definitions/Encoding"
+        },
+        "processId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "processId",
+        "data",
+        "encoding"
+      ],
+      "type": "object"
+    },
+    "Project": {
+      "description": "An open project. The host owns projects; sprouts read them.",
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/ProjectId"
+        },
+        "kinds": {
+          "description": "Kinds detected or added, for example rust or git.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "ProjectId": {
+      "description": "A project id.",
+      "minLength": 1,
+      "type": "string"
+    },
+    "ProjectsActiveResult": {
+      "properties": {
+        "project": {
+          "description": "null when no project is open.",
+          "oneOf": [
+            {
+              "$ref": "#/definitions/Project"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "project"
+      ],
+      "type": "object"
+    },
+    "ProjectsAddKindParams": {
+      "properties": {
+        "kind": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "projectId": {
+          "$ref": "#/definitions/ProjectId"
+        }
+      },
+      "required": [
+        "projectId",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "ProjectsListResult": {
+      "properties": {
+        "projects": {
+          "items": {
+            "$ref": "#/definitions/Project"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "projects"
+      ],
+      "type": "object"
+    },
+    "ProjectsRootsParams": {
+      "properties": {
+        "projectId": {
+          "$ref": "#/definitions/ProjectId"
+        }
+      },
+      "required": [
+        "projectId"
+      ],
+      "type": "object"
+    },
+    "ProjectsRootsResult": {
+      "properties": {
+        "roots": {
+          "items": {
+            "$ref": "#/definitions/Uri"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "roots"
+      ],
+      "type": "object"
+    },
+    "ProjectsSelectionResult": {
+      "properties": {
+        "selection": {
+          "$ref": "#/definitions/Selection"
+        }
+      },
+      "required": [
+        "selection"
+      ],
+      "type": "object"
+    },
+    "ProjectsSetSelectionParams": {
+      "properties": {
+        "selection": {
+          "$ref": "#/definitions/Selection"
+        }
+      },
+      "required": [
+        "selection"
+      ],
+      "type": "object"
+    },
+    "ProtocolCancelParams": {
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/Id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "ProtocolInitializeParams": {
+      "properties": {
+        "apiVersion": {
+          "description": "The plugin API version the host serves (SemVer).",
+          "type": "string"
+        },
+        "device": {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/DeviceId"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        },
+        "field": {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/FieldId"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        },
+        "locale": {
+          "description": "BCP 47, for example en or id-ID.",
+          "type": "string"
+        },
+        "sprout": {
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/SproutId"
+            },
+            "version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "version"
+          ],
+          "type": "object"
+        },
+        "theme": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The field's theme tokens: --camo-* names to values.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "apiVersion",
+        "sprout",
+        "field",
+        "device",
+        "locale",
+        "theme"
+      ],
+      "type": "object"
+    },
+    "ProtocolInitializeResult": {
+      "properties": {
+        "capabilities": {
+          "description": "What the sprout offers, for example which optional methods it serves.",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "ProtocolProgressParams": {
+      "properties": {
+        "token": {
+          "$ref": "#/definitions/Id"
+        },
+        "value": {
+          "$ref": "#/definitions/Json"
+        }
+      },
+      "required": [
+        "token",
+        "value"
+      ],
+      "type": "object"
+    },
+    "ProvidersAvailableParams": {
+      "properties": {
+        "interface": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "interface"
+      ],
+      "type": "object"
+    },
+    "ProvidersAvailableResult": {
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "version": {
+          "description": "The provided interface version, when available.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "available"
+      ],
+      "type": "object"
+    },
+    "ProvidersCallParams": {
+      "properties": {
+        "interface": {
+          "description": "For example scm or archive.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "method": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/Json"
+        }
+      },
+      "required": [
+        "interface",
+        "method"
+      ],
+      "type": "object"
+    },
+    "SecretsGetResult": {
+      "properties": {
+        "value": {
+          "description": "null when there is no such secret.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "type": "object"
+    },
+    "SecretsNameParams": {
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "SecretsSetParams": {
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "type": "object"
+    },
+    "Selection": {
+      "description": "What is selected in the shared file tree.",
+      "properties": {
+        "projectId": {
+          "$ref": "#/definitions/ProjectId"
+        },
+        "uris": {
+          "items": {
+            "$ref": "#/definitions/Uri"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "uris"
+      ],
+      "type": "object"
+    },
+    "SettingsChangedParams": {
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/definitions/Json"
+        }
+      },
+      "required": [
+        "key",
+        "value"
+      ],
+      "type": "object"
+    },
+    "SettingsGetParams": {
+      "properties": {
+        "key": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "type": "object"
+    },
+    "SettingsGetResult": {
+      "properties": {
+        "value": {
+          "$ref": "#/definitions/Json"
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "type": "object"
+    },
+    "SproutId": {
+      "description": "A sprout id, for example srctool.bloom.",
+      "minLength": 1,
+      "type": "string"
+    },
+    "StoragePathResult": {
+      "properties": {
+        "path": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "StorageUsageResult": {
+      "properties": {
+        "cacheBytes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "dataBytes": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "dataBytes",
+        "cacheBytes"
+      ],
+      "type": "object"
+    },
+    "StreamsIdParams": {
+      "properties": {
+        "streamId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "streamId"
+      ],
+      "type": "object"
+    },
+    "StreamsOpenParams": {
+      "properties": {
+        "kind": {
+          "description": "What the stream carries, for example thumbnail or video.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "StreamsOpenResult": {
+      "properties": {
+        "streamId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "streamId"
+      ],
+      "type": "object"
+    },
+    "StreamsWriteParams": {
+      "properties": {
+        "data": {
+          "description": "A chunk, base64.",
+          "type": "string"
+        },
+        "streamId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "streamId",
+        "data"
+      ],
+      "type": "object"
+    },
+    "SwitchersItem": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "type": "object"
+    },
+    "SwitchersSetCurrentParams": {
+      "properties": {
+        "itemId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "switcherId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "switcherId",
+        "itemId"
+      ],
+      "type": "object"
+    },
+    "SwitchersSetItemsParams": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/definitions/SwitchersItem"
+          },
+          "type": "array"
+        },
+        "switcherId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "switcherId",
+        "items"
+      ],
+      "type": "object"
+    },
+    "TerminalDataParams": {
+      "properties": {
+        "data": {
+          "type": "string"
+        },
+        "terminalId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "terminalId",
+        "data"
+      ],
+      "type": "object"
+    },
+    "TerminalExitParams": {
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "terminalId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "terminalId"
+      ],
+      "type": "object"
+    },
+    "TerminalIdParams": {
+      "properties": {
+        "terminalId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "terminalId"
+      ],
+      "type": "object"
+    },
+    "TerminalOpenParams": {
+      "properties": {
+        "cwd": {
+          "$ref": "#/definitions/Uri"
+        },
+        "name": {
+          "type": "string"
+        },
+        "shell": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "cwd"
+      ],
+      "type": "object"
+    },
+    "TerminalOpenResult": {
+      "properties": {
+        "terminalId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "terminalId"
+      ],
+      "type": "object"
+    },
+    "TerminalResizeParams": {
+      "properties": {
+        "cols": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "rows": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "terminalId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "terminalId",
+        "cols",
+        "rows"
+      ],
+      "type": "object"
+    },
+    "TerminalWriteParams": {
+      "properties": {
+        "data": {
+          "type": "string"
+        },
+        "terminalId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "terminalId",
+        "data"
+      ],
+      "type": "object"
+    },
+    "ToolsEnsureParams": {
+      "properties": {
+        "toolId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "version": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "toolId",
+        "version"
+      ],
+      "type": "object"
+    },
+    "ToolsEnsureResult": {
+      "properties": {
+        "path": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "UiBadgeParams": {
+      "description": "The badge on the sprout's dock icon; both fields left out clears it.",
+      "properties": {
+        "count": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "dot": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "UiConfirmParams": {
+      "properties": {
+        "confirmLabel": {
+          "type": "string"
+        },
+        "destructive": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "type": "object"
+    },
+    "UiConfirmResult": {
+      "properties": {
+        "confirmed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "confirmed"
+      ],
+      "type": "object"
+    },
+    "UiInputParams": {
+      "properties": {
+        "password": {
+          "type": "boolean"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "prompt"
+      ],
+      "type": "object"
+    },
+    "UiInputResult": {
+      "properties": {
+        "value": {
+          "description": "null when the user cancelled.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "type": "object"
+    },
+    "UiNotifyParams": {
+      "properties": {
+        "level": {
+          "enum": [
+            "info",
+            "success",
+            "warning",
+            "error"
+          ],
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "level",
+        "message"
+      ],
+      "type": "object"
+    },
+    "UiPickItem": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "type": "object"
+    },
+    "UiProgressParams": {
+      "description": "Creates or updates the progress item with this id; done removes it. For work that belongs in the status bar's job list, use jobs.",
+      "properties": {
+        "done": {
+          "type": "boolean"
+        },
+        "fraction": {
+          "description": "0 to 1; left out when the length is unknown.",
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ],
+      "type": "object"
+    },
+    "UiQuickPickParams": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/definitions/UiPickItem"
+          },
+          "type": "array"
+        },
+        "multiple": {
+          "type": "boolean"
+        },
+        "placeholder": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "type": "object"
+    },
+    "UiQuickPickResult": {
+      "properties": {
+        "ids": {
+          "description": "The chosen item ids; null when the user dismissed it.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "ids"
+      ],
+      "type": "object"
+    },
+    "UiStatusItemParams": {
+      "properties": {
+        "command": {
+          "description": "A command id run when the item is clicked.",
+          "type": "string"
+        },
+        "hidden": {
+          "type": "boolean"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "tooltip": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "Uri": {
+      "description": "A resource address: croft://<device>/<project>/<path>, with the local device implied (ADR-58). Views never see OS paths.",
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "description": "Generated by tools/codegen from schema/api/*.json. Do not edit.",
+  "title": "Croft plugin API v0",
+  "x-methods": {
+    "$/cancelRequest": {
+      "direction": "both",
+      "kind": "notification",
+      "params": "ProtocolCancelParams"
+    },
+    "$/progress": {
+      "direction": "both",
+      "kind": "notification",
+      "params": "ProtocolProgressParams"
+    },
+    "commands.execute": {
+      "direction": "both",
+      "kind": "request",
+      "params": "CommandsExecuteParams",
+      "result": "Json"
+    },
+    "commands.register": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "CommandsRegisterParams",
+      "result": "Null"
+    },
+    "companions.hide": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "CompanionsViewParams",
+      "result": "Null"
+    },
+    "companions.show": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "CompanionsViewParams",
+      "result": "Null"
+    },
+    "events.event": {
+      "direction": "host-to-sprout",
+      "kind": "notification",
+      "params": "EventsEventParams"
+    },
+    "events.publish": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "EventsEventParams",
+      "result": "Null"
+    },
+    "events.subscribe": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "EventsTopicParams",
+      "result": "Null"
+    },
+    "events.unsubscribe": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "EventsTopicParams",
+      "result": "Null"
+    },
+    "exit": {
+      "direction": "host-to-sprout",
+      "kind": "notification"
+    },
+    "fs.changed": {
+      "direction": "host-to-sprout",
+      "kind": "notification",
+      "params": "FsChangedParams"
+    },
+    "fs.delete": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "FsUriParams",
+      "result": "Null"
+    },
+    "fs.list": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "FsUriParams",
+      "result": "FsListResult"
+    },
+    "fs.read": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "FsReadParams",
+      "result": "FsReadResult"
+    },
+    "fs.rename": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "FsRenameParams",
+      "result": "Null"
+    },
+    "fs.rescan": {
+      "direction": "host-to-sprout",
+      "kind": "notification",
+      "params": "FsRescanParams"
+    },
+    "fs.stat": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "FsUriParams",
+      "result": "FsStat"
+    },
+    "fs.streamUrl": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "FsUriParams",
+      "result": "FsStreamUrlResult"
+    },
+    "fs.unwatch": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "FsUnwatchParams",
+      "result": "Null"
+    },
+    "fs.watch": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "FsWatchParams",
+      "result": "FsWatchResult"
+    },
+    "fs.write": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "FsWriteParams",
+      "result": "Null"
+    },
+    "http.cancel": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "HttpCancelParams",
+      "result": "Null"
+    },
+    "http.request": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "HttpRequestParams",
+      "result": "HttpResponse"
+    },
+    "initialize": {
+      "direction": "host-to-sprout",
+      "kind": "request",
+      "params": "ProtocolInitializeParams",
+      "result": "ProtocolInitializeResult"
+    },
+    "initialized": {
+      "direction": "host-to-sprout",
+      "kind": "notification"
+    },
+    "integrations.available": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "IntegrationsAvailableParams",
+      "result": "IntegrationsAvailableResult"
+    },
+    "integrations.changed": {
+      "direction": "host-to-sprout",
+      "kind": "notification",
+      "params": "IntegrationsChangedParams"
+    },
+    "jobs.cancel": {
+      "direction": "host-to-sprout",
+      "kind": "notification",
+      "params": "JobsTokenParams"
+    },
+    "jobs.finish": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "JobsFinishParams",
+      "result": "Null"
+    },
+    "jobs.start": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "JobsStartParams",
+      "result": "JobsStartResult"
+    },
+    "jobs.update": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "JobsUpdateParams",
+      "result": "Null"
+    },
+    "lifecycle.hidden": {
+      "direction": "host-to-sprout",
+      "kind": "notification"
+    },
+    "lifecycle.restoreState": {
+      "direction": "host-to-sprout",
+      "kind": "request",
+      "params": "LifecycleRestoreStateParams",
+      "result": "Null"
+    },
+    "lifecycle.saveState": {
+      "direction": "host-to-sprout",
+      "kind": "request",
+      "result": "LifecycleSaveStateResult"
+    },
+    "lifecycle.shown": {
+      "direction": "host-to-sprout",
+      "kind": "notification"
+    },
+    "mcp.call": {
+      "direction": "host-to-sprout",
+      "kind": "request",
+      "params": "McpCallParams",
+      "result": "McpCallResult"
+    },
+    "openers.open": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "OpenersOpenParams",
+      "result": "OpenersOpenResult"
+    },
+    "process.exit": {
+      "direction": "host-to-sprout",
+      "kind": "notification",
+      "params": "ProcessExitParams"
+    },
+    "process.kill": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "ProcessKillParams",
+      "result": "Null"
+    },
+    "process.output": {
+      "direction": "host-to-sprout",
+      "kind": "notification",
+      "params": "ProcessOutputParams"
+    },
+    "process.spawn": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "ProcessSpawnParams",
+      "result": "ProcessSpawnResult"
+    },
+    "process.write": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "ProcessWriteParams",
+      "result": "Null"
+    },
+    "projects.active": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "result": "ProjectsActiveResult"
+    },
+    "projects.addKind": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "ProjectsAddKindParams",
+      "result": "Null"
+    },
+    "projects.list": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "result": "ProjectsListResult"
+    },
+    "projects.roots": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "ProjectsRootsParams",
+      "result": "ProjectsRootsResult"
+    },
+    "projects.selection": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "result": "ProjectsSelectionResult"
+    },
+    "projects.setSelection": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "ProjectsSetSelectionParams",
+      "result": "Null"
+    },
+    "providers.available": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "ProvidersAvailableParams",
+      "result": "ProvidersAvailableResult"
+    },
+    "providers.call": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "ProvidersCallParams",
+      "result": "Json"
+    },
+    "secrets.delete": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "SecretsNameParams",
+      "result": "Null"
+    },
+    "secrets.get": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "SecretsNameParams",
+      "result": "SecretsGetResult"
+    },
+    "secrets.set": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "SecretsSetParams",
+      "result": "Null"
+    },
+    "settings.changed": {
+      "direction": "host-to-sprout",
+      "kind": "notification",
+      "params": "SettingsChangedParams"
+    },
+    "settings.get": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "SettingsGetParams",
+      "result": "SettingsGetResult"
+    },
+    "shutdown": {
+      "direction": "host-to-sprout",
+      "kind": "request",
+      "result": "Null"
+    },
+    "storage.cachePath": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "result": "StoragePathResult"
+    },
+    "storage.path": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "result": "StoragePathResult"
+    },
+    "storage.usage": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "result": "StorageUsageResult"
+    },
+    "streams.close": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "StreamsIdParams",
+      "result": "Null"
+    },
+    "streams.open": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "StreamsOpenParams",
+      "result": "StreamsOpenResult"
+    },
+    "streams.write": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "StreamsWriteParams",
+      "result": "Null"
+    },
+    "switchers.selected": {
+      "direction": "host-to-sprout",
+      "kind": "notification",
+      "params": "SwitchersSetCurrentParams"
+    },
+    "switchers.setCurrent": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "SwitchersSetCurrentParams",
+      "result": "Null"
+    },
+    "switchers.setItems": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "SwitchersSetItemsParams",
+      "result": "Null"
+    },
+    "terminal.close": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "TerminalIdParams",
+      "result": "Null"
+    },
+    "terminal.data": {
+      "direction": "host-to-sprout",
+      "kind": "notification",
+      "params": "TerminalDataParams"
+    },
+    "terminal.exit": {
+      "direction": "host-to-sprout",
+      "kind": "notification",
+      "params": "TerminalExitParams"
+    },
+    "terminal.open": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "TerminalOpenParams",
+      "result": "TerminalOpenResult"
+    },
+    "terminal.resize": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "TerminalResizeParams",
+      "result": "Null"
+    },
+    "terminal.write": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "TerminalWriteParams",
+      "result": "Null"
+    },
+    "tools.ensure": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "ToolsEnsureParams",
+      "result": "ToolsEnsureResult"
+    },
+    "ui.badge": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "UiBadgeParams",
+      "result": "Null"
+    },
+    "ui.confirm": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "UiConfirmParams",
+      "result": "UiConfirmResult"
+    },
+    "ui.input": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "UiInputParams",
+      "result": "UiInputResult"
+    },
+    "ui.notify": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "UiNotifyParams",
+      "result": "Null"
+    },
+    "ui.progress": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "UiProgressParams",
+      "result": "Null"
+    },
+    "ui.quickPick": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "UiQuickPickParams",
+      "result": "UiQuickPickResult"
+    },
+    "ui.statusItem": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "UiStatusItemParams",
+      "result": "Null"
+    }
+  },
+  "x-topics": {
+    "field.switched": "EventsFieldPayload",
+    "fs.changed": "EventsFsChangedPayload",
+    "fs.rescan": "EventsFsRescanPayload",
+    "keymap.changed": "EventsKeymapPayload",
+    "project.activated": "Project",
+    "project.closed": "Project",
+    "project.opened": "Project",
+    "selection.changed": "Selection",
+    "sprout.focused": "EventsSproutPayload",
+    "sprout.hidden": "EventsSproutPayload",
+    "theme.changed": "EventsThemePayload"
+  }
+}
