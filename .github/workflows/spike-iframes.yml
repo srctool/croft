@@ -20,6 +20,7 @@ jobs:
       matrix:
         os: [macos-latest, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: tests/perf/spike-iframes
@@ -37,13 +38,13 @@ jobs:
       - run: cargo build --locked
       - name: Run (Linux, under a virtual display)
         if: runner.os == 'Linux'
-        run: SPIKE_OUT="$RUNNER_TEMP/spike.json" xvfb-run -a timeout 300 target/debug/spike-iframes
+        run: SPIKE_OUT="$RUNNER_TEMP/spike.json" xvfb-run -a target/debug/spike-iframes
       - name: Run
         if: runner.os != 'Linux'
         shell: bash
         run: |
           export SPIKE_OUT="$RUNNER_TEMP/spike.json"
-          if [ "$RUNNER_OS" = "Windows" ]; then timeout 300 target/debug/spike-iframes.exe; else timeout 300 target/debug/spike-iframes; fi
+          if [ "$RUNNER_OS" = "Windows" ]; then target/debug/spike-iframes.exe; else target/debug/spike-iframes; fi
       - uses: actions/upload-artifact@v4
         with:
           name: spike-iframes-${{ matrix.os }}

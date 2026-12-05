@@ -66,7 +66,7 @@ async function run() {
       await sleep(500); // let the module script run before the frame goes away
       const moduleOk = messages.some((m) => m.kind === "module-ok" && m.id === id);
       out.origins[`${form} | ${sandbox}`] = r.info
-        ? { loaded: true, ms: r.ms, origin: r.info.origin, canReadParent: r.info.canReadParent, moduleScript: moduleOk }
+        ? { loaded: true, ms: r.ms, origin: r.info.origin, canReadParent: r.info.canReadParent, moduleScript: moduleOk, opaque: r.info.opaque, storage: r.info.storage, sawStorageOfAnotherSprout: r.info.previous !== null && r.info.previous !== id }
         : { loaded: false };
       closeFrame(id);
     }

@@ -65,6 +65,10 @@ fn report() -> Report {
     let mut procs = Vec::new();
     for (pid, pr) in sys.processes() {
         let name = pr.name().to_string_lossy().to_string();
+        // Linux lists every thread as a process; count real processes only.
+        if pr.thread_kind().is_some() {
+            continue;
+        }
         let child = tree.contains(&pid.as_u32());
         let by_name = cfg!(target_os = "macos") && is_webview_process(&name);
         if child || by_name {
@@ -106,9 +110,14 @@ const ballast = [];
 for (let i = 0; i < mb; i++) ballast.push(new Uint8Array(1024 * 1024).fill((i % 250) + 1));
 let canReadParent = false;
 try { canReadParent = !!parent.document; } catch (_) {}
+// Storage is per origin: a sandboxed frame (opaque origin) must be refused, and a frame that sees
+// the id another sprout stored shares its origin.
+let storage = "ok", previous = null;
+try { previous = localStorage.getItem("last"); localStorage.setItem("last", id); }
+catch (e) { storage = e.name; }
 parent.postMessage({
   kind: "ready", id, origin: location.origin, href: location.href, ballastMb: ballast.length,
-  canReadParent,
+  canReadParent, storage, previous, opaque: location.origin === "null",
   perfMemory: typeof performance.memory === "object",
   uaMemory: typeof performance.measureUserAgentSpecificMemory,
 }, "*");
