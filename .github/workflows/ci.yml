@@ -40,6 +40,7 @@ jobs:
       - run: pnpm --filter @srctool/sprout generate:check
       - run: pnpm exec biome ci .
       - run: pnpm -r build
+      - run: pnpm test
 
   # NFR-9: the app starts on all three OSes. Launches the debug build with --smoke; it exits 0
   # once the shell rendered and called the core, and 1 after 60 s without that.
