@@ -16,15 +16,20 @@ use serde_json::{Value, json};
 use tokio::process::Command;
 use tokio_util::codec::{FramedRead, FramedWrite};
 
-/// `cargo test` builds the examples next to the test binaries.
+/// `cargo test` builds the examples into `target/<profile>/examples`; where the test binary
+/// sits relative to that depends on cargo's build-dir layout, so look in every ancestor.
 fn sample_sidecar() -> PathBuf {
-    let mut path = std::env::current_exe().expect("test binary path");
-    path.pop(); // deps
-    path.pop(); // debug or release
-    path.push("examples");
-    path.push(format!("sample_sidecar{}", std::env::consts::EXE_SUFFIX));
-    assert!(path.exists(), "build the example first: {}", path.display());
-    path
+    let name = format!("sample_sidecar{}", std::env::consts::EXE_SUFFIX);
+    let exe = std::env::current_exe().expect("test binary path");
+    exe.ancestors()
+        .map(|dir| dir.join("examples").join(&name))
+        .find(|candidate| candidate.is_file())
+        .unwrap_or_else(|| {
+            panic!(
+                "build the example first (`cargo test --workspace`); looked above {}",
+                exe.display()
+            )
+        })
 }
 
 async fn send(
