@@ -20,3 +20,6 @@ dist/
 
 # Tauri generated capability schemas
 crates/croft-host/gen/
+
+# Task worktrees (AGENTS.md §3.4)
+.worktree/
