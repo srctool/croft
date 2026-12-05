@@ -43,7 +43,11 @@ Rules:
 4. **Worktrees:** every task runs in its **own git worktree** on its own branch, cut from `main` (`git worktree add -b <type>/<task-id>-<slug> <path> main`). Nothing is edited or committed in the main checkout, and nothing is committed directly to `main`.
 5. **Commits** on the task's branch: Conventional Commits, `git commit -s`, one per task unless asked otherwise.
 6. **Pull requests:** when the task is done and the checks pass, push the branch and open a **pull request to `main`**: what changed, real test output, rulings, `Closes #<issue>`. The user reviews and merges; then the worktree is removed.
-7. **GitHub:** tasks are issues in the milestone (L0…L9) and on the srctool **Croft** project; move the issue to In Progress when the task starts, and reference it in the PR.
+7. **GitHub project cards are moved by hand** (the board's automations are off). Tasks are issues in the milestone (L0…L9) and on the srctool **Croft** project (#10):
+   - task started → its card to **In Progress**;
+   - PR opened → the card stays In Progress, the PR says `Closes #<issue>`;
+   - PR merged → the card to **Done**, the issue closed, and its box ticked in the milestone's parent issue;
+   - every task of a milestone done → the parent issue closed and its card to **Done**; the next milestone's tasks move from **Backlog** to **Todo**.
 
 ## 4. Testing rules
 
