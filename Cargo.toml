@@ -4,10 +4,10 @@ members = [
     "crates/croft-protocol",
     "crates/croft-core",
     "crates/croft-cli",
+    "crates/croft-host",
     "crates/sprout",
     "crates/sprout-cli",
 ]
-# crates/croft-host (the Tauri app) joins in L1-1.
 
 [workspace.package]
 version = "0.0.0"
