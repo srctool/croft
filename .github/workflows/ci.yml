@@ -35,6 +35,7 @@ jobs:
       - run: pnpm --filter @srctool/sprout generate:check
       - run: pnpm exec biome ci .
       - run: pnpm -r build
+      - run: pnpm test
 
   dco:
     if: github.event_name == 'pull_request'
