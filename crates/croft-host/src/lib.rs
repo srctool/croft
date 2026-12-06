@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Croft contributors
+
+//! The Croft app: windows, menus and the typed commands that wire `croft-core` to the shell.
+//!
+//! The shell talks to the core only through the commands and events collected here (ADR-58), and
+//! `tauri-specta` generates their TypeScript types so the two sides cannot drift.
+
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use tauri::{AppHandle, Manager};
+use tauri_specta::{Builder, collect_commands};
+
+/// How long a `--smoke` run waits for the shell before failing.
+const SMOKE_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// What the shell may ask about the app itself.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct AppInfo {
+    pub name: String,
+    pub version: String,
+}
+
+#[tauri::command]
+#[specta::specta]
+fn app_info(app: AppHandle) -> AppInfo {
+    let info = app.package_info();
+    AppInfo {
+        name: info.name.clone(),
+        version: info.version.to_string(),
+    }
+}
+
+/// The shell calls this once it has rendered and can reach the core. A `--smoke` run exits here,
+/// which is what the three-OS CI job waits for (NFR-9).
+#[tauri::command]
+#[specta::specta]
+fn shell_ready(app: AppHandle) {
+    tracing::info!("shell ready");
+    println!("croft: shell-ready");
+    if smoke_requested() {
+        app.exit(0);
+    }
+}
+
+fn smoke_requested() -> bool {
+    std::env::args().any(|a| a == "--smoke") || std::env::var_os("CROFT_SMOKE").is_some()
+}
+
+/// The typed commands and events, shared by the app and the bindings check.
+#[must_use]
+pub fn specta_builder() -> Builder<tauri::Wry> {
+    Builder::<tauri::Wry>::new().commands(collect_commands![app_info, shell_ready])
+}
+
+/// Starts the app. Returns when the last window closes.
+///
+/// # Panics
+///
+/// Panics if Tauri cannot start, which has nothing to recover into.
+pub fn run() {
+    let builder = specta_builder();
+    tauri::Builder::default()
+        .invoke_handler(builder.invoke_handler())
+        .setup(move |app| {
+            builder.mount_events(app);
+            if smoke_requested() {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(SMOKE_TIMEOUT);
+                    eprintln!("croft: smoke run timed out before the shell was ready");
+                    handle.exit(1);
+                });
+            }
+            let _ = app.get_webview_window("main");
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running Croft");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use specta_typescript::Typescript;
+    use std::path::PathBuf;
+
+    fn committed() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../packages/shell/src/bindings.ts")
+    }
+
+    /// NFR-9 (CI): the generated shell bindings match the commands in this crate.
+    /// Set `CROFT_UPDATE_BINDINGS=1` to rewrite the committed file.
+    #[test]
+    fn nfr_9_generated_bindings_are_up_to_date() {
+        let dir = tempfile_dir();
+        let fresh = dir.join("bindings.ts");
+        specta_builder()
+            .export(Typescript::default(), &fresh)
+            .expect("export bindings");
+        let fresh_text = std::fs::read_to_string(&fresh).expect("read fresh bindings");
+        if std::env::var_os("CROFT_UPDATE_BINDINGS").is_some() {
+            std::fs::write(committed(), &fresh_text).expect("write bindings");
+        }
+        let current = std::fs::read_to_string(committed()).unwrap_or_default();
+        assert_eq!(
+            current, fresh_text,
+            "packages/shell/src/bindings.ts is stale: run `CROFT_UPDATE_BINDINGS=1 cargo test -p croft-host`"
+        );
+    }
+
+    fn tempfile_dir() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("croft-bindings-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+        dir
+    }
+}
