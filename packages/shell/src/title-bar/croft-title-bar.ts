@@ -3,7 +3,8 @@
 
 /**
  * The 36 px title bar (H10, H11, H13): field menu, project chips and, on Windows and Linux, the
- * window buttons. On macOS it sits under the overlay title bar, beside the traffic lights.
+ * window buttons. On macOS it sits under the overlay title bar, beside the traffic lights; in full
+ * screen macOS hides those, so the bar draws its own in their place.
  */
 
 import { css, html, LitElement, nothing } from "lit";
@@ -39,13 +40,16 @@ export class CroftTitleBar extends LitElement {
       user-select: none;
       -webkit-user-select: none;
     }
-    header[data-mac] {
+    header[data-mac]:not([data-fullscreen]) {
       padding-left: 80px; /* the traffic lights */
     }
     .separator {
       width: 1px;
       height: 20px;
       background: var(--camo-color-outline);
+    }
+    .traffic {
+      display: flex;
     }
     .window-buttons {
       display: flex;
@@ -57,6 +61,7 @@ export class CroftTitleBar extends LitElement {
   @property({ attribute: false }) projects: Projects = noProjects;
   @property({ attribute: false }) chrome!: WindowChrome;
   @state() private fields: readonly FieldDto[] = [];
+  @state() private fullscreen = false;
   @state() private field: FieldDto | null = null;
   @state() private projectsState: ProjectsState = { open: [], active: null, recent: [] };
 
@@ -79,6 +84,9 @@ export class CroftTitleBar extends LitElement {
     // Another window may have changed fields since this one was last looked at.
     window.addEventListener("focus", this.onFocus);
     void this.refresh();
+    void this.chrome.watchFullscreen((value) => {
+      this.fullscreen = value;
+    });
   }
 
   override disconnectedCallback(): void {
@@ -90,8 +98,21 @@ export class CroftTitleBar extends LitElement {
   async refresh(): Promise<void> {
     this.fields = await this.core.fieldsList();
     this.field = await this.core.windowField();
-    this.projectsState = await this.projects.state();
     this.dispatchEvent(new CustomEvent("croft-field-changed", { detail: this.field }));
+    await this.refreshProjects();
+  }
+
+  private async refreshProjects(): Promise<void> {
+    this.projectsState = await this.projects.state();
+    this.dispatchEvent(new CustomEvent("croft-projects-changed", { detail: this.projectsState }));
+  }
+
+  /** Folders dropped from the OS onto the bar; a file that isn't one is left alone. */
+  async openDropped(paths: readonly string[]): Promise<void> {
+    for (const path of paths) {
+      if (path.endsWith(".sprout")) continue;
+      await this.project({ kind: "open", path });
+    }
   }
 
   /** Region shortcuts belong to the app; everything else the bar handles is its own. */
@@ -122,12 +143,17 @@ export class CroftTitleBar extends LitElement {
   }
 
   private async project(action: ProjectAction): Promise<void> {
-    if (action.kind === "open") await this.projects.openFolder(action.path);
-    else if (action.kind === "activate") await this.projects.activate(action.id);
-    else if (action.kind === "close") await this.projects.close(action.id);
-    else if (action.kind === "move") await this.projects.moveToNewWindow(action.id);
-    else await this.projects.reveal(action.id);
-    this.projectsState = await this.projects.state();
+    try {
+      if (action.kind === "open") await this.projects.openFolder(action.path);
+      else if (action.kind === "activate") await this.projects.activate(action.id);
+      else if (action.kind === "close") await this.projects.close(action.id);
+      else if (action.kind === "move") await this.projects.moveToNewWindow(action.id);
+      else await this.projects.reveal(action.id);
+    } catch (error) {
+      // Toasts and the notification center arrive with L1-14.
+      console.warn("croft: project action failed", error);
+    }
+    await this.refreshProjects();
   }
 
   private async fieldAction(action: FieldAction): Promise<void> {
@@ -175,6 +201,23 @@ export class CroftTitleBar extends LitElement {
     void this.project({ kind: "open", path: file.name });
   }
 
+  /** Close, minimize and leave full screen, where the traffic lights were. */
+  private fullscreenButtons() {
+    if (!this.chrome.mac || !this.fullscreen) return nothing;
+    // macOS can't minimize a full-screen window, so that one is off, as its own button is.
+    return html`<div class="traffic" data-tauri-drag-region="false">
+      <camo-icon-button label="Close window" @click=${() => this.chrome.close()}>
+        <camo-icon name="close"></camo-icon>
+      </camo-icon-button>
+      <camo-icon-button label="Minimize" disabled>
+        <camo-icon name="minimize"></camo-icon>
+      </camo-icon-button>
+      <camo-icon-button label="Exit full screen" @click=${() => this.chrome.exitFullscreen()}>
+        <camo-icon name="fullscreen_exit"></camo-icon>
+      </camo-icon-button>
+    </div>`;
+  }
+
   private windowButtons() {
     if (this.chrome.mac) return nothing;
     return html`<div class="window-buttons" data-tauri-drag-region="false">
@@ -196,10 +239,12 @@ export class CroftTitleBar extends LitElement {
         data-region="title-bar"
         data-tauri-drag-region="deep"
         ?data-mac=${this.chrome.mac}
+        ?data-fullscreen=${this.fullscreen}
         tabindex="-1"
         @dragover=${(e: DragEvent) => e.preventDefault()}
         @drop=${this.dropFolder}
       >
+        ${this.fullscreenButtons()}
         <croft-field-menu
           data-tauri-drag-region="false"
           .fields=${this.fields}
@@ -211,21 +256,21 @@ export class CroftTitleBar extends LitElement {
         <croft-project-chips
           .projects=${open}
           .active=${active}
-          .available=${this.projects.available}
+          .available=${this.projects.available && this.field !== null}
           @croft-project-activate=${(e: CustomEvent<string>) =>
             void this.project({ kind: "activate", id: e.detail })}
           @croft-project-menu=${() => void this.projectMenu.show()}
           @croft-project-open=${() => void this.project({ kind: "open" })}
           @croft-project-move=${async (e: CustomEvent<{ id: string; index: number }>) => {
             await this.projects.move(e.detail.id, e.detail.index);
-            this.projectsState = await this.projects.state();
+            await this.refreshProjects();
           }}
         ></croft-project-chips>
         ${this.windowButtons()}
       </header>
       <croft-project-menu
         .projects=${this.projectsState}
-        .available=${this.projects.available}
+        .available=${this.projects.available && this.field !== null}
         @croft-project-action=${(e: CustomEvent<ProjectAction>) => void this.project(e.detail)}
       ></croft-project-menu>
       <croft-field-dialog

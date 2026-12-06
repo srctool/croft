@@ -1,0 +1,294 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Croft contributors
+
+//! The typed commands for projects and the file tree (FR-4, FR-6). The logic is
+//! `croft_core::projects`; this file converts types, picks folders and creates windows.
+//! Every command works on the calling window's field.
+
+use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard};
+
+use croft_core::paths::Paths;
+use croft_core::projects::{Project, Projects, ProjectsError, StateStore, list_dir};
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use tauri::{AppHandle, Manager, State, WebviewWindow};
+use tauri_plugin_dialog::DialogExt;
+
+use crate::fields_cmd::{self, AppState, CommandError};
+
+pub struct ProjectsState {
+    projects: Mutex<Projects>,
+    state: StateStore,
+}
+
+impl ProjectsState {
+    pub fn new(paths: Paths) -> Self {
+        Self {
+            projects: Mutex::new(Projects::new(paths.clone())),
+            state: StateStore::new(paths),
+        }
+    }
+
+    fn lock(&self) -> Result<MutexGuard<'_, Projects>, CommandError> {
+        self.projects.lock().map_err(|_| CommandError::state())
+    }
+}
+
+impl From<ProjectsError> for CommandError {
+    fn from(e: ProjectsError) -> Self {
+        Self {
+            code: e.code().to_string(),
+            message: e.to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct ProjectDto {
+    pub id: String,
+    pub name: String,
+    /// Shown in the project menu. Only the shell sees it; sprout views never do (ADR-58).
+    pub path: String,
+    pub kinds: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Type)]
+pub struct ProjectsDto {
+    pub open: Vec<ProjectDto>,
+    pub active: Option<String>,
+    pub recent: Vec<ProjectDto>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct EntryDto {
+    pub name: String,
+    pub path: String,
+    pub dir: bool,
+}
+
+/// The file tree's part of a project's saved state.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Type)]
+pub struct TreeStateDto {
+    pub selection: Vec<String>,
+    pub expanded: Vec<String>,
+}
+
+impl From<Project> for ProjectDto {
+    fn from(p: Project) -> Self {
+        Self {
+            path: p.root.display().to_string(),
+            id: p.id,
+            name: p.name,
+            kinds: p.kinds,
+        }
+    }
+}
+
+/// The calling window's field. Projects belong to a field, so there are none before one exists.
+fn field_of(app: &AppState, window: &WebviewWindow) -> Result<Option<String>, CommandError> {
+    Ok(fields_cmd::lock(app)?
+        .windows
+        .field_of(window.label())
+        .map(str::to_string))
+}
+
+fn require_field(app: &AppState, window: &WebviewWindow) -> Result<String, CommandError> {
+    field_of(app, window)?.ok_or_else(|| CommandError {
+        code: "croft-projects-open-noField".into(),
+        message: "make a field first".into(),
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn projects_state(
+    app: State<'_, AppState>,
+    state: State<'_, ProjectsState>,
+    window: WebviewWindow,
+) -> Result<ProjectsDto, CommandError> {
+    let Some(field) = field_of(&app, &window)? else {
+        return Ok(ProjectsDto::default());
+    };
+    let view = state.lock()?.view(window.label(), &field)?;
+    Ok(ProjectsDto {
+        open: view.open.into_iter().map(Into::into).collect(),
+        active: view.active,
+        recent: view.recent.into_iter().map(Into::into).collect(),
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn projects_open(
+    app: State<'_, AppState>,
+    state: State<'_, ProjectsState>,
+    window: WebviewWindow,
+    path: String,
+) -> Result<(), CommandError> {
+    let field = require_field(&app, &window)?;
+    state
+        .lock()?
+        .open(window.label(), &field, &PathBuf::from(path))?;
+    Ok(())
+}
+
+/// "Open Folder…": the OS's folder picker. Cancelling does nothing.
+/// Async so the blocking picker doesn't run on the main thread.
+#[tauri::command]
+#[specta::specta]
+pub async fn projects_pick_folder(
+    app: AppHandle,
+    fields: State<'_, AppState>,
+    state: State<'_, ProjectsState>,
+    window: WebviewWindow,
+) -> Result<(), CommandError> {
+    let field = require_field(&fields, &window)?;
+    let Some(picked) = app
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .blocking_pick_folder()
+    else {
+        return Ok(());
+    };
+    let folder = picked.into_path().map_err(|e| CommandError {
+        code: "croft-projects-open-notFolder".into(),
+        message: e.to_string(),
+    })?;
+    state.lock()?.open(window.label(), &field, &folder)?;
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn projects_activate(
+    state: State<'_, ProjectsState>,
+    window: WebviewWindow,
+    id: String,
+) -> Result<(), CommandError> {
+    Ok(state.lock()?.activate(window.label(), &id)?)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn projects_close(
+    state: State<'_, ProjectsState>,
+    window: WebviewWindow,
+    id: String,
+) -> Result<(), CommandError> {
+    Ok(state.lock()?.close(window.label(), &id)?)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn projects_reorder(
+    state: State<'_, ProjectsState>,
+    window: WebviewWindow,
+    id: String,
+    index: u32,
+) -> Result<(), CommandError> {
+    Ok(state.lock()?.reorder(window.label(), &id, index as usize)?)
+}
+
+/// "Move to New Window": a second window in the same field with that project (ADR-33).
+#[tauri::command]
+#[specta::specta]
+pub async fn projects_move_to_new_window(
+    app: AppHandle,
+    fields: State<'_, AppState>,
+    state: State<'_, ProjectsState>,
+    window: WebviewWindow,
+    id: String,
+) -> Result<String, CommandError> {
+    let field = require_field(&fields, &window)?;
+    let root = state.lock()?.get(window.label(), &id)?.root.clone();
+    let label = fields_cmd::lock(&fields)?.new_window_with_field(&field)?;
+    state
+        .lock()?
+        .move_to_new_window(window.label(), &id, &label)?;
+    if let Err(e) = fields_cmd::build_window(&app, &label) {
+        // No window appeared: the project goes back where it was.
+        fields_cmd::lock(&fields)?.windows.close(&label);
+        let mut projects = state.lock()?;
+        projects.close_window(&label);
+        projects.open(window.label(), &field, &root)?;
+        return Err(e);
+    }
+    Ok(label)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn projects_reveal(
+    state: State<'_, ProjectsState>,
+    window: WebviewWindow,
+    id: String,
+) -> Result<(), CommandError> {
+    let root = state.lock()?.get(window.label(), &id)?.root.clone();
+    tauri_plugin_opener::reveal_item_in_dir(root).map_err(|e| CommandError {
+        code: "croft-projects-reveal-failed".into(),
+        message: e.to_string(),
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn projects_list(
+    state: State<'_, ProjectsState>,
+    window: WebviewWindow,
+    id: String,
+    path: String,
+) -> Result<Vec<EntryDto>, CommandError> {
+    let root = state.lock()?.get(window.label(), &id)?.root.clone();
+    Ok(list_dir(&root, &path)?
+        .into_iter()
+        .map(|e| EntryDto {
+            name: e.name,
+            path: e.path,
+            dir: e.dir,
+        })
+        .collect())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn projects_tree_state(
+    app: State<'_, AppState>,
+    state: State<'_, ProjectsState>,
+    window: WebviewWindow,
+    id: String,
+) -> Result<TreeStateDto, CommandError> {
+    let field = require_field(&app, &window)?;
+    let saved = state.state.load(&field, &id)?;
+    Ok(TreeStateDto {
+        selection: saved.selection,
+        expanded: saved.expanded,
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn projects_save_tree_state(
+    app: State<'_, AppState>,
+    state: State<'_, ProjectsState>,
+    window: WebviewWindow,
+    id: String,
+    tree: TreeStateDto,
+) -> Result<(), CommandError> {
+    let field = require_field(&app, &window)?;
+    // The lock keeps two saves of one file from overwriting each other's half.
+    let _projects = state.lock()?;
+    let mut saved = state.state.load(&field, &id)?;
+    saved.selection = tree.selection;
+    saved.expanded = tree.expanded;
+    Ok(state.state.save(&field, &id, &saved)?)
+}
+
+pub fn window_closed(app: &AppHandle, label: &str) {
+    if let Some(state) = app.try_state::<ProjectsState>()
+        && let Ok(mut projects) = state.projects.lock()
+    {
+        projects.close_window(label);
+    }
+}

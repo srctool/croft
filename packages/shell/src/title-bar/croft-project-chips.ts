@@ -9,7 +9,8 @@ import type { ProjectInfo } from "../projects.ts";
 import { fitChips, mostUrgent, STATUS_LABEL } from "./model.ts";
 
 const GAP = 4;
-const DRAG_TYPE = "application/x-croft-project";
+/** How far the pointer moves before a press on a chip becomes a drag. */
+const DRAG_SLOP = 5;
 
 @customElement("croft-project-chips")
 export class CroftProjectChips extends LitElement {
@@ -116,15 +117,42 @@ export class CroftProjectChips extends LitElement {
     chips[(at + step + chips.length) % chips.length]?.focus();
   }
 
-  private drop(event: DragEvent, index: number): void {
-    const id = event.dataTransfer?.getData(DRAG_TYPE);
-    if (!id) return;
-    event.preventDefault();
-    event.stopPropagation();
-    this.emit("croft-project-move", { id, index });
+  private drag: { id: string; x: number; moved: boolean } | null = null;
+  /** The click that ends a drag must not also activate the chip. */
+  private swallowClick = false;
+
+  // Pointer events, not HTML5 drag and drop: Tauri's file-drop handler blocks that on Windows.
+  private dragStart(event: PointerEvent, id: string): void {
+    this.swallowClick = false;
+    if (event.button !== 0) return;
+    this.drag = { id, x: event.clientX, moved: false };
+    window.addEventListener("pointermove", this.dragMove);
+    window.addEventListener("pointerup", this.dragEnd, { once: true });
   }
 
-  private chip(project: ProjectInfo, index: number) {
+  private readonly dragMove = (event: PointerEvent): void => {
+    if (this.drag && Math.abs(event.clientX - this.drag.x) > DRAG_SLOP) this.drag.moved = true;
+  };
+
+  private readonly dragEnd = (event: PointerEvent): void => {
+    window.removeEventListener("pointermove", this.dragMove);
+    const drag = this.drag;
+    this.drag = null;
+    if (!drag?.moved) return;
+    this.swallowClick = true;
+    const over = [
+      ...this.renderRoot.querySelectorAll<HTMLElement>(".chip:not([data-overflow])"),
+    ].find((chip) => {
+      const box = chip.getBoundingClientRect();
+      return event.clientX >= box.left && event.clientX <= box.right;
+    });
+    const index = this.projects.findIndex((p) => p.id === over?.dataset.id);
+    if (index >= 0 && over?.dataset.id !== drag.id) {
+      this.emit("croft-project-move", { id: drag.id, index });
+    }
+  };
+
+  private chip(project: ProjectInfo) {
     const status = mostUrgent(project.statuses);
     const active = project.id === this.active;
     const overflow = this.shown !== null && !this.shown.has(project.id);
@@ -132,10 +160,7 @@ export class CroftProjectChips extends LitElement {
       class="chip"
       data-id=${project.id}
       ?data-overflow=${overflow}
-      draggable="true"
-      @dragstart=${(e: DragEvent) => e.dataTransfer?.setData(DRAG_TYPE, project.id)}
-      @dragover=${(e: DragEvent) => e.preventDefault()}
-      @drop=${(e: DragEvent) => this.drop(e, index)}
+      @pointerdown=${(e: PointerEvent) => this.dragStart(e, project.id)}
     >
       <camo-chip
         label=${project.name}
@@ -143,7 +168,10 @@ export class CroftProjectChips extends LitElement {
         title=${project.path}
         selectable
         ?selected=${active}
-        @click=${() => this.emit("croft-project-activate", project.id)}
+        @click=${() => {
+          if (!this.swallowClick) this.emit("croft-project-activate", project.id);
+          this.swallowClick = false;
+        }}
       >
         ${status ? html`<span slot="leading" class="dot" data-status=${status}></span>` : nothing}
       </camo-chip>
@@ -164,11 +192,11 @@ export class CroftProjectChips extends LitElement {
         data-tauri-drag-region="false"
         @keydown=${this.onKey}
       >
-        ${this.projects.map((p, i) => this.chip(p, i))}
+        ${this.projects.map((p) => this.chip(p))}
       </nav>
       <camo-icon-button
         class="add"
-        label=${this.available ? "Open Folder…" : "Open Folder… (not yet)"}
+        label=${this.available ? "Open Folder…" : "Open Folder… (make a field first)"}
         ?disabled=${!this.available}
         @click=${() => this.emit("croft-project-open")}
       >

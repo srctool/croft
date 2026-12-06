@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Croft contributors
 
 /**
- * What the title bar needs from projects. `croft-core::projects` arrives with L1-11; until then
- * the app has no projects and only the fake core fills this in.
+ * The shell's side of `croft-core::projects`: typed commands in the app, an in-memory fake in a
+ * browser. Tree paths are relative to the project root, with `/`.
  */
 
 /** A sprout's status on a project; the most urgent one is the chip's dot. */
@@ -23,9 +23,24 @@ export interface ProjectsState {
   readonly recent: readonly { readonly name: string; readonly path: string }[];
 }
 
+export interface TreeEntry {
+  readonly name: string;
+  readonly path: string;
+  readonly dir: boolean;
+}
+
+/** The file tree's part of a project's saved state. */
+export interface TreeState {
+  readonly selection: readonly string[];
+  readonly expanded: readonly string[];
+}
+
 export interface Projects {
-  /** False where folders can't be opened yet, so the controls say so instead of failing. */
+  /** False until the window has a field: projects belong to one. */
   readonly available: boolean;
+  list(id: string, path: string): Promise<TreeEntry[]>;
+  treeState(id: string): Promise<TreeState>;
+  saveTreeState(id: string, state: TreeState): Promise<void>;
   state(): Promise<ProjectsState>;
   /** Without a path, asks the user for a folder. */
   openFolder(path?: string): Promise<void>;
@@ -47,4 +62,7 @@ export const noProjects: Projects = {
   move: nothing,
   moveToNewWindow: nothing,
   reveal: nothing,
+  list: async () => [],
+  treeState: async () => ({ selection: [], expanded: [] }),
+  saveTreeState: nothing,
 };

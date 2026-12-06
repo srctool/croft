@@ -10,6 +10,7 @@ import code from "@material-symbols/svg-400/outlined/code.svg?raw";
 import crop_square from "@material-symbols/svg-400/outlined/crop_square.svg?raw";
 import edit_note from "@material-symbols/svg-400/outlined/edit_note.svg?raw";
 import folder from "@material-symbols/svg-400/outlined/folder.svg?raw";
+import fullscreen_exit from "@material-symbols/svg-400/outlined/fullscreen_exit.svg?raw";
 import home from "@material-symbols/svg-400/outlined/home.svg?raw";
 import keyboard_arrow_down from "@material-symbols/svg-400/outlined/keyboard_arrow_down.svg?raw";
 import minimize from "@material-symbols/svg-400/outlined/minimize.svg?raw";
@@ -68,12 +69,18 @@ const sources: Record<string, string> = {
   minimize,
   crop_square,
   close,
+  fullscreen_exit,
 };
 
 export function registerTitleBarIcons(): void {
+  registerSvgs(sources);
+}
+
+/** Registers Material Symbols files under their names. */
+export function registerSvgs(files: Readonly<Record<string, string>>): void {
   registerIcons(
     Object.fromEntries(
-      Object.entries(sources).map(([name, source]) => [
+      Object.entries(files).map(([name, source]) => [
         name,
         {
           svg: source.slice(source.indexOf(">") + 1, source.lastIndexOf("</svg>")),

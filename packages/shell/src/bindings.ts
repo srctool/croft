@@ -25,6 +25,25 @@ export const commands = {
 	 *  Async because creating a window from a synchronous command can deadlock on Windows.
 	 */
 	windowNewWithField: (fieldId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("window_new_with_field", { fieldId }, options),
+	projectsState: (options?: InvokeOptions) => __TAURI_INVOKE<ProjectsDto_Serialize>("projects_state", undefined, options),
+	projectsOpen: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_open", { path }, options),
+	/**
+	 *  "Open Folder…": the OS's folder picker. Cancelling does nothing.
+	 *  Async so the blocking picker doesn't run on the main thread.
+	 */
+	projectsPickFolder: (options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_pick_folder", undefined, options),
+	projectsActivate: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_activate", { id }, options),
+	projectsClose: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_close", { id }, options),
+	projectsReorder: (id: string, index: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_reorder", { id, index }, options),
+	/**  "Move to New Window": a second window in the same field with that project (ADR-33). */
+	projectsMoveToNewWindow: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("projects_move_to_new_window", { id }, options),
+	projectsReveal: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_reveal", { id }, options),
+	projectsList: (id: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<EntryDto[]>("projects_list", { id, path }, options),
+	projectsTreeState: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<TreeStateDto>("projects_tree_state", { id }, options),
+	projectsSaveTreeState: (id: string, tree: TreeStateDto, options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_save_tree_state", { id, tree }, options),
+	/**  The file tree's share of the window's width, or `None` until the user has resized it. */
+	layoutSideSize: (options?: InvokeOptions) => __TAURI_INVOKE<number | null>("layout_side_size", undefined, options),
+	layoutSetSideSize: (size: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_side_size", { size }, options),
 };
 
 /* Types */
@@ -38,6 +57,12 @@ export type AppInfo = {
 export type CommandError = {
 	code: string,
 	message: string,
+};
+
+export type EntryDto = {
+	name: string,
+	path: string,
+	dir: boolean,
 };
 
 /**  A field, and the windows it is open in (a field open in another window is marked). */
@@ -78,4 +103,32 @@ export type LookDto = {
 	density: string,
 	theme: string,
 	keymap: string,
+};
+
+export type ProjectDto = {
+	id: string,
+	name: string,
+	/**  Shown in the project menu. Only the shell sees it; sprout views never do (ADR-58). */
+	path: string,
+	kinds: string[],
+};
+
+export type ProjectsDto = ProjectsDto_Serialize | ProjectsDto_Deserialize;
+
+export type ProjectsDto_Deserialize = {
+	open: ProjectDto[],
+	active?: string | null,
+	recent: ProjectDto[],
+};
+
+export type ProjectsDto_Serialize = {
+	open: ProjectDto[],
+	active: string | null,
+	recent: ProjectDto[],
+};
+
+/**  The file tree's part of a project's saved state. */
+export type TreeStateDto = {
+	selection: string[],
+	expanded: string[],
 };

@@ -30,6 +30,11 @@ futures-util = { version = "0.3", default-features = false, features = ["sink", 
 semver = { version = "1.0", features = ["serde"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+# MIT (also offered under the Unlicense): gitignore rules for the file tree (FR-4).
+ignore = "0.4"
+# MIT or Apache-2.0: the native folder picker and "reveal in file manager", called from Rust only.
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
 thiserror = "2.0"
 tempfile = "3.27"
 toml = "1"

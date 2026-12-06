@@ -33,7 +33,7 @@ impl From<FieldsError> for CommandError {
 }
 
 impl CommandError {
-    fn state() -> Self {
+    pub(crate) fn state() -> Self {
         Self {
             code: "croft-host-state-poisoned".into(),
             message: "Croft's state is damaged; restart the app".into(),
@@ -135,7 +135,7 @@ impl From<FieldInfo> for FieldDto {
     }
 }
 
-fn lock(state: &AppState) -> Result<std::sync::MutexGuard<'_, Workspace>, CommandError> {
+pub(crate) fn lock(state: &AppState) -> Result<std::sync::MutexGuard<'_, Workspace>, CommandError> {
     state.workspace.lock().map_err(|_| CommandError::state())
 }
 
@@ -221,17 +221,10 @@ pub fn window_switch_field(
     Ok(w.switch(window.label(), &field_id)?)
 }
 
-/// "New Window with Field": opens a second window showing `field_id` and returns its label.
-/// Async because creating a window from a synchronous command can deadlock on Windows.
-#[tauri::command]
-#[specta::specta]
-pub async fn window_new_with_field(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    field_id: String,
-) -> Result<String, CommandError> {
-    let label = lock(&state)?.new_window_with_field(&field_id)?;
-    let builder = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
+/// A further window showing the shell. Call it from an async command: creating a window from a
+/// synchronous one can deadlock on Windows.
+pub(crate) fn build_window(app: &AppHandle, label: &str) -> Result<(), CommandError> {
+    let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
         .title("Croft")
         .inner_size(1280.0, 800.0)
         .min_inner_size(800.0, 500.0);
@@ -242,13 +235,26 @@ pub async fn window_new_with_field(
     // Windows and Linux: the shell draws the title bar and the window buttons (FR-2).
     #[cfg(not(target_os = "macos"))]
     let builder = builder.decorations(false);
-    if let Err(e) = builder.build() {
+    builder.build().map(|_| ()).map_err(|e| CommandError {
+        code: "croft-host-window-create".into(),
+        message: e.to_string(),
+    })
+}
+
+/// "New Window with Field": opens a second window showing `field_id` and returns its label.
+/// Async because creating a window from a synchronous command can deadlock on Windows.
+#[tauri::command]
+#[specta::specta]
+pub async fn window_new_with_field(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    field_id: String,
+) -> Result<String, CommandError> {
+    let label = lock(&state)?.new_window_with_field(&field_id)?;
+    if let Err(e) = build_window(&app, &label) {
         // The window never existed, so it must not keep the field marked as open.
         lock(&state)?.windows.close(&label);
-        return Err(CommandError {
-            code: "croft-host-window-create".into(),
-            message: e.to_string(),
-        });
+        return Err(e);
     }
     Ok(label)
 }
