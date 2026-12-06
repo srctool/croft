@@ -7,6 +7,8 @@
 //! Spec: `docs/design/05 - Host Development/02 - Architecture.md`. Modules arrive in L1 and L2.
 
 pub mod atomic;
+pub mod field_file;
+pub mod fields;
 pub mod package;
 pub mod paths;
 pub mod settings;

@@ -11,6 +11,20 @@ export const commands = {
 	 *  which is what the three-OS CI job waits for (NFR-9).
 	 */
 	shellReady: (options?: InvokeOptions) => __TAURI_INVOKE<void>("shell_ready", undefined, options),
+	fieldsList: (options?: InvokeOptions) => __TAURI_INVOKE<FieldDto[]>("fields_list", undefined, options),
+	fieldsCreate: (spec: FieldSpecDto, options?: InvokeOptions) => __TAURI_INVOKE<FieldDto>("fields_create", { spec }, options),
+	fieldsEdit: (id: string, patch: FieldPatchDto_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<FieldDto>("fields_edit", { id, patch }, options),
+	fieldsDuplicate: (id: string, newName: string, options?: InvokeOptions) => __TAURI_INVOKE<FieldDto>("fields_duplicate", { id, newName }, options),
+	fieldsDelete: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("fields_delete", { id }, options),
+	/**  The field this window shows, or `None` before onboarding has made one. */
+	windowField: (options?: InvokeOptions) => __TAURI_INVOKE<FieldDto | null>("window_field", undefined, options),
+	/**  Shows another field in this window. */
+	windowSwitchField: (fieldId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("window_switch_field", { fieldId }, options),
+	/**
+	 *  "New Window with Field": opens a second window showing `field_id` and returns its label.
+	 *  Async because creating a window from a synchronous command can deadlock on Windows.
+	 */
+	windowNewWithField: (fieldId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("window_new_with_field", { fieldId }, options),
 };
 
 /* Types */
@@ -18,4 +32,50 @@ export const commands = {
 export type AppInfo = {
 	name: string,
 	version: string,
+};
+
+/**  Every command's error: a stable code for logic and a sentence for people. */
+export type CommandError = {
+	code: string,
+	message: string,
+};
+
+/**  A field, and the windows it is open in (a field open in another window is marked). */
+export type FieldDto = {
+	id: string,
+	spec: FieldSpecDto,
+	open_in: string[],
+};
+
+export type FieldPatchDto = FieldPatchDto_Serialize | FieldPatchDto_Deserialize;
+
+export type FieldPatchDto_Deserialize = {
+	name?: string | null,
+	icon?: string | null,
+	color?: string | null,
+	purpose?: string | null,
+	look?: LookDto | null,
+};
+
+export type FieldPatchDto_Serialize = {
+	name: string | null,
+	icon: string | null,
+	color: string | null,
+	purpose: string | null,
+	look: LookDto | null,
+};
+
+export type FieldSpecDto = {
+	name: string,
+	icon: string,
+	color: string,
+	purpose: string,
+	look: LookDto,
+};
+
+export type LookDto = {
+	skin: string,
+	density: string,
+	theme: string,
+	keymap: string,
 };
