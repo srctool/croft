@@ -406,7 +406,7 @@ impl Fields {
 
 fn copy_setup(from: &Path, to: &Path) -> io::Result<()> {
     fs::create_dir_all(to)?;
-    for file in ["field.toml", "keymap.toml"] {
+    for file in ["field.toml", "keymap.toml", "sprouts.toml"] {
         let src = from.join(file);
         if src.is_file() {
             fs::copy(&src, to.join(file))?;

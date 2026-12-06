@@ -12,5 +12,6 @@ pub mod fields;
 pub mod package;
 pub mod paths;
 pub mod settings;
+pub mod sprouts;
 
 pub use croft_protocol::API_VERSION;
