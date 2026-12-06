@@ -26,3 +26,5 @@ crates/croft-host/gen/
 
 # Task worktrees (AGENTS.md §3.4)
 .worktree/
+test-results
+playwright-report

@@ -8,15 +8,19 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit -p tsconfig.json && vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e": "playwright test"
   },
   "dependencies": {
+    "@material-symbols/svg-400": "^0.50.0",
     "@srctool/camouflage-core": "0.2.0",
     "@srctool/camouflage-skin-material": "0.2.0",
     "@tauri-apps/api": "^2.13.0",
     "lit": "3.3.3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
   }

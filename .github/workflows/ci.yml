@@ -42,6 +42,20 @@ jobs:
       - run: pnpm -r build
       - run: pnpm test
 
+  # The shell in real browser engines against the fake core: behaviour, keys and axe (NFR-8).
+  shell-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @srctool/croft-shell exec playwright install --with-deps chromium webkit
+      - run: pnpm --filter @srctool/croft-shell e2e
+
   # NFR-9: the app starts on all three OSes. Launches the debug build with --smoke; it exits 0
   # once the shell rendered and called the core, and 1 after 60 s without that.
   app-smoke:

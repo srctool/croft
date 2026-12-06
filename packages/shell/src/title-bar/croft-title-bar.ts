@@ -1,0 +1,231 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Croft contributors
+
+/**
+ * The 36 px title bar (H10, H11, H13): field menu, project chips and, on Windows and Linux, the
+ * window buttons. On macOS it sits under the overlay title bar, beside the traffic lights.
+ */
+
+import { css, html, LitElement, nothing } from "lit";
+import { customElement, property, query, state } from "lit/decorators.js";
+import type { CommandError, Core, FieldDto } from "../core.ts";
+import { noProjects, type Projects, type ProjectsState } from "../projects.ts";
+import type { WindowChrome } from "../window-chrome.ts";
+import type { CroftFieldDialog, FieldDialogResult } from "./croft-field-dialog.ts";
+import type { CroftFieldMenu, FieldAction } from "./croft-field-menu.ts";
+import type { CroftProjectMenu, ProjectAction } from "./croft-project-menu.ts";
+import { nextProject, type Shortcut, shortcutFor } from "./model.ts";
+import "./croft-field-dialog.ts";
+import "./croft-field-menu.ts";
+import "./croft-project-chips.ts";
+import "./croft-project-menu.ts";
+
+@customElement("croft-title-bar")
+export class CroftTitleBar extends LitElement {
+  static override styles = css`
+    :host {
+      display: block;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 36px;
+      padding: 0 4px;
+      box-sizing: border-box;
+      background: var(--camo-color-surface-container-low);
+      color: var(--camo-color-on-surface);
+      border-bottom: 1px solid var(--camo-color-outline-variant);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    header[data-mac] {
+      padding-left: 80px; /* the traffic lights */
+    }
+    .separator {
+      width: 1px;
+      height: 20px;
+      background: var(--camo-color-outline);
+    }
+    .window-buttons {
+      display: flex;
+      margin-left: auto;
+    }
+  `;
+
+  @property({ attribute: false }) core!: Core;
+  @property({ attribute: false }) projects: Projects = noProjects;
+  @property({ attribute: false }) chrome!: WindowChrome;
+  @state() private fields: readonly FieldDto[] = [];
+  @state() private field: FieldDto | null = null;
+  @state() private projectsState: ProjectsState = { open: [], active: null, recent: [] };
+
+  @query("croft-field-menu") fieldMenu!: CroftFieldMenu;
+  @query("croft-field-dialog") private dialog!: CroftFieldDialog;
+  @query("croft-project-menu") private projectMenu!: CroftProjectMenu;
+
+  private readonly onKeyDown = (event: KeyboardEvent): void => {
+    const shortcut = shortcutFor(event, this.chrome.mac);
+    if (shortcut && this.run(shortcut)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+  private readonly onFocus = (): void => void this.refresh();
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    window.addEventListener("keydown", this.onKeyDown, true);
+    // Another window may have changed fields since this one was last looked at.
+    window.addEventListener("focus", this.onFocus);
+    void this.refresh();
+  }
+
+  override disconnectedCallback(): void {
+    window.removeEventListener("keydown", this.onKeyDown, true);
+    window.removeEventListener("focus", this.onFocus);
+    super.disconnectedCallback();
+  }
+
+  async refresh(): Promise<void> {
+    this.fields = await this.core.fieldsList();
+    this.field = await this.core.windowField();
+    this.projectsState = await this.projects.state();
+    this.dispatchEvent(new CustomEvent("croft-field-changed", { detail: this.field }));
+  }
+
+  /** Region shortcuts belong to the app; everything else the bar handles is its own. */
+  private run(shortcut: Shortcut): boolean {
+    const { open, active } = this.projectsState;
+    switch (shortcut) {
+      case "quickSwitch":
+        void this.projectMenu.show();
+        return true;
+      case "nextProject":
+      case "previousProject": {
+        const id = nextProject(open, active, shortcut === "nextProject" ? 1 : -1);
+        if (id) void this.project({ kind: "activate", id });
+        return true;
+      }
+      case "fieldSwitcher":
+        this.fieldMenu.show();
+        return true;
+      case "newField":
+        this.dialog.open("new", null);
+        return true;
+      case "newWindowWithField":
+        if (this.field) this.dialog.open("newWindow", this.field);
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  private async project(action: ProjectAction): Promise<void> {
+    if (action.kind === "open") await this.projects.openFolder(action.path);
+    else if (action.kind === "activate") await this.projects.activate(action.id);
+    else if (action.kind === "close") await this.projects.close(action.id);
+    else if (action.kind === "move") await this.projects.moveToNewWindow(action.id);
+    else await this.projects.reveal(action.id);
+    this.projectsState = await this.projects.state();
+  }
+
+  private async fieldAction(action: FieldAction): Promise<void> {
+    if (action.kind === "switch") {
+      await this.core.windowSwitchField(action.id);
+      await this.refresh();
+    } else if (action.kind === "new") this.dialog.open("new", null);
+    else this.dialog.open(action.kind, this.field);
+  }
+
+  private async submit({ mode, spec, fieldId }: FieldDialogResult): Promise<void> {
+    try {
+      if (mode === "new") {
+        const created = await this.core.fieldsCreate(spec);
+        await this.core.windowSwitchField(created.id);
+      } else if (mode === "edit") {
+        await this.core.fieldsEdit(fieldId, spec);
+      } else if (mode === "duplicate") {
+        const copy = await this.core.fieldsDuplicate(fieldId, spec.name);
+        await this.core.windowSwitchField(copy.id);
+      } else if (mode === "newWindow") {
+        await this.core.windowNewWithField(fieldId);
+      } else {
+        const other = this.fields.find((f) => f.id !== fieldId);
+        if (!other) return;
+        await this.core.windowSwitchField(other.id);
+        await this.core.fieldsDelete(fieldId);
+      }
+      this.dialog.close();
+    } catch (error) {
+      this.dialog.error = (error as CommandError).message ?? String(error);
+    }
+    await this.refresh();
+  }
+
+  private dropFolder(event: DragEvent): void {
+    const file = event.dataTransfer?.files[0];
+    if (!file || !this.projects.available || file.name.endsWith(".sprout")) return;
+    event.preventDefault();
+    void this.project({ kind: "open", path: file.name });
+  }
+
+  private windowButtons() {
+    if (this.chrome.mac) return nothing;
+    return html`<div class="window-buttons" data-tauri-drag-region="false">
+      <camo-icon-button label="Minimize" @click=${() => this.chrome.minimize()}>
+        <camo-icon name="minimize"></camo-icon>
+      </camo-icon-button>
+      <camo-icon-button label="Maximize" @click=${() => this.chrome.toggleMaximize()}>
+        <camo-icon name="crop_square"></camo-icon>
+      </camo-icon-button>
+      <camo-icon-button label="Close window" @click=${() => this.chrome.close()}>
+        <camo-icon name="close"></camo-icon>
+      </camo-icon-button>
+    </div>`;
+  }
+
+  override render() {
+    const { open, active } = this.projectsState;
+    return html`<header
+        data-region="title-bar"
+        data-tauri-drag-region="deep"
+        ?data-mac=${this.chrome.mac}
+        tabindex="-1"
+        @dragover=${(e: DragEvent) => e.preventDefault()}
+        @drop=${this.dropFolder}
+      >
+        <croft-field-menu
+          data-tauri-drag-region="false"
+          .fields=${this.fields}
+          .current=${this.field}
+          .windowLabel=${this.chrome.label}
+          @croft-field-action=${(e: CustomEvent<FieldAction>) => void this.fieldAction(e.detail)}
+        ></croft-field-menu>
+        <span class="separator"></span>
+        <croft-project-chips
+          .projects=${open}
+          .active=${active}
+          .available=${this.projects.available}
+          @croft-project-activate=${(e: CustomEvent<string>) =>
+            void this.project({ kind: "activate", id: e.detail })}
+          @croft-project-menu=${() => void this.projectMenu.show()}
+          @croft-project-open=${() => void this.project({ kind: "open" })}
+          @croft-project-move=${async (e: CustomEvent<{ id: string; index: number }>) => {
+            await this.projects.move(e.detail.id, e.detail.index);
+            this.projectsState = await this.projects.state();
+          }}
+        ></croft-project-chips>
+        ${this.windowButtons()}
+      </header>
+      <croft-project-menu
+        .projects=${this.projectsState}
+        .available=${this.projects.available}
+        @croft-project-action=${(e: CustomEvent<ProjectAction>) => void this.project(e.detail)}
+      ></croft-project-menu>
+      <croft-field-dialog
+        .fields=${this.fields}
+        @croft-field-submit=${(e: CustomEvent<FieldDialogResult>) => void this.submit(e.detail)}
+      ></croft-field-dialog>`;
+  }
+}

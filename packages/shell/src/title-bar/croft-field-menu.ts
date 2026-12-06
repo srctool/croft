@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Croft contributors
+
+/** H10, the field menu: switch, New, New Window with Field, Duplicate, Edit, Export, Import, Delete. */
+
+import { css, html, LitElement } from "lit";
+import { customElement, property, query } from "lit/decorators.js";
+import type { FieldDto } from "../core.ts";
+import { FIELD_COLORS } from "../theme/compact.ts";
+
+export type FieldAction =
+  | { readonly kind: "switch"; readonly id: string }
+  | { readonly kind: "new" | "newWindow" | "duplicate" | "edit" | "delete" };
+
+@customElement("croft-field-menu")
+export class CroftFieldMenu extends LitElement {
+  static override styles = css`
+    :host {
+      display: inline-flex;
+    }
+  `;
+
+  @property({ attribute: false }) fields: readonly FieldDto[] = [];
+  @property({ attribute: false }) current: FieldDto | null = null;
+  @property({ attribute: false }) windowLabel = "main";
+
+  @query("camo-menu") private menu!: HTMLElement & { show(): Promise<void> };
+  @query("camo-button") anchor!: HTMLElement;
+
+  show(): void {
+    void this.menu.show();
+  }
+
+  private act(action: FieldAction): void {
+    this.dispatchEvent(new CustomEvent("croft-field-action", { detail: action }));
+  }
+
+  private elsewhere(field: FieldDto): boolean {
+    return field.open_in.some((label) => label !== this.windowLabel);
+  }
+
+  override render() {
+    const current = this.current;
+    // Deleting the shown field switches this window to another one first, so one must exist,
+    // and no other window may be showing it.
+    const canDelete = current !== null && this.fields.length > 1 && !this.elsewhere(current);
+    return html`<camo-menu>
+      <camo-button slot="anchor" appearance="ghost" text=${current?.spec.name ?? "No field"}>
+        <camo-icon
+          slot="prefix-icon"
+          name=${current?.spec.icon ?? "folder"}
+          tint=${FIELD_COLORS[current?.spec.color ?? "gray"] ?? ""}
+        ></camo-icon>
+        <camo-icon slot="suffix-icon" name="keyboard_arrow_down"></camo-icon>
+      </camo-button>
+      ${this.fields.map(
+        (field) => html`<camo-menu-item
+          text=${field.spec.name}
+          trailing-text=${this.elsewhere(field) ? "Open in another window" : ""}
+          checkable
+          ?checked=${field.id === current?.id}
+          @click=${() => this.act({ kind: "switch", id: field.id })}
+        >
+          <camo-icon
+            slot="leading-icon"
+            name=${field.spec.icon}
+            tint=${FIELD_COLORS[field.spec.color] ?? ""}
+          ></camo-icon>
+        </camo-menu-item>`,
+      )}
+      <camo-menu-divider></camo-menu-divider>
+      <camo-menu-item text="New Field…" @click=${() => this.act({ kind: "new" })}></camo-menu-item>
+      <camo-menu-item
+        text="New Window with Field…"
+        ?disabled=${current === null}
+        @click=${() => this.act({ kind: "newWindow" })}
+      ></camo-menu-item>
+      <camo-menu-item
+        text="Duplicate"
+        ?disabled=${current === null}
+        @click=${() => this.act({ kind: "duplicate" })}
+      ></camo-menu-item>
+      <camo-menu-item
+        text="Edit…"
+        ?disabled=${current === null}
+        @click=${() => this.act({ kind: "edit" })}
+      ></camo-menu-item>
+      <camo-menu-item text="Export…" trailing-text="Not yet" disabled></camo-menu-item>
+      <camo-menu-item text="Import a .croft-field…" trailing-text="Not yet" disabled></camo-menu-item>
+      <camo-menu-divider></camo-menu-divider>
+      <camo-menu-item
+        text="Delete…"
+        tone="error"
+        ?disabled=${!canDelete}
+        @click=${() => this.act({ kind: "delete" })}
+      ></camo-menu-item>
+    </camo-menu>`;
+  }
+}
