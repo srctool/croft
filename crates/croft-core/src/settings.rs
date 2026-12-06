@@ -296,7 +296,6 @@ impl Settings {
     /// A bad key, a value the schema refuses, a key path blocked by a non-table, or a failed
     /// write (the file is then unchanged).
     pub fn set(&self, scope: &Scope, key: &str, value: SettingValue) -> Result<(), SettingsError> {
-<<<<<<< HEAD
         self.set_many(scope, vec![(key.to_string(), value)])
     }
 
@@ -351,50 +350,10 @@ impl Settings {
                 None => {
                     table.insert(last, value.to_item());
                 }
-=======
-        let parts = split_key(key)?;
-        if let Some(spec) = self.spec(scope, key)
-            && !spec.kind.accepts(&value)
-        {
-            return Err(SettingsError::InvalidValue {
-                key: key.to_string(),
-            });
-        }
-        let (path, mut doc) = self.load(scope)?;
-        let (last, parents) = parts
-            .split_last()
-            .ok_or_else(|| SettingsError::BadKey(key.into()))?;
-        let mut table: &mut Table = doc.as_table_mut();
-        for (depth, part) in parents.iter().enumerate() {
-            let entry = table.entry(part).or_insert_with(|| {
-                let mut t = Table::new();
-                t.set_implicit(true);
-                Item::Table(t)
-            });
-            table = entry
-                .as_table_mut()
-                .ok_or_else(|| SettingsError::Conflict {
-                    key: key.to_string(),
-                    blocker: parts[..=depth].join("."),
-                })?;
-        }
-        // Replace in place when the key exists: `insert` would drop the comment above it.
-        match table.get_mut(last) {
-            Some(existing) => {
-                let decor = existing.as_value().map(|v| v.decor().clone());
-                *existing = value.to_item();
-                if let (Some(decor), Some(new)) = (decor, existing.as_value_mut()) {
-                    *new.decor_mut() = decor;
-                }
-            }
-            None => {
-                table.insert(last, value.to_item());
->>>>>>> origin/main
             }
         }
         atomic::write(&path, doc.to_string().as_bytes())
             .map_err(|source| SettingsError::Write { path, source })?;
-<<<<<<< HEAD
         for (key, _) in entries {
             // No subscriber is fine: nobody is watching.
             let _ = self.changes.send(Change {
@@ -402,13 +361,6 @@ impl Settings {
                 key,
             });
         }
-=======
-        // No subscriber is fine: nobody is watching.
-        let _ = self.changes.send(Change {
-            scope: scope.clone(),
-            key: key.to_string(),
-        });
->>>>>>> origin/main
         Ok(())
     }
 }
@@ -620,7 +572,6 @@ mod tests {
     }
 
     #[test]
-<<<<<<< HEAD
     fn fr_11_set_many_is_all_or_nothing() {
         let dir = TempDir::new().expect("tempdir");
         let s = settings(&dir);
@@ -656,8 +607,6 @@ mod tests {
     }
 
     #[test]
-=======
->>>>>>> origin/main
     fn fr_11_a_change_event_names_the_scope_and_key() {
         let dir = TempDir::new().expect("tempdir");
         let s = settings(&dir);

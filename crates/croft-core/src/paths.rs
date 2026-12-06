@@ -243,7 +243,6 @@ impl Paths {
         Ok(self.fields_dir().join(check_id(field)?))
     }
 
-<<<<<<< HEAD
     /// Every sprout's private folders for one field.
     ///
     /// # Errors
@@ -253,8 +252,6 @@ impl Paths {
         Ok(self.data.join("data").join(check_id(field)?))
     }
 
-=======
->>>>>>> origin/main
     /// A sprout's private folder (`storage`): per field and sprout.
     ///
     /// # Errors

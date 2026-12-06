@@ -8,8 +8,6 @@ name: release
 on:
   push:
     tags: ["v*"]
-<<<<<<< HEAD
-=======
   # A dry run: every step but the release itself, for a version already in the files.
   workflow_dispatch:
     inputs:
@@ -17,31 +15,24 @@ on:
         description: "The version to check and pack, without the v (a dry run: nothing is released)"
         required: true
         default: "0.1.0"
->>>>>>> origin/main
 
 permissions:
   contents: write
 
-<<<<<<< HEAD
-=======
 env:
   # The tag's version on a push, the input on a dry run.
   VERSION: ${{ github.event_name == 'push' && github.ref_name || format('v{0}', inputs.version) }}
 
->>>>>>> origin/main
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-<<<<<<< HEAD
-=======
       # The workspace includes the Tauri host (croft-host), which needs these to compile on Linux.
       - name: Linux system libraries for Tauri
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf xvfb
->>>>>>> origin/main
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -54,11 +45,7 @@ jobs:
 
       - name: The tag, the versions and the changelog agree
         run: |
-<<<<<<< HEAD
-          version="${GITHUB_REF_NAME#v}"
-=======
           version="${VERSION#v}"
->>>>>>> origin/main
           crate=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
           [ "$crate" = "$version" ] || { echo "Cargo.toml version is $crate, the tag is $version"; exit 1; }
           grep -q "API_VERSION: &str = \"$version\"" crates/croft-protocol/src/lib.rs || { echo "croft-protocol API_VERSION isn't $version"; exit 1; }
@@ -70,43 +57,23 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: cargo fmt --all --check
-<<<<<<< HEAD
-      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
-=======
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
->>>>>>> origin/main
       - run: cargo test --workspace --locked
       - run: cargo run --locked -p croft-codegen -- --check
       - run: pnpm --filter @srctool/sprout generate:check
       - run: pnpm exec biome ci .
       - run: pnpm -r build
-<<<<<<< HEAD
-      - run: pnpm -r test
-
-      - name: Pack
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-=======
       - run: pnpm test
 
       - name: Pack
         run: |
           version="${VERSION#v}"
->>>>>>> origin/main
           mkdir release
           pnpm --filter @srctool/sprout pack --pack-destination "$PWD/release"
           tar czf "release/sprout-dev-assets-$version.tgz" packages/fake-host/dist packages/sprout/dist
           ls -l release
 
       - name: Release
-<<<<<<< HEAD
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' crates/croft-protocol/CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" release/* --title "Plugin API v$version" --notes-file notes.md
-=======
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -114,4 +81,3 @@ jobs:
           version="${VERSION#v}"
           awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' crates/croft-protocol/CHANGELOG.md > notes.md
           gh release create "$VERSION" release/* --title "Plugin API v$version" --notes-file notes.md
->>>>>>> origin/main

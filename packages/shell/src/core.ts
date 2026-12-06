@@ -6,7 +6,6 @@
  * generated `tauri-specta` bindings; in a browser (`pnpm shell:dev`, tests) the fake core answers.
  */
 
-<<<<<<< HEAD
 import type {
   FieldDto,
   FieldPatchDto_Deserialize as FieldPatchDto,
@@ -16,10 +15,6 @@ import { fakeCore } from "./fake-core/index.ts";
 
 export type { CommandError, FieldDto, FieldPatchDto, FieldSpecDto, LookDto } from "./bindings.ts";
 
-=======
-import { fakeCore } from "./fake-core/index.ts";
-
->>>>>>> origin/main
 export interface AppInfo {
   readonly name: string;
   readonly version: string;
@@ -28,7 +23,6 @@ export interface AppInfo {
 export interface Core {
   appInfo(): Promise<AppInfo>;
   shellReady(): Promise<void>;
-<<<<<<< HEAD
   /** Every field, each marked with the windows it is open in. */
   fieldsList(): Promise<FieldDto[]>;
   fieldsCreate(spec: FieldSpecDto): Promise<FieldDto>;
@@ -67,16 +61,4 @@ function appCore(): Core {
 
 export function getCore(): Core {
   return "__TAURI_INTERNALS__" in window ? appCore() : fakeCore;
-=======
-}
-
-export function getCore(): Core {
-  if (!("__TAURI_INTERNALS__" in window)) return fakeCore;
-  return {
-    appInfo: async () => (await import("./bindings.ts")).commands.appInfo(),
-    shellReady: async () => {
-      await (await import("./bindings.ts")).commands.shellReady();
-    },
-  };
->>>>>>> origin/main
 }

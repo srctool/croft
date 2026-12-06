@@ -6,7 +6,6 @@
 //! The shell talks to the core only through the commands and events collected here (ADR-58), and
 //! `tauri-specta` generates their TypeScript types so the two sides cannot drift.
 
-<<<<<<< HEAD
 mod fields_cmd;
 
 use std::sync::Mutex;
@@ -18,13 +17,6 @@ use croft_core::paths::Paths;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Manager, WindowEvent};
-=======
-use std::time::Duration;
-
-use serde::{Deserialize, Serialize};
-use specta::Type;
-use tauri::{AppHandle, Manager};
->>>>>>> origin/main
 use tauri_specta::{Builder, collect_commands};
 
 /// How long a `--smoke` run waits for the shell before failing.
@@ -63,7 +55,6 @@ fn smoke_requested() -> bool {
     std::env::args().any(|a| a == "--smoke") || std::env::var_os("CROFT_SMOKE").is_some()
 }
 
-<<<<<<< HEAD
 /// Where Croft keeps its files: `CROFT_HOME` puts everything under one folder (for tests and a
 /// portable setup), otherwise the OS's own folders.
 fn data_paths() -> Result<Paths, Box<dyn std::error::Error>> {
@@ -88,12 +79,6 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         fields_cmd::window_switch_field,
         fields_cmd::window_new_with_field,
     ])
-=======
-/// The typed commands and events, shared by the app and the bindings check.
-#[must_use]
-pub fn specta_builder() -> Builder<tauri::Wry> {
-    Builder::<tauri::Wry>::new().commands(collect_commands![app_info, shell_ready])
->>>>>>> origin/main
 }
 
 /// Starts the app. Returns when the last window closes.
@@ -105,7 +90,6 @@ pub fn run() {
     let builder = specta_builder();
     tauri::Builder::default()
         .invoke_handler(builder.invoke_handler())
-<<<<<<< HEAD
         .on_window_event(|window, event| {
             if matches!(event, WindowEvent::Destroyed) {
                 fields_cmd::window_closed(window.app_handle(), window.label());
@@ -116,10 +100,6 @@ pub fn run() {
             app.manage(fields_cmd::AppState {
                 workspace: Mutex::new(Workspace::new(data_paths()?)),
             });
-=======
-        .setup(move |app| {
-            builder.mount_events(app);
->>>>>>> origin/main
             if smoke_requested() {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
