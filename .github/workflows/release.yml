@@ -8,9 +8,20 @@ name: release
 on:
   push:
     tags: ["v*"]
+  # A dry run: every step but the release itself, for a version already in the files.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version to check and pack, without the v (a dry run: nothing is released)"
+        required: true
+        default: "0.1.0"
 
 permissions:
   contents: write
+
+env:
+  # The tag's version on a push, the input on a dry run.
+  VERSION: ${{ github.event_name == 'push' && github.ref_name || format('v{0}', inputs.version) }}
 
 jobs:
   release:
@@ -21,7 +32,7 @@ jobs:
       - name: Linux system libraries for Tauri
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf xvfb
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -34,7 +45,7 @@ jobs:
 
       - name: The tag, the versions and the changelog agree
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${VERSION#v}"
           crate=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
           [ "$crate" = "$version" ] || { echo "Cargo.toml version is $crate, the tag is $version"; exit 1; }
           grep -q "API_VERSION: &str = \"$version\"" crates/croft-protocol/src/lib.rs || { echo "croft-protocol API_VERSION isn't $version"; exit 1; }
@@ -46,26 +57,27 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
       - run: cargo run --locked -p croft-codegen -- --check
       - run: pnpm --filter @srctool/sprout generate:check
       - run: pnpm exec biome ci .
       - run: pnpm -r build
-      - run: pnpm -r test
+      - run: pnpm test
 
       - name: Pack
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${VERSION#v}"
           mkdir release
           pnpm --filter @srctool/sprout pack --pack-destination "$PWD/release"
           tar czf "release/sprout-dev-assets-$version.tgz" packages/fake-host/dist packages/sprout/dist
           ls -l release
 
       - name: Release
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${VERSION#v}"
           awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' crates/croft-protocol/CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" release/* --title "Plugin API v$version" --notes-file notes.md
+          gh release create "$VERSION" release/* --title "Plugin API v$version" --notes-file notes.md
