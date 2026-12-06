@@ -182,6 +182,8 @@ pub struct PartInfo {
     pub required: bool,
     pub default: bool,
     pub needs: Vec<String>,
+    /// Operating systems the part works on (`macos`, `windows`, `linux`); empty means all.
+    pub os: Vec<String>,
     /// The part's `memory` and `permissions` tables as written.
     pub memory: Option<Value>,
     pub permissions: Option<Value>,
@@ -232,6 +234,44 @@ impl TrustStore {
         table.insert(sprout_id, value(key));
         atomic::write(&self.path, self.doc.to_string().as_bytes()).map_err(io(&self.path))
     }
+}
+
+/// The parts of a validated manifest, in the order they are written.
+pub fn parts_of(manifest: &Value) -> Vec<PartInfo> {
+    let strings = |part: &Value, key: &str| -> Vec<String> {
+        part.get(key)
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|item| item.as_str().map(str::to_owned))
+            .collect()
+    };
+    manifest
+        .get("parts")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|part| PartInfo {
+            id: part
+                .get("id")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+            title: part.get("title").and_then(Value::as_str).map(str::to_owned),
+            required: part
+                .get("required")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            default: part
+                .get("default")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            needs: strings(part, "needs"),
+            os: strings(part, "os"),
+            memory: part.get("memory").cloned(),
+            permissions: part.get("permissions").cloned(),
+        })
+        .collect()
 }
 
 /// A verified package, held in memory.
@@ -343,37 +383,7 @@ impl Package {
                     .map(str::to_owned)
             })
             .collect();
-        let parts = parsed
-            .get("parts")
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .map(|part| PartInfo {
-                id: part
-                    .get("id")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default()
-                    .to_owned(),
-                title: part.get("title").and_then(Value::as_str).map(str::to_owned),
-                required: part
-                    .get("required")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false),
-                default: part
-                    .get("default")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false),
-                needs: part
-                    .get("needs")
-                    .and_then(Value::as_array)
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|need| need.as_str().map(str::to_owned))
-                    .collect(),
-                memory: part.get("memory").cloned(),
-                permissions: part.get("permissions").cloned(),
-            })
-            .collect();
+        let parts = parts_of(&parsed);
         Ok(Self {
             id: text("id"),
             name: text("name"),
