@@ -1,0 +1,18 @@
+# expect-error: parts[0].required | wrong type: found a string
+# expect-error: parts[0].os[0] | must be one of `macos`, `windows`, `linux`, not `beos`
+# expect-error: parts[0].memory.views | isn't in the expected form
+# expect-error: scope.state | must be one of `project`, `field`, `window`, not `room`
+id = "acme.bad"
+name = "Bad"
+version = "0.1.0"
+api = "^0.1"
+license = "MIT"
+
+[scope]
+state = "room"
+
+[[parts]]
+id = "a"
+required = "yes"
+os = ["beos"]
+memory = { views = "lots" }

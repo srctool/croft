@@ -17,3 +17,12 @@ dist/
 .idea/
 .vscode/
 .DS_Store
+
+# Tauri generated capability schemas
+crates/croft-host/gen/
+
+# `sprout dev` storage (L0-5)
+.croft-dev/
+
+# Task worktrees (AGENTS.md §3.4)
+.worktree/

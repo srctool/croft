@@ -1,0 +1,9 @@
+# expect-error: permissions | permissions belong to a part
+id = "acme.bad"
+name = "Bad"
+version = "0.1.0"
+api = "^0.1"
+license = "MIT"
+
+[permissions]
+fs = ["project:read"]

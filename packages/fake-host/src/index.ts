@@ -3,7 +3,11 @@
 
 /**
  * @srctool/fake-host: an in-memory implementation of the plugin API for
- * `sprout dev --browser` and the shell's own tests (ADR-32, ADR-44). Built in L0-5.
+ * `sprout dev --browser` and the shell's own tests (ADR-32, ADR-44).
  */
 
-export const FAKE_HOST = true;
+export * from "./bridge.js";
+export * from "./host.js";
+export * from "./memory-fs.js";
+export * from "./permissions.js";
+export * from "./uri.js";

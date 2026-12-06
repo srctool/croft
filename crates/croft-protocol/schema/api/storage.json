@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/storage.json",
+  "title": "storage",
+  "description": "A sprout's private data and cache folders. The paths are OS paths on the sprout's own device, for sidecars; views use fs with URIs.",
+  "x-methods": {
+    "storage.path": { "kind": "request", "direction": "sprout-to-host", "result": "StoragePathResult" },
+    "storage.cachePath": { "kind": "request", "direction": "sprout-to-host", "result": "StoragePathResult" },
+    "storage.usage": { "kind": "request", "direction": "sprout-to-host", "result": "StorageUsageResult" }
+  },
+  "definitions": {
+    "StoragePathResult": {
+      "type": "object",
+      "required": ["path"],
+      "properties": { "path": { "type": "string", "minLength": 1 } }
+    },
+    "StorageUsageResult": {
+      "type": "object",
+      "required": ["dataBytes", "cacheBytes"],
+      "properties": {
+        "dataBytes": { "type": "integer", "minimum": 0 },
+        "cacheBytes": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

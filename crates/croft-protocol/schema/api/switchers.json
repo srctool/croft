@@ -1,0 +1,31 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/switchers.json",
+  "title": "switchers",
+  "description": "Items for a switcher declared in the manifest (ADR-50): profiles, environments. menus has no run-time methods in v0; menu items come from the manifest.",
+  "x-methods": {
+    "switchers.setItems": { "kind": "request", "direction": "sprout-to-host", "params": "SwitchersSetItemsParams", "result": "Null" },
+    "switchers.setCurrent": { "kind": "request", "direction": "sprout-to-host", "params": "SwitchersSetCurrentParams", "result": "Null" },
+    "switchers.selected": { "kind": "notification", "direction": "host-to-sprout", "params": "SwitchersSetCurrentParams" }
+  },
+  "definitions": {
+    "SwitchersItem": {
+      "type": "object",
+      "required": ["id", "label"],
+      "properties": { "id": { "type": "string", "minLength": 1 }, "label": { "type": "string" }, "description": { "type": "string" } }
+    },
+    "SwitchersSetItemsParams": {
+      "type": "object",
+      "required": ["switcherId", "items"],
+      "properties": {
+        "switcherId": { "type": "string", "minLength": 1 },
+        "items": { "type": "array", "items": { "$ref": "#/definitions/SwitchersItem" } }
+      }
+    },
+    "SwitchersSetCurrentParams": {
+      "type": "object",
+      "required": ["switcherId", "itemId"],
+      "properties": { "switcherId": { "type": "string", "minLength": 1 }, "itemId": { "type": "string", "minLength": 1 } }
+    }
+  }
+}

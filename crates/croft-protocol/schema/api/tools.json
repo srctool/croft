@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/tools.json",
+  "title": "tools",
+  "description": "On-demand tools in the tool cache, such as FFmpeg: ensure downloads and verifies one if needed.",
+  "x-methods": {
+    "tools.ensure": { "kind": "request", "direction": "sprout-to-host", "params": "ToolsEnsureParams", "result": "ToolsEnsureResult" }
+  },
+  "definitions": {
+    "ToolsEnsureParams": {
+      "type": "object",
+      "required": ["toolId", "version"],
+      "properties": { "toolId": { "type": "string", "minLength": 1 }, "version": { "type": "string", "minLength": 1 } }
+    },
+    "ToolsEnsureResult": {
+      "type": "object",
+      "required": ["path"],
+      "properties": { "path": { "type": "string", "minLength": 1 } }
+    }
+  }
+}

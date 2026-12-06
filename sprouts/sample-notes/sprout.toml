@@ -1,13 +1,28 @@
-# A sample sprout for L1: proves the container before any real sprout exists.
+# A sample sprout: proves the container (L1) and the fake host (L0-5) before any real
+# sprout exists. Plain HTML and JavaScript on purpose: no build step, no Camouflage.
 id = "srctool.sample-notes"
 name = "Notes"
 version = "0.0.0"
-api = "^0.0"
+api = "^0.1"
 license = "Apache-2.0"
 
+# What each part asks the user for. `sprout dev` enforces these in the fake host.
 [[parts]]
 id = "list"
+title = "Notes list"
 required = true
+permissions = { fs = { read = ["project"], write = ["project"] } }
 
 [[parts]]
 id = "preview"
+title = "Preview"
+default = true
+
+# The sidecar counts the notes and tells the view through an event.
+[sidecar]
+command = "node sidecar.mjs"
+
+[[contributes.views]]
+id = "list"
+part = "list"
+entry = "views/index.html"

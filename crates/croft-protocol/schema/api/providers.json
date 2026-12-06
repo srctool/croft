@@ -1,0 +1,34 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/providers.json",
+  "title": "providers",
+  "description": "Calls another sprout through an interface the host defines; sprouts never call each other directly (ADR-7).",
+  "x-methods": {
+    "providers.call": { "kind": "request", "direction": "sprout-to-host", "params": "ProvidersCallParams", "result": "Json" },
+    "providers.available": { "kind": "request", "direction": "sprout-to-host", "params": "ProvidersAvailableParams", "result": "ProvidersAvailableResult" }
+  },
+  "definitions": {
+    "ProvidersCallParams": {
+      "type": "object",
+      "required": ["interface", "method"],
+      "properties": {
+        "interface": { "description": "For example scm or archive.", "type": "string", "minLength": 1 },
+        "method": { "type": "string", "minLength": 1 },
+        "params": { "$ref": "common.json#/definitions/Json" }
+      }
+    },
+    "ProvidersAvailableParams": {
+      "type": "object",
+      "required": ["interface"],
+      "properties": { "interface": { "type": "string", "minLength": 1 } }
+    },
+    "ProvidersAvailableResult": {
+      "type": "object",
+      "required": ["available"],
+      "properties": {
+        "available": { "type": "boolean" },
+        "version": { "description": "The provided interface version, when available.", "type": "string" }
+      }
+    }
+  }
+}

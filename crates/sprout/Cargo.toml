@@ -12,4 +12,13 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-croft-protocol = { path = "../croft-protocol" }
+croft-protocol = { path = "../croft-protocol", features = ["tokio"] }
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["io-std", "io-util", "macros", "rt", "sync"] }
+tokio-util.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["io-util", "macros", "process", "rt", "rt-multi-thread", "time"] }

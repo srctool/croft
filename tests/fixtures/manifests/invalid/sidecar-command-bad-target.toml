@@ -1,0 +1,9 @@
+# expect-error: sidecar.command | isn't in the expected form
+id = "acme.bad"
+name = "Bad"
+version = "0.1.0"
+api = "^0.1"
+license = "MIT"
+
+[sidecar.command]
+macos = "bin/side"

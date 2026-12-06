@@ -10,11 +10,14 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "lint": "biome check .",
+    "shell:dev": "pnpm --filter @srctool/croft-shell dev",
+    "tauri": "cd crates/croft-host && tauri",
     "format": "biome format --write .",
     "check": "biome check . && pnpm -r build"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
+    "@tauri-apps/cli": "^2.13.0",
     "typescript": "^7.0.2"
   }
 }

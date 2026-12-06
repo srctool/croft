@@ -1,0 +1,621 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Croft contributors
+
+import {
+  API_VERSION,
+  ErrorCode,
+  METHODS,
+  type ProtocolInitializeParams,
+  RpcError,
+} from "@srctool/sprout";
+import { MemoryFs } from "./memory-fs.js";
+import { type Permission, permissionFor } from "./permissions.js";
+import { makeUri, parseUri } from "./uri.js";
+
+/** What `sprout dev` reads from `sprout.toml`. The manifest schema itself is L0-6's. */
+export interface FakeManifest {
+  id: string;
+  name: string;
+  version: string;
+  api?: string;
+  /** Flat permission names: `fs.read`, `fs.write`, `process`, `network`, `secrets`, `terminal`, `clipboard`. */
+  permissions: string[];
+  views: Array<{ id: string; entry: string }>;
+  /** Whether the manifest declares a sidecar. */
+  sidecar: boolean;
+}
+
+/** One side of a sprout the fake host talks to: its view, or its sidecar. */
+export interface Endpoint {
+  request(method: string, params?: unknown): Promise<unknown>;
+  notify(method: string, params?: unknown): void;
+}
+
+export interface CallContext {
+  /** Which half of the sprout calls: the shell bridge sets it, so a frame can't forge it. */
+  endpoint: string;
+}
+
+export interface CallRecord {
+  endpoint: string;
+  method: string;
+  outcome: "ok" | "denied" | "error";
+  /** The JSON-RPC error code, for denied and error. */
+  code?: number;
+}
+
+export interface FakeHostOptions {
+  manifest: FakeManifest;
+  project?: { id: string; name: string };
+  /** Seeds the project: path inside the project to text content. */
+  files?: Record<string, string>;
+  settings?: Record<string, unknown>;
+  locale?: string;
+  theme?: Record<string, string>;
+  /** The paths `storage.path` and `storage.cachePath` return (OS paths, for sidecars). */
+  storagePath?: string;
+  cachePath?: string;
+  /** Answers for `ui.quickPick`, `ui.input` and `ui.confirm`, in order; defaults otherwise. */
+  answers?: {
+    quickPick?: Array<string[] | null>;
+    input?: Array<string | null>;
+    confirm?: boolean[];
+  };
+  now?: () => number;
+}
+
+type Handler = (context: CallContext, params: Record<string, unknown>) => unknown;
+
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder();
+
+function toBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+function fromBase64(text: string): Uint8Array {
+  const binary = atob(text);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+const invalid = (message: string) =>
+  new RpcError(ErrorCode.InvalidParams, message, { code: "croft-fake-host-params-invalid" });
+
+function str(params: Record<string, unknown>, key: string): string {
+  const value = params[key];
+  if (typeof value !== "string" || value === "")
+    throw invalid(`\`${key}\` must be a non-empty string`);
+  return value;
+}
+
+function optStr(params: Record<string, unknown>, key: string): string | undefined {
+  const value = params[key];
+  if (value === undefined) return undefined;
+  if (typeof value !== "string") throw invalid(`\`${key}\` must be a string`);
+  return value;
+}
+
+function unavailable(what: string): RpcError {
+  return new RpcError(ErrorCode.NotAvailable, `The fake host has no ${what}.`, {
+    code: "croft-fake-host-notAvailable",
+  });
+}
+
+/**
+ * An in-memory plugin API (ADR-44, FR-40): enough of every namespace for a sprout author to
+ * build and test views and sidecars without Croft, with the manifest's permissions
+ * enforced. It models nothing the OS does: `process`, `terminal`, `http`, `tools` and
+ * `streams` answer `-32004` once permission is granted.
+ */
+export class FakeHost {
+  readonly manifest: FakeManifest;
+  readonly fs: MemoryFs;
+  readonly project: { id: string; name: string };
+  /** Every call, in order, for tests and the shell's log. */
+  readonly calls: CallRecord[] = [];
+  readonly notifications: Array<{ level: string; title?: string; message: string }> = [];
+  readonly statusItems = new Map<string, Record<string, unknown>>();
+  readonly commands = new Map<string, { title: string; endpoint: string }>();
+  readonly jobs = new Map<
+    string,
+    { title: string; fraction?: number; message?: string; done: boolean; error?: string }
+  >();
+  readonly progress = new Map<string, Record<string, unknown>>();
+  readonly switchers = new Map<string, { items: unknown[]; current?: string }>();
+  readonly companions = new Set<string>();
+  badge: { count?: number; dot?: boolean } = {};
+
+  readonly #options: FakeHostOptions;
+  readonly #permissions: Set<string>;
+  readonly #endpoints = new Map<string, Endpoint>();
+  readonly #subscriptions = new Map<string, Set<string>>();
+  readonly #watches = new Map<string, { endpoint: string; key: string }>();
+  readonly #settings: Map<string, unknown>;
+  readonly #secrets = new Map<string, string>();
+  readonly #answers: {
+    quickPick: Array<string[] | null>;
+    input: Array<string | null>;
+    confirm: boolean[];
+  };
+  readonly #handlers: Record<string, Handler>;
+  #nextId = 1;
+
+  constructor(options: FakeHostOptions) {
+    this.#options = options;
+    this.manifest = options.manifest;
+    this.project = options.project ?? { id: "demo", name: "demo" };
+    this.fs = new MemoryFs(options.now);
+    this.fs.mkdirs(this.project.id);
+    for (const [path, content] of Object.entries(options.files ?? {})) {
+      this.fs.write(`${this.project.id}/${path}`, textEncoder.encode(content), true);
+    }
+    this.#permissions = new Set(options.manifest.permissions);
+    this.#settings = new Map(Object.entries(options.settings ?? {}));
+    this.#answers = {
+      quickPick: [...(options.answers?.quickPick ?? [])],
+      input: [...(options.answers?.input ?? [])],
+      confirm: [...(options.answers?.confirm ?? [])],
+    };
+    this.#handlers = this.#buildHandlers();
+  }
+
+  /** Connects one half of the sprout; `name` is "view" or "sidecar". */
+  attach(name: string, endpoint: Endpoint): void {
+    this.#endpoints.set(name, endpoint);
+  }
+
+  detach(name: string): void {
+    this.#endpoints.delete(name);
+    this.#subscriptions.delete(name);
+    for (const [id, watch] of [...this.#watches])
+      if (watch.endpoint === name) this.#watches.delete(id);
+  }
+
+  /** The `initialize` params the host sends to each half after it connects. */
+  initializeParams(): ProtocolInitializeParams {
+    return {
+      apiVersion: API_VERSION,
+      sprout: { id: this.manifest.id, version: this.manifest.version },
+      field: { id: "software" },
+      device: { id: "local" },
+      locale: this.#options.locale ?? "en",
+      theme: this.#options.theme ?? {},
+    };
+  }
+
+  /** Sends `initialize`, then `initialized`, to one half (the view too, by ruling). */
+  async start(name: string): Promise<unknown> {
+    const endpoint = this.#endpoint(name);
+    const result = await endpoint.request("initialize", this.initializeParams());
+    endpoint.notify("initialized");
+    return result;
+  }
+
+  /** Sends `shutdown`, then `exit`, to one half. */
+  async stop(name: string): Promise<void> {
+    const endpoint = this.#endpoints.get(name);
+    if (!endpoint) return;
+    try {
+      await endpoint.request("shutdown");
+    } finally {
+      endpoint.notify("exit");
+    }
+  }
+
+  /** Calls a method on one half of the sprout: how the host asks for `mcp.call`, `commands.execute`, ... */
+  request(name: string, method: string, params?: unknown): Promise<unknown> {
+    return this.#endpoint(name).request(method, params);
+  }
+
+  /** Sends a notification to one half of the sprout (`lifecycle.hidden`, `lifecycle.shown`, ...). */
+  notify(name: string, method: string, params?: unknown): void {
+    this.#endpoint(name).notify(method, params);
+  }
+
+  /** Delivers a host event (`project.activated`, `theme.changed`, ...) to its subscribers. */
+  emit(topic: string, payload: unknown): void {
+    for (const [name, topics] of this.#subscriptions) {
+      if (topics.has(topic)) this.#endpoints.get(name)?.notify("events.event", { topic, payload });
+    }
+  }
+
+  /** Handles a call from a sprout. Throws an {@link RpcError} as the real host would answer. */
+  async call(context: CallContext, method: string, params: unknown): Promise<unknown> {
+    const record: CallRecord = { endpoint: context.endpoint, method, outcome: "ok" };
+    this.calls.push(record);
+    try {
+      this.#check(method);
+      const handler = this.#handlers[method];
+      if (!handler) {
+        throw new RpcError(
+          ErrorCode.MethodNotFound,
+          `${method} is not a method a sprout can call.`,
+          {
+            code: "croft-fake-host-methodNotFound",
+          },
+        );
+      }
+      const result = await handler(context, (params ?? {}) as Record<string, unknown>);
+      return result === undefined ? null : result;
+    } catch (error) {
+      const rpc =
+        error instanceof RpcError
+          ? error
+          : new RpcError(ErrorCode.InternalError, "Internal error", {
+              code: "croft-fake-host-internal",
+              detail: error instanceof Error ? error.message : String(error),
+            });
+      record.outcome = rpc.code === ErrorCode.PermissionDenied ? "denied" : "error";
+      record.code = rpc.code;
+      throw rpc;
+    }
+  }
+
+  /** Reads a file of the project as text, for tests and the shell. */
+  readText(path: string): string {
+    return textDecoder.decode(this.fs.read(`${this.project.id}/${path}`));
+  }
+
+  #endpoint(name: string): Endpoint {
+    const endpoint = this.#endpoints.get(name);
+    if (!endpoint) {
+      throw new RpcError(ErrorCode.NotAvailable, `The ${name} isn't connected.`, {
+        code: "croft-fake-host-endpoint-missing",
+      });
+    }
+    return endpoint;
+  }
+
+  /** The broker, in miniature: a method that needs a permission fails unless it was declared. */
+  #check(method: string): void {
+    const needed: Permission | undefined = permissionFor(method);
+    if (needed && !this.#permissions.has(needed)) {
+      throw new RpcError(ErrorCode.PermissionDenied, "Permission denied", {
+        code: "croft-fake-host-broker-denied",
+        detail: `${method} needs \`${needed}\`, which ${this.manifest.id} doesn't declare`,
+      });
+    }
+  }
+
+  /** `fs` is scoped to the open project. */
+  #key(uri: string): string {
+    const parsed = parseUri(uri);
+    if (parsed.device !== "local" || parsed.project !== this.project.id) {
+      throw new RpcError(ErrorCode.PermissionDenied, "Permission denied", {
+        code: "croft-fake-host-broker-scope",
+        detail: `${uri} is outside the project ${this.project.id}`,
+      });
+    }
+    return parsed.path ? `${parsed.project}/${parsed.path}` : parsed.project;
+  }
+
+  #uriOf(key: string): string {
+    const rest = key.slice(this.project.id.length + 1);
+    return makeUri(this.project.id, rest);
+  }
+
+  #changed(kind: "created" | "modified" | "removed" | "renamed", key: string): void {
+    for (const [watchId, watch] of this.#watches) {
+      if (key !== watch.key && !key.startsWith(`${watch.key}/`)) continue;
+      this.#endpoints.get(watch.endpoint)?.notify("fs.changed", {
+        watchId,
+        root: this.#uriOf(watch.key),
+        paths: [this.#uriOf(key)],
+        kind,
+      });
+    }
+  }
+
+  #buildHandlers(): Record<string, Handler> {
+    const handlers: Record<string, Handler> = {
+      "commands.register": (context, params) => {
+        this.commands.set(str(params, "id"), {
+          title: str(params, "title"),
+          endpoint: context.endpoint,
+        });
+        return null;
+      },
+      "commands.execute": async (_context, params) => {
+        const command = this.commands.get(str(params, "id"));
+        if (!command) {
+          throw new RpcError(ErrorCode.NotFound, `No command ${str(params, "id")}.`, {
+            code: "croft-fake-host-commands-notFound",
+          });
+        }
+        return await this.#endpoint(command.endpoint).request("commands.execute", params);
+      },
+
+      "projects.list": () => ({ projects: [{ ...this.project, kinds: [] }] }),
+      "projects.active": () => ({ project: { ...this.project } }),
+      "projects.roots": (_context, params) => {
+        if (str(params, "projectId") !== this.project.id) {
+          throw new RpcError(ErrorCode.NotFound, "No such project.", {
+            code: "croft-fake-host-projects-notFound",
+          });
+        }
+        return { roots: [makeUri(this.project.id, "")] };
+      },
+      "projects.selection": () => ({ selection: { projectId: this.project.id, uris: [] } }),
+      "projects.setSelection": (_context, params) => {
+        this.emit("selection.changed", params.selection);
+        return null;
+      },
+      "projects.addKind": () => null,
+
+      "events.subscribe": (context, params) => {
+        const topics = this.#subscriptions.get(context.endpoint) ?? new Set<string>();
+        topics.add(str(params, "topic"));
+        this.#subscriptions.set(context.endpoint, topics);
+        return null;
+      },
+      "events.unsubscribe": (context, params) => {
+        this.#subscriptions.get(context.endpoint)?.delete(str(params, "topic"));
+        return null;
+      },
+      "events.publish": (_context, params) => {
+        const topic = str(params, "topic");
+        // Topics are namespaced by sprout id, so a sprout can't speak for the host or another sprout.
+        if (!topic.startsWith(`${this.manifest.id}.`)) {
+          throw new RpcError(ErrorCode.PermissionDenied, "Permission denied", {
+            code: "croft-fake-host-events-namespace",
+            detail: `topics of ${this.manifest.id} start with "${this.manifest.id}."`,
+          });
+        }
+        this.emit(topic, params.payload);
+        return null;
+      },
+
+      "fs.read": (_context, params) => {
+        const bytes = this.fs.read(this.#key(str(params, "uri")));
+        const offset = typeof params.offset === "number" ? params.offset : 0;
+        const length = typeof params.length === "number" ? params.length : bytes.length - offset;
+        const slice = bytes.slice(offset, offset + length);
+        const encoding = optStr(params, "encoding") === "base64" ? "base64" : "utf8";
+        return {
+          content: encoding === "base64" ? toBase64(slice) : textDecoder.decode(slice),
+          encoding,
+          size: bytes.length,
+        };
+      },
+      "fs.write": (_context, params) => {
+        const key = this.#key(str(params, "uri"));
+        const content = typeof params.content === "string" ? params.content : "";
+        const bytes =
+          optStr(params, "encoding") === "base64"
+            ? fromBase64(content)
+            : textEncoder.encode(content);
+        const existed = this.fs.exists(key);
+        this.fs.write(key, bytes, params.createParents === true);
+        this.#changed(existed ? "modified" : "created", key);
+        return null;
+      },
+      "fs.list": (_context, params) => {
+        const key = this.#key(str(params, "uri"));
+        return {
+          entries: this.fs
+            .list(key)
+            .map((entry) => ({ ...entry, uri: this.#uriOf(`${key}/${entry.name}`) })),
+        };
+      },
+      "fs.stat": (_context, params) => {
+        const stat = this.fs.stat(this.#key(str(params, "uri")));
+        return { kind: stat.kind, size: stat.size, modifiedMs: stat.modifiedMs, readonly: false };
+      },
+      "fs.delete": (_context, params) => {
+        const key = this.#key(str(params, "uri"));
+        this.fs.delete(key);
+        this.#changed("removed", key);
+        return null;
+      },
+      "fs.rename": (_context, params) => {
+        const from = this.#key(str(params, "from"));
+        const to = this.#key(str(params, "to"));
+        this.fs.rename(from, to, params.overwrite === true);
+        this.#changed("renamed", to);
+        return null;
+      },
+      "fs.watch": (context, params) => {
+        const key = this.#key(str(params, "uri"));
+        this.fs.stat(key);
+        const watchId = `w${this.#nextId++}`;
+        this.#watches.set(watchId, { endpoint: context.endpoint, key });
+        return { watchId };
+      },
+      "fs.unwatch": (_context, params) => {
+        this.#watches.delete(str(params, "watchId"));
+        return null;
+      },
+      "fs.streamUrl": (_context, params) => {
+        const bytes = this.fs.read(this.#key(str(params, "uri")));
+        return { url: URL.createObjectURL(new Blob([bytes.slice().buffer])) };
+      },
+
+      "process.spawn": () => {
+        throw unavailable("process runner");
+      },
+      "process.write": () => {
+        throw unavailable("process runner");
+      },
+      "process.kill": () => {
+        throw unavailable("process runner");
+      },
+      "terminal.open": () => {
+        throw unavailable("terminal");
+      },
+      "terminal.write": () => {
+        throw unavailable("terminal");
+      },
+      "terminal.resize": () => {
+        throw unavailable("terminal");
+      },
+      "terminal.close": () => {
+        throw unavailable("terminal");
+      },
+      "http.request": () => {
+        throw unavailable("network");
+      },
+      "http.cancel": () => {
+        throw unavailable("network");
+      },
+
+      "secrets.get": (_context, params) => ({
+        value: this.#secrets.get(str(params, "name")) ?? null,
+      }),
+      "secrets.set": (_context, params) => {
+        this.#secrets.set(str(params, "name"), String(params.value ?? ""));
+        return null;
+      },
+      "secrets.delete": (_context, params) => {
+        this.#secrets.delete(str(params, "name"));
+        return null;
+      },
+
+      "ui.notify": (_context, params) => {
+        const level = str(params, "level");
+        const entry: { level: string; title?: string; message: string } = {
+          level,
+          message: str(params, "message"),
+        };
+        const title = optStr(params, "title");
+        if (title !== undefined) entry.title = title;
+        this.notifications.push(entry);
+        return null;
+      },
+      "ui.quickPick": (_context, params) => {
+        const items = Array.isArray(params.items) ? (params.items as Array<{ id: string }>) : [];
+        const answer =
+          this.#answers.quickPick.length > 0 ? this.#answers.quickPick.shift() : undefined;
+        if (answer !== undefined) return { ids: answer };
+        const first = items[0];
+        return { ids: first ? [first.id] : null };
+      },
+      "ui.input": (_context, params) => {
+        const answer = this.#answers.input.length > 0 ? this.#answers.input.shift() : undefined;
+        return { value: answer !== undefined ? answer : (optStr(params, "value") ?? "") };
+      },
+      "ui.confirm": () => ({
+        confirmed: this.#answers.confirm.length > 0 ? this.#answers.confirm.shift() === true : true,
+      }),
+      "ui.progress": (_context, params) => {
+        const id = str(params, "id");
+        if (params.done === true) this.progress.delete(id);
+        else this.progress.set(id, params);
+        return null;
+      },
+      "ui.badge": (_context, params) => {
+        this.badge = {
+          ...(typeof params.count === "number" ? { count: params.count } : {}),
+          ...(typeof params.dot === "boolean" ? { dot: params.dot } : {}),
+        };
+        return null;
+      },
+      "ui.statusItem": (_context, params) => {
+        this.statusItems.set(str(params, "id"), params);
+        return null;
+      },
+
+      "settings.get": (_context, params) => ({
+        value: this.#settings.get(str(params, "key")) ?? null,
+      }),
+
+      "storage.path": () => ({
+        path: this.#options.storagePath ?? `/fake-host/storage/${this.manifest.id}`,
+      }),
+      "storage.cachePath": () => ({
+        path: this.#options.cachePath ?? `/fake-host/cache/${this.manifest.id}`,
+      }),
+      "storage.usage": () => ({ dataBytes: 0, cacheBytes: 0 }),
+
+      "tools.ensure": () => {
+        throw unavailable("tool cache");
+      },
+
+      "jobs.start": (_context, params) => {
+        const token = `j${this.#nextId++}`;
+        this.jobs.set(token, { title: str(params, "title"), done: false });
+        return { token };
+      },
+      "jobs.update": (_context, params) => {
+        const job = this.jobs.get(str(params, "token"));
+        if (job) {
+          if (typeof params.fraction === "number") job.fraction = params.fraction;
+          const message = optStr(params, "message");
+          if (message !== undefined) job.message = message;
+        }
+        return null;
+      },
+      "jobs.finish": (_context, params) => {
+        const job = this.jobs.get(str(params, "token"));
+        if (job) {
+          job.done = true;
+          const error = optStr(params, "error");
+          if (error !== undefined) job.error = error;
+        }
+        return null;
+      },
+
+      "streams.open": () => {
+        throw unavailable("binary streams");
+      },
+      "streams.write": () => {
+        throw unavailable("binary streams");
+      },
+      "streams.close": () => {
+        throw unavailable("binary streams");
+      },
+
+      "openers.open": () => ({ opened: false }),
+      "providers.call": () => {
+        throw new RpcError(
+          ErrorCode.NotAvailable,
+          "No sprout provides that interface in the fake host.",
+          {
+            code: "croft-fake-host-providers-notAvailable",
+          },
+        );
+      },
+      "providers.available": () => ({ available: false }),
+
+      "switchers.setItems": (_context, params) => {
+        const id = str(params, "switcherId");
+        const entry = this.switchers.get(id) ?? { items: [] };
+        entry.items = Array.isArray(params.items) ? params.items : [];
+        this.switchers.set(id, entry);
+        return null;
+      },
+      "switchers.setCurrent": (_context, params) => {
+        const id = str(params, "switcherId");
+        const entry = this.switchers.get(id) ?? { items: [] };
+        entry.current = str(params, "itemId");
+        this.switchers.set(id, entry);
+        return null;
+      },
+
+      "companions.show": (_context, params) => {
+        this.companions.add(str(params, "viewId"));
+        return null;
+      },
+      "companions.hide": (_context, params) => {
+        this.companions.delete(str(params, "viewId"));
+        return null;
+      },
+
+      "integrations.available": () => ({ available: false }),
+    };
+
+    // Every method a sprout may call has a handler; the schema registry is the source.
+    for (const [name, info] of Object.entries(METHODS)) {
+      const callable = info.direction === "sproutToHost" || info.direction === "both";
+      if (callable && !(name in handlers) && !name.startsWith("$/") && info.kind === "request") {
+        handlers[name] = () => {
+          throw unavailable(name);
+        };
+      }
+    }
+    return handlers;
+  }
+}

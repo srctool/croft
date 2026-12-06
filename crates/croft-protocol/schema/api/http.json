@@ -1,0 +1,45 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/http.json",
+  "title": "http",
+  "description": "Requests made by the host for a sprout: per-host approval (user-approved) or named hosts. Cancel a request with http.cancel or $/cancelRequest. Redirect, TLS and cookie options for API clients come in L6.",
+  "x-methods": {
+    "http.request": { "kind": "request", "direction": "sprout-to-host", "params": "HttpRequestParams", "result": "HttpResponse" },
+    "http.cancel": { "kind": "request", "direction": "sprout-to-host", "params": "HttpCancelParams", "result": "Null" }
+  },
+  "definitions": {
+    "HttpHeaders": {
+      "description": "Header names to values; a repeated header is joined with a comma.",
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "HttpRequestParams": {
+      "type": "object",
+      "required": ["method", "url"],
+      "properties": {
+        "method": { "type": "string", "minLength": 1 },
+        "url": { "type": "string", "minLength": 1 },
+        "headers": { "$ref": "#/definitions/HttpHeaders" },
+        "body": { "$ref": "common.json#/definitions/Bytes" },
+        "timeoutMs": { "type": "integer", "minimum": 0 },
+        "followRedirects": { "type": "boolean" }
+      }
+    },
+    "HttpResponse": {
+      "type": "object",
+      "required": ["status", "headers", "body"],
+      "properties": {
+        "status": { "type": "integer", "minimum": 100, "maximum": 599 },
+        "statusText": { "type": "string" },
+        "headers": { "$ref": "#/definitions/HttpHeaders" },
+        "body": { "$ref": "common.json#/definitions/Bytes" },
+        "elapsedMs": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "HttpCancelParams": {
+      "type": "object",
+      "required": ["id"],
+      "properties": { "id": { "$ref": "common.json#/definitions/Id" } }
+    }
+  }
+}

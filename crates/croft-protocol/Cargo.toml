@@ -11,5 +11,26 @@ publish.workspace = true
 [lints]
 workspace = true
 
-[dependencies]
+[features]
+default = []
+# `tokio_util::codec` encoder and decoder for the framing (`codec::MessageCodec`).
+tokio = ["dep:tokio-util"]
+# `manifest`: reading and validating `sprout.toml` (the host, `sprout validate`).
+manifest = ["dep:jsonschema", "dep:toml"]
 
+[dependencies]
+bytes.workspace = true
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio-util = { workspace = true, optional = true }
+jsonschema = { workspace = true, optional = true }
+toml = { workspace = true, optional = true }
+
+[dev-dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+tokio = { workspace = true, features = ["io-util", "macros", "rt"] }
+
+# Tests always build the optional parts too.
+croft-protocol = { path = ".", features = ["tokio", "manifest"] }
