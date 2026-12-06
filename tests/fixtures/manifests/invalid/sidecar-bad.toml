@@ -1,0 +1,10 @@
+# expect-error: sidecar | missing required key `command`
+# expect-error: sidecar.keepAlive | wrong type
+id = "acme.bad"
+name = "Bad"
+version = "0.1.0"
+api = "^0.0"
+license = "MIT"
+
+[sidecar]
+keepAlive = "always"

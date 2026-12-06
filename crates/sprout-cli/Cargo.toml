@@ -14,7 +14,7 @@ workspace = true
 [dependencies]
 axum.workspace = true
 clap.workspace = true
-croft-protocol = { path = "../croft-protocol", features = ["tokio"] }
+croft-protocol = { path = "../croft-protocol", features = ["tokio", "manifest"] }
 futures-util.workspace = true
 serde.workspace = true
 serde_json.workspace = true

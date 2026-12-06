@@ -1,0 +1,112 @@
+# Every key v0 knows, as a sprout like Tend would write it.
+id = "srctool.tend"
+name = "Tend"
+version = "0.1.0"
+api = "^0.0"
+license = "MPL-2.0"
+icon = "icon.svg"
+forked_from = "acme.editor"
+
+[updates]
+source = "github:srctool/tend"
+
+[scope]
+state = "project"
+
+[interfaces]
+requires = ["scm"]
+recommends = ["devices"]
+provides = ["srctool.tend/language@1"]
+
+[workbench]
+fileTree = "show"
+layout = ["side:tests", "main:editor", "bottom:terminal"]
+
+[sidecar]
+keepAlive = false
+
+[sidecar.command]
+aarch64-apple-darwin = "bin/aarch64-apple-darwin/tend-sidecar"
+x86_64-pc-windows-msvc = "bin/x86_64-pc-windows-msvc/tend-sidecar.exe"
+
+[[parts]]
+id = "editor"
+title = "Text editor"
+required = true
+memory = { views = "40MB", sidecar = "30MB" }
+permissions = { fs = { read = ["project"], write = ["project"] } }
+
+[[parts]]
+id = "terminal"
+title = "Terminal"
+default = true
+os = ["macos", "linux", "windows"]
+permissions = { terminal = true, clipboard = ["read", "write"] }
+
+[[parts]]
+id = "run-debug"
+title = "Run and debug"
+default = true
+needs = ["editor"]
+permissions = { process = ["cargo", "git"], network = ["api.github.com"], secrets = ["github-token"] }
+
+[[contributes.views]]
+id = "editor"
+part = "editor"
+area = "main"
+entry = "views/editor/index.html"
+
+[[contributes.views]]
+id = "tests"
+part = "run-debug"
+area = "side"
+entry = "views/tests/index.html"
+
+[[contributes.views]]
+id = "terminal"
+part = "terminal"
+area = "bottom"
+entry = "views/terminal/index.html"
+
+[[contributes.commands]]
+id = "code.save"
+part = "editor"
+title = "Save"
+keybinding = "mod+s"
+
+[[contributes.switchers]]
+id = "profile"
+part = "editor"
+title = "Profile"
+keybinding = "mod+alt+P"
+
+[[contributes.menus]]
+part = "editor"
+menu = "sprout"
+command = "code.save"
+group = "file"
+order = 1
+
+[[contributes.menus]]
+part = "editor"
+menu = "sprout"
+switcher = "profile"
+
+[[contributes.mcpTools]]
+name = "run_tests"
+part = "run-debug"
+title = "Run the tests"
+kind = "act"
+input = "schemas/run-tests.json"
+
+[[contributes.systemActions]]
+id = "openInTend"
+part = "editor"
+title = "Open in Tend"
+command = "code.save"
+matches = ["*.rs", "*.toml"]
+runs = "window"
+
+[[contributes.openers]]
+part = "editor"
+match = "*.rs"

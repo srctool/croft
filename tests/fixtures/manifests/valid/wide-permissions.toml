@@ -1,0 +1,14 @@
+# Valid, with warnings: the installer flags wide permissions, and so does `sprout validate`.
+# expect-warning: parts[0].permissions.fs.read | outside the project
+# expect-warning: parts[0].permissions.process | shell or interpreter
+# expect-warning: parts[0].permissions.network | every host
+# expect-warning: api | doesn't match plugin API
+id = "acme.wide"
+name = "Wide"
+version = "1.0.0"
+api = "^1.0"
+license = "MIT"
+
+[[parts]]
+id = "everything"
+permissions = { fs = { read = ["~/Documents", "project"] }, process = ["/bin/bash", "git"], network = ["*"] }

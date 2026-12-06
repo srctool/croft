@@ -1,0 +1,20 @@
+# expect-error: contributes.views[0].part | there is no part `edtor`. Did you mean `editor`?
+# expect-error: contributes.commands[0].part | there is no part `ghost`
+id = "acme.bad"
+name = "Bad"
+version = "0.1.0"
+api = "^0.0"
+license = "MIT"
+
+[[parts]]
+id = "editor"
+
+[[contributes.views]]
+id = "main"
+part = "edtor"
+entry = "views/index.html"
+
+[[contributes.commands]]
+id = "bad.run"
+part = "ghost"
+title = "Run"

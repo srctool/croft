@@ -716,12 +716,14 @@ dependencies = [
  "bytes",
  "croft-protocol",
  "futures-util",
+ "jsonschema 0.64.1",
  "semver",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
+ "toml",
 ]
 
 [[package]]
