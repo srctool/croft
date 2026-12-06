@@ -1,0 +1,66 @@
+name: release
+
+# A tag `vX.Y.Z` publishes plugin API vX.Y.Z as a GitHub release: the tag is the Rust crates'
+# version (git dependencies), and the `@srctool/sprout` tarball and the `sprout dev` assets
+# (which hold the fake host) are attached.
+# Nothing goes to crates.io or npm while v0 may still change (L0-7).
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: The tag, the versions and the changelog agree
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          crate=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          [ "$crate" = "$version" ] || { echo "Cargo.toml version is $crate, the tag is $version"; exit 1; }
+          grep -q "API_VERSION: &str = \"$version\"" crates/croft-protocol/src/lib.rs || { echo "croft-protocol API_VERSION isn't $version"; exit 1; }
+          grep -q "API_VERSION = \"$version\"" packages/sprout/src/index.ts || { echo "@srctool/sprout API_VERSION isn't $version"; exit 1; }
+          for package in packages/sprout packages/fake-host; do
+            [ "$(node -p "require('./$package/package.json').version")" = "$version" ] || { echo "$package/package.json isn't $version"; exit 1; }
+          done
+          grep -q "^## \[$version\]" crates/croft-protocol/CHANGELOG.md || { echo "no changelog entry for $version"; exit 1; }
+
+      - run: pnpm install --frozen-lockfile
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: cargo run --locked -p croft-codegen -- --check
+      - run: pnpm --filter @srctool/sprout generate:check
+      - run: pnpm exec biome ci .
+      - run: pnpm -r build
+      - run: pnpm -r test
+
+      - name: Pack
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir release
+          pnpm --filter @srctool/sprout pack --pack-destination "$PWD/release"
+          tar czf "release/sprout-dev-assets-$version.tgz" packages/fake-host/dist packages/sprout/dist
+          ls -l release
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' crates/croft-protocol/CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" release/* --title "Plugin API v$version" --notes-file notes.md

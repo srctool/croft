@@ -31,7 +31,7 @@ pub use error::{ErrorCode, ErrorData, ErrorRange, RpcError};
 pub use message::{DecodeError, Id, Message, Notification, Request, Response, Transport};
 
 /// The plugin API version this crate describes.
-pub const API_VERSION: &str = "0.0.0";
+pub const API_VERSION: &str = "0.1.0";
 
 /// [`API_VERSION`] parsed, for [`handshake::check_api_range`].
 pub fn api_version() -> semver::Version {

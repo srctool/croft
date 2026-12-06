@@ -173,7 +173,7 @@ mod tests {
 id = "srctool.sample-notes"
 name = "Notes"
 version = "0.0.0"
-api = "^0.0"
+api = "^0.1"
 license = "MIT"
 
 [sidecar]
@@ -193,7 +193,7 @@ entry = "views/index.html"
     fn us7_the_dev_manifest_reads_id_views_sidecar_and_permissions() {
         let manifest = DevManifest::parse(SAMPLE, "sprout.toml").expect("parses");
         assert_eq!(manifest.id, "srctool.sample-notes");
-        assert_eq!(manifest.api.as_deref(), Some("^0.0"));
+        assert_eq!(manifest.api.as_deref(), Some("^0.1"));
         assert_eq!(manifest.permissions, ["fs.read", "fs.write", "terminal"]);
         assert_eq!(
             manifest.views,
@@ -211,7 +211,7 @@ entry = "views/index.html"
 
     #[test]
     fn us7_permissions_are_the_union_over_the_parts() {
-        let text = "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.0\"\nlicense = \"MIT\"\n[[parts]]\nid = \"x\"\npermissions = { secrets = [\"token\"] }\n[[parts]]\nid = \"y\"\npermissions = { fs = { write = [\"project\"] } }\n";
+        let text = "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.1\"\nlicense = \"MIT\"\n[[parts]]\nid = \"x\"\npermissions = { secrets = [\"token\"] }\n[[parts]]\nid = \"y\"\npermissions = { fs = { write = [\"project\"] } }\n";
         assert_eq!(
             DevManifest::parse(text, "m").expect("parses").permissions,
             ["fs.write", "secrets"]
@@ -221,7 +221,7 @@ entry = "views/index.html"
     #[test]
     fn us7_a_sidecar_command_can_be_a_table_per_target() {
         let text = format!(
-            "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.0\"\nlicense = \"MIT\"\n[sidecar.command]\n\"{}\" = \"bin/side --flag\"\n",
+            "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.1\"\nlicense = \"MIT\"\n[sidecar.command]\n\"{}\" = \"bin/side --flag\"\n",
             current_target()
         );
         let manifest = DevManifest::parse(&text, "m").expect("parses");
@@ -247,7 +247,7 @@ entry = "views/index.html"
     #[test]
     fn us7_a_view_only_sprout_has_no_sidecar() {
         let text =
-            "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.0\"\nlicense = \"MIT\"\n";
+            "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.1\"\nlicense = \"MIT\"\n";
         let manifest = DevManifest::parse(text, "m").expect("parses");
         assert!(!manifest.sidecar);
         assert_eq!(manifest.sidecar_command, None);
