@@ -2,7 +2,7 @@
 id = "srctool.tend"
 name = "Tend"
 version = "0.1.0"
-api = "^0.0"
+api = "^0.1"
 license = "MPL-2.0"
 icon = "icon.svg"
 forked_from = "acme.editor"

@@ -36,6 +36,28 @@ pnpm -r build
 pnpm lint
 ```
 
+## Using plugin API v0
+
+Plugin API v0 is published as the git tag `v0.1.0` (the [changelog](crates/croft-protocol/CHANGELOG.md) lists what it holds). It isn't on crates.io or npm: v0 may change between minor versions until 1.0.
+
+```toml
+# Cargo.toml of a sidecar
+croft-protocol = { git = "https://github.com/srctool/croft", tag = "v0.1.0" }
+srctool-sprout = { git = "https://github.com/srctool/croft", tag = "v0.1.0" }
+```
+
+```sh
+# The TypeScript SDK: a tarball on the GitHub release
+pnpm add https://github.com/srctool/croft/releases/download/v0.1.0/srctool-sprout-0.1.0.tgz
+
+# The sprout command, and the assets its dev server serves (the fake host is in them)
+cargo install --git https://github.com/srctool/croft --tag v0.1.0 sprout-cli
+curl -L https://github.com/srctool/croft/releases/download/v0.1.0/sprout-dev-assets-0.1.0.tgz | tar xz -C ~/.croft-dev-assets
+sprout dev --browser . --assets ~/.croft-dev-assets
+```
+
+In a sprout's `sprout.toml`, declare `api = "^0.1"`.
+
 ## Design
 
 Start with [`docs/design/00 - Overview.md`](docs/design/00%20-%20Overview.md). The host's development docs are in [`docs/design/05 - Host Development`](docs/design/05%20-%20Host%20Development/01%20-%20Requirements.md).

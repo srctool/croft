@@ -151,7 +151,7 @@ fn fr60_every_invalid_fixture_fails_with_the_messages_it_expects() {
 
 #[test]
 fn fr60_messages_say_where_and_what_to_change() {
-    let text = "id = \"acme.bad\"\nname = \"Bad\"\nversion = \"0.1.0\"\napi = \"^0.0\"\nlicence = \"MIT\"\n";
+    let text = "id = \"acme.bad\"\nname = \"Bad\"\nversion = \"0.1.0\"\napi = \"^0.1\"\nlicence = \"MIT\"\n";
     let (report, _) = validate_toml(text);
     let rendered = show(&report);
     assert!(
@@ -191,7 +191,7 @@ fn fr60_output_is_stable_and_errors_come_before_warnings() {
 
 #[test]
 fn fr60_a_sprout_without_parts_has_the_implicit_part_main() {
-    let text = "id = \"acme.ok\"\nname = \"Ok\"\nversion = \"0.1.0\"\napi = \"^0.0\"\nlicense = \"MIT\"\n[[contributes.commands]]\nid = \"ok.run\"\npart = \"other\"\ntitle = \"Run\"\n";
+    let text = "id = \"acme.ok\"\nname = \"Ok\"\nversion = \"0.1.0\"\napi = \"^0.1\"\nlicense = \"MIT\"\n[[contributes.commands]]\nid = \"ok.run\"\npart = \"other\"\ntitle = \"Run\"\n";
     let (report, _) = validate_toml(text);
     let rendered = show(&report);
     assert!(
