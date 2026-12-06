@@ -12,11 +12,17 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-croft-protocol = { path = "../croft-protocol" }
+croft-protocol = { path = "../croft-protocol", features = ["manifest"] }
+minisign-verify.workspace = true
+serde_json.workspace = true
+semver.workspace = true
+sha2.workspace = true
+zip.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["sync"] }
 toml_edit.workspace = true
 
 [dev-dependencies]
+minisign.workspace = true
 tempfile.workspace = true
