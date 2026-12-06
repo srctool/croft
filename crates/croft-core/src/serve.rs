@@ -1,0 +1,454 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Croft contributors
+
+//! Serving a sprout's views (FR-25, NFR-5, ADR-18).
+//!
+//! A view is a web page loaded from `sprout://<id>/<path>` into a sandboxed frame. Windows' WebView2
+//! can't give every custom scheme its own origin, so there the same request is
+//! `http://sprout.localhost/<id>/<path>` (R-2): [`parse_url`] reads both forms.
+//!
+//! [`serve`] answers one request from one sprout's folder and nothing else:
+//!
+//! - a path can't leave the folder (`..`, links, dotfiles, backslashes, a NUL byte are a 404);
+//! - what isn't a view's business is a 404: the manifest, the signature entries and `sidecar/`;
+//! - every response carries a strict Content Security Policy (no network, no `eval`, no plugins,
+//!   scripts and styles from the sprout's own folder only) and `nosniff`;
+//! - `Access-Control-Allow-Origin: *`, because a sandboxed frame has an opaque origin and loads
+//!   its module scripts with CORS.
+//!
+//! Which sprout and which version a request is for is the caller's business (the host looks it up
+//! in [`sprouts`](crate::sprouts)); this module only knows folders.
+
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+use std::time::UNIX_EPOCH;
+
+/// The Content Security Policy on every response. Views reach the outside only through
+/// `postMessage` to the host (Security › Enforcement).
+pub const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
+img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'none'; \
+frame-src 'none'; object-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'";
+
+/// The host name WebView2 gives custom schemes on Windows.
+pub const WINDOWS_HOST: &str = "sprout.localhost";
+
+/// What a request URL names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Target {
+    /// The sprout id.
+    pub id: String,
+    /// The path inside the sprout, percent-decoded, without the leading slash.
+    pub path: String,
+}
+
+/// Reads `sprout://<id>/<path>` and `http(s)://sprout.localhost/<id>/<path>`; anything else is
+/// not a sprout request. Query and fragment are dropped.
+pub fn parse_url(uri: &str) -> Option<Target> {
+    let (scheme, rest) = uri.split_once("://")?;
+    let rest = rest.split(['?', '#']).next().unwrap_or("");
+    let (id, path) = match scheme {
+        "sprout" => rest.split_once('/').unwrap_or((rest, "")),
+        "http" | "https" => {
+            let (host, tail) = rest.split_once('/').unwrap_or((rest, ""));
+            if !host.eq_ignore_ascii_case(WINDOWS_HOST) {
+                return None;
+            }
+            tail.split_once('/').unwrap_or((tail, ""))
+        }
+        _ => return None,
+    };
+    if id.is_empty()
+        || !id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+    {
+        return None;
+    }
+    Some(Target {
+        id: id.to_owned(),
+        path: percent_decode(path)?,
+    })
+}
+
+/// Percent-decoding that refuses invalid escapes and anything that isn't UTF-8.
+fn percent_decode(text: &str) -> Option<String> {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            let hex = text.get(i + 1..i + 3)?;
+            out.push(u8::from_str_radix(hex, 16).ok()?);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+/// Whether a request may be for `id`, judging by its `Referer`: on Windows every sprout shares
+/// one origin, so a frame of sprout A must not read sprout B's files. A request with no `Referer`
+/// (the first load of a frame) is allowed; one from the shell or from the same sprout is allowed;
+/// one from another sprout's page is not.
+pub fn referer_allows(id: &str, referer: Option<&str>) -> bool {
+    match referer.and_then(parse_url) {
+        Some(from) => from.id == id,
+        None => true,
+    }
+}
+
+/// One response.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Served {
+    pub status: u16,
+    pub headers: Vec<(&'static str, String)>,
+    pub body: Vec<u8>,
+}
+
+impl Served {
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers
+            .iter()
+            .find(|(key, _)| key.eq_ignore_ascii_case(name))
+            .map(|(_, value)| value.as_str())
+    }
+
+    fn with(status: u16, content_type: &str, body: Vec<u8>) -> Self {
+        Self {
+            status,
+            headers: vec![
+                ("Content-Type", content_type.to_owned()),
+                ("Content-Security-Policy", CSP.to_owned()),
+                ("X-Content-Type-Options", "nosniff".to_owned()),
+                ("Referrer-Policy", "no-referrer".to_owned()),
+                ("Access-Control-Allow-Origin", "*".to_owned()),
+                ("Cache-Control", "no-cache".to_owned()),
+            ],
+            body,
+        }
+    }
+
+    /// A refusal. The same body for every reason, so a probe learns nothing about the folder.
+    pub fn not_found() -> Self {
+        Self::with(404, "text/plain; charset=utf-8", b"Not found".to_vec())
+    }
+
+    /// A request from another sprout's page.
+    pub fn forbidden() -> Self {
+        Self::with(403, "text/plain; charset=utf-8", b"Forbidden".to_vec())
+    }
+}
+
+/// Answers `GET path` from the sprout folder `root`. `if_none_match` is the request's `ETag` check.
+pub fn serve(root: &Path, path: &str, if_none_match: Option<&str>) -> Served {
+    let Some(file) = resolve(root, path) else {
+        return Served::not_found();
+    };
+    let Ok(meta) = fs::metadata(&file) else {
+        return Served::not_found();
+    };
+    let etag = etag(&meta);
+    if if_none_match.is_some_and(|sent| sent.split(',').any(|candidate| candidate.trim() == etag)) {
+        let mut response = Served::with(304, mime(&file), Vec::new());
+        response.headers.push(("ETag", etag));
+        return response;
+    }
+    let Ok(body) = fs::read(&file) else {
+        return Served::not_found();
+    };
+    let mut response = Served::with(200, mime(&file), body);
+    response.headers.push(("ETag", etag));
+    response
+}
+
+/// Files the sprout itself uses but a view has no business reading.
+fn hidden(first_segment: &str) -> bool {
+    matches!(
+        first_segment,
+        "sidecar" | "sprout.toml" | "CHECKSUMS" | "SIGNATURE" | "PUBLIC_KEY"
+    )
+}
+
+/// The file inside `root` the path names, or `None`. `""` and a trailing `/` mean `index.html`.
+fn resolve(root: &Path, path: &str) -> Option<PathBuf> {
+    if path.contains('\\') || path.contains('\0') {
+        return None;
+    }
+    let mut relative = PathBuf::new();
+    for (index, part) in Path::new(path).components().enumerate() {
+        match part {
+            Component::Normal(name) => {
+                let name = name.to_str()?;
+                // Dotfiles hide `.croft-dev`, `.git` and the like; `node_modules` isn't a view's.
+                if name.starts_with('.') || name == "node_modules" || (index == 0 && hidden(name)) {
+                    return None;
+                }
+                relative.push(name);
+            }
+            _ => return None,
+        }
+    }
+    if path.is_empty() || path.ends_with('/') {
+        relative.push("index.html");
+    }
+    let joined = root.join(&relative);
+    // Following links is how a folder reaches outside itself: the real path must stay inside.
+    let real = fs::canonicalize(&joined).ok()?;
+    let root = fs::canonicalize(root).ok()?;
+    (real.starts_with(&root) && real.is_file()).then_some(real)
+}
+
+fn etag(meta: &fs::Metadata) -> String {
+    let modified = meta
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |elapsed| elapsed.as_nanos());
+    format!("W/\"{:x}-{:x}\"", meta.len(), modified)
+}
+
+fn mime(path: &Path) -> &'static str {
+    match path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+    {
+        Some("html" | "htm") => "text/html; charset=utf-8",
+        Some("js" | "mjs") => "text/javascript; charset=utf-8",
+        Some("css") => "text/css; charset=utf-8",
+        Some("json" | "map") => "application/json",
+        Some("svg") => "image/svg+xml",
+        Some("png") => "image/png",
+        Some("jpg" | "jpeg") => "image/jpeg",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        Some("avif") => "image/avif",
+        Some("ico") => "image/x-icon",
+        Some("woff2") => "font/woff2",
+        Some("woff") => "font/woff",
+        Some("wasm") => "application/wasm",
+        Some("txt" | "md") => "text/plain; charset=utf-8",
+        _ => "application/octet-stream",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sprout() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().expect("tempdir");
+        for (path, text) in [
+            ("index.html", "<!doctype html>"),
+            ("views/editor/index.html", "<p>editor</p>"),
+            ("views/app.js", "export {};"),
+            ("views/style.css", "body{}"),
+            ("sprout.toml", "id = \"a.b\""),
+            ("SIGNATURE", "sig"),
+            ("sidecar/aarch64-apple-darwin/bin", "binary"),
+            (".croft-dev/data", "x"),
+            ("node_modules/dep/index.js", "x"),
+        ] {
+            let path = dir.path().join(path);
+            fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+            fs::write(path, text).expect("write");
+        }
+        dir
+    }
+
+    #[test]
+    fn fr25_both_url_forms_name_a_sprout_and_a_path() {
+        let want = |id: &str, path: &str| {
+            Some(Target {
+                id: id.to_owned(),
+                path: path.to_owned(),
+            })
+        };
+        assert_eq!(
+            parse_url("sprout://srctool.tend/views/a.js"),
+            want("srctool.tend", "views/a.js")
+        );
+        assert_eq!(parse_url("sprout://srctool.tend"), want("srctool.tend", ""));
+        assert_eq!(
+            parse_url("sprout://srctool.tend/?x=1#y"),
+            want("srctool.tend", "")
+        );
+        assert_eq!(
+            parse_url("http://sprout.localhost/srctool.tend/views/a.js"),
+            want("srctool.tend", "views/a.js")
+        );
+        assert_eq!(parse_url("https://SPROUT.localhost/a.b/"), want("a.b", ""));
+        assert_eq!(
+            parse_url("sprout://a.b/my%20file.txt"),
+            want("a.b", "my file.txt")
+        );
+    }
+
+    #[test]
+    fn fr25_other_urls_and_bad_ids_are_not_sprout_requests() {
+        for uri in [
+            "http://example.com/a.b/x",
+            "http://sprout.localhost.evil.com/a.b/x",
+            "tauri://localhost/index.html",
+            "sprout:///x",
+            "sprout://a b/x",
+            "sprout://a.b/%zz",
+            "sprout://a.b/%ff",
+            "not a url",
+            "http://sprout.localhost/",
+        ] {
+            assert_eq!(parse_url(uri), None, "{uri}");
+        }
+    }
+
+    #[test]
+    fn fr25_a_view_is_served_with_its_type_and_the_csp() {
+        let dir = sprout();
+        let page = serve(dir.path(), "views/editor/index.html", None);
+        assert_eq!(page.status, 200);
+        assert_eq!(page.body, b"<p>editor</p>");
+        assert_eq!(
+            page.header("content-type"),
+            Some("text/html; charset=utf-8")
+        );
+        assert_eq!(
+            serve(dir.path(), "views/app.js", None).header("content-type"),
+            Some("text/javascript; charset=utf-8")
+        );
+        assert_eq!(
+            serve(dir.path(), "views/style.css", None).header("content-type"),
+            Some("text/css; charset=utf-8")
+        );
+        // The folder's root and a trailing slash mean index.html.
+        assert_eq!(serve(dir.path(), "", None).body, b"<!doctype html>");
+        assert_eq!(
+            serve(dir.path(), "views/editor/", None).body,
+            b"<p>editor</p>"
+        );
+    }
+
+    #[test]
+    fn fr25_every_response_carries_the_csp_and_the_security_headers() {
+        let dir = sprout();
+        for response in [
+            serve(dir.path(), "views/app.js", None),
+            serve(dir.path(), "nope.js", None),
+            serve(dir.path(), "../x", None),
+            Served::forbidden(),
+        ] {
+            assert_eq!(
+                response.header("content-security-policy"),
+                Some(CSP),
+                "{}",
+                response.status
+            );
+            assert_eq!(response.header("x-content-type-options"), Some("nosniff"));
+            assert_eq!(response.header("access-control-allow-origin"), Some("*"));
+        }
+        for needed in [
+            "default-src 'none'",
+            "connect-src 'none'",
+            "object-src 'none'",
+            "frame-src 'none'",
+            "base-uri 'none'",
+        ] {
+            assert!(CSP.contains(needed), "{needed}");
+        }
+        assert!(
+            !CSP.contains("unsafe-eval") && !CSP.contains("script-src 'unsafe-inline'"),
+            "no eval, no inline scripts"
+        );
+    }
+
+    #[test]
+    fn fr25_a_path_outside_the_sprouts_folder_returns_404() {
+        let dir = sprout();
+        let outside = dir.path().parent().expect("parent").join("outside.txt");
+        fs::write(&outside, "secret").expect("write");
+        for path in [
+            "../outside.txt",
+            "views/../../outside.txt",
+            "/etc/passwd",
+            "views\\..\\..\\outside.txt",
+            "views/\0",
+            ".croft-dev/data",
+            "node_modules/dep/index.js",
+            "views",
+            "views/missing.js",
+        ] {
+            let response = serve(dir.path(), path, None);
+            assert_eq!(response.status, 404, "{path:?}");
+            assert_eq!(response.body, b"Not found");
+        }
+        let _ = fs::remove_file(outside);
+    }
+
+    #[test]
+    fn fr25_what_a_view_has_no_business_reading_is_a_404() {
+        let dir = sprout();
+        for path in [
+            "sprout.toml",
+            "SIGNATURE",
+            "sidecar/aarch64-apple-darwin/bin",
+            "sidecar/",
+        ] {
+            assert_eq!(serve(dir.path(), path, None).status, 404, "{path}");
+        }
+        // The same names deeper in the tree are the sprout's own files.
+        let nested = dir.path().join("views/sprout.toml");
+        fs::write(&nested, "x").expect("write");
+        assert_eq!(serve(dir.path(), "views/sprout.toml", None).status, 200);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn fr25_a_link_out_of_the_folder_is_not_followed() {
+        let dir = sprout();
+        let outside = tempfile::tempdir().expect("outside");
+        fs::write(outside.path().join("secret.txt"), "secret").expect("write");
+        std::os::unix::fs::symlink(
+            outside.path().join("secret.txt"),
+            dir.path().join("views/link.txt"),
+        )
+        .expect("link");
+        std::os::unix::fs::symlink(outside.path(), dir.path().join("views/dir")).expect("link");
+        assert_eq!(serve(dir.path(), "views/link.txt", None).status, 404);
+        assert_eq!(serve(dir.path(), "views/dir/secret.txt", None).status, 404);
+    }
+
+    #[test]
+    fn fr25_a_matching_etag_is_a_304_with_no_body() {
+        let dir = sprout();
+        let first = serve(dir.path(), "views/app.js", None);
+        let etag = first.header("etag").expect("etag").to_owned();
+        let again = serve(dir.path(), "views/app.js", Some(&etag));
+        assert_eq!((again.status, again.body.len()), (304, 0));
+        assert_eq!(again.header("etag"), Some(etag.as_str()));
+        assert_eq!(
+            serve(dir.path(), "views/app.js", Some("W/\"other\"")).status,
+            200
+        );
+    }
+
+    #[test]
+    fn nfr5_on_windows_a_frame_of_one_sprout_cannot_read_another_sprouts_files() {
+        // The page asking is `sprout://a.b/...` or its Windows form; the file is c.d's.
+        assert!(referer_allows("a.b", Some("sprout://a.b/views/index.html")));
+        assert!(referer_allows(
+            "a.b",
+            Some("http://sprout.localhost/a.b/views/index.html")
+        ));
+        assert!(!referer_allows(
+            "c.d",
+            Some("http://sprout.localhost/a.b/views/index.html")
+        ));
+        assert!(!referer_allows("c.d", Some("sprout://a.b/")));
+        // The first load of a frame, and a request from the shell, carry nothing to compare.
+        assert!(referer_allows("a.b", None));
+        assert!(referer_allows("a.b", Some("tauri://localhost/")));
+        assert!(referer_allows("a.b", Some("http://tauri.localhost/")));
+    }
+}

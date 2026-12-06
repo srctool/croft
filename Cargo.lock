@@ -742,6 +742,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-specta",
+ "tempfile",
  "thiserror 2.0.21",
  "tracing",
 ]
