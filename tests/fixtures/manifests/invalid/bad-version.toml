@@ -1,0 +1,6 @@
+# expect-error: version | isn't a SemVer version
+id = "acme.bad"
+name = "Bad"
+version = "one"
+api = "^0.0"
+license = "MIT"

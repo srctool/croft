@@ -1,0 +1,23 @@
+# expect-error: parts[1].id | there are two parts called `a`
+# expect-error: contributes.commands[1].id | there are two commands called `bad.run`
+id = "acme.bad"
+name = "Bad"
+version = "0.1.0"
+api = "^0.0"
+license = "MIT"
+
+[[parts]]
+id = "a"
+
+[[parts]]
+id = "a"
+
+[[contributes.commands]]
+id = "bad.run"
+part = "a"
+title = "Run"
+
+[[contributes.commands]]
+id = "bad.run"
+part = "a"
+title = "Run again"
