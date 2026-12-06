@@ -6,16 +6,17 @@ version = "0.0.0"
 api = "^0.0"
 license = "Apache-2.0"
 
+# What each part asks the user for. `sprout dev` enforces these in the fake host.
 [[parts]]
 id = "list"
+title = "Notes list"
 required = true
+permissions = { fs = { read = ["project"], write = ["project"] } }
 
 [[parts]]
 id = "preview"
-
-# What the sprout asks the user for. `sprout dev` enforces these in the fake host.
-[permissions]
-fs = { read = ["project"], write = ["project"] }
+title = "Preview"
+default = true
 
 # The sidecar counts the notes and tells the view through an event.
 [sidecar]

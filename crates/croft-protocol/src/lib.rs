@@ -13,6 +13,7 @@
 //! - [`error`]: the shared error codes and ranges.
 //! - [`generated`]: the API's request, result and event types, from `schema/api/*.json`.
 //! - `codec` (feature `tokio`): a `tokio_util::codec` over the framing.
+//! - `manifest` (feature `manifest`): reading and validating `sprout.toml`.
 
 pub mod error;
 pub mod framing;
@@ -23,6 +24,8 @@ pub mod message;
 
 #[cfg(feature = "tokio")]
 pub mod codec;
+#[cfg(feature = "manifest")]
+pub mod manifest;
 
 pub use error::{ErrorCode, ErrorData, ErrorRange, RpcError};
 pub use message::{DecodeError, Id, Message, Notification, Request, Response, Transport};

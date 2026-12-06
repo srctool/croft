@@ -1,0 +1,7 @@
+# expect-error: forked_from | can't be a fork of itself
+id = "acme.bad"
+name = "Bad"
+version = "0.1.0"
+api = "^0.0"
+license = "MIT"
+forked_from = "acme.bad"

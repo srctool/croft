@@ -1,0 +1,3 @@
+# expect-error: manifest | not valid TOML
+id = "acme.bad
+name = 
