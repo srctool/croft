@@ -89,7 +89,13 @@ Code and tests mention the ID they cover (`// FR-12`, `test("FR-12 streams repli
 
 | Topic | Rule |
 |---|---|
-| **Branches** | short-lived feature branches off `main`; squash or rebase merge; `main` is always releasable |
+| **Worktrees** | every task in its **own git worktree** inside the repository, under `.worktree/<task-id>-<slug>` (git-ignored); nothing edited or committed in the main checkout, or directly on `main`, `develop` or a milestone branch |
+| **Branches** | `main` changes only when a version is **published**; `develop` is the default branch, where work is **tested**; `milestone/<id>` (for example `milestone/m0`) is where the work **happens**. One short-lived task branch per task, cut from the milestone branch |
+| **Releases** | a published version **merges** `develop` into `main` with a merge commit, tags that commit, then fast-forwards `develop` to `main`, so the two never drift |
+| **Pull requests** | when the task is done and the checks pass: push and open a PR to the **milestone branch** (what changed, real test output, rulings, `Closes #<issue>`); the maintainer reviews and **squash-merges** it, so each task is one commit. A finished milestone is merged into `develop` with a merge commit |
+| **After a merge** | remove the worktree, delete the local and remote branch, fast-forward the checkout's branches; no merged worktree left behind |
+| **Project cards** | moved by hand on the sprout's board (automations off): In Progress when a task starts; Done, issue closed and ticked in the milestone's parent issue when its PR merges; parent closed and the next milestone's tasks to Todo when a milestone is finished |
+| **Local checkout** | the author keeps every sprout's checkout in one `sprout/` folder, next to the host's |
 | **Commits** | Conventional Commits (`feat:`, `fix:`, `docs:`…), signed off for the DCO ([Conventions](03%20-%20Conventions.md)) |
 | **Reviews** | every change reviewed; agents' changes reviewed hunk by hunk in Graft like anyone's |
 | **Versions** | SemVer for the sprout. A minor version may add parts, commands and settings; a major version may remove them or need a newer plugin API. `api = "^1.0"` in `sprout.toml` states the plugin API it needs. |
