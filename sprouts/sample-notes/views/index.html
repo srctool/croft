@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright (C) 2026 Croft contributors -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Notes</title>
+    <style>
+      :root { color-scheme: light dark; font: 14px system-ui, sans-serif; }
+      body { margin: 0; display: grid; grid-template-columns: 220px 1fr; height: 100vh; }
+      nav { border-right: 1px solid #8884; padding: 8px; overflow: auto; }
+      nav ul { list-style: none; margin: 0; padding: 0; }
+      nav button.note { display: block; width: 100%; text-align: left; margin: 2px 0; }
+      nav button.note[aria-current="true"] { font-weight: 600; }
+      section { padding: 8px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+      textarea { flex: 1; font: 13px ui-monospace, monospace; }
+      .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      #status { color: #888; }
+      #denied { color: #c33; }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <div class="row">
+        <button type="button" id="new">New note</button>
+      </div>
+      <p id="count" aria-live="polite">Counting…</p>
+      <ul id="list"></ul>
+    </nav>
+    <section>
+      <div class="row">
+        <strong id="title">Pick a note</strong>
+        <button type="button" id="save" disabled>Save</button>
+        <button type="button" id="delete" disabled>Delete</button>
+        <button type="button" id="secret" title="This sprout didn't declare the secrets permission">Read a secret</button>
+      </div>
+      <textarea id="editor" aria-label="Note text" disabled></textarea>
+      <div id="status" aria-live="polite"></div>
+      <div id="denied" aria-live="polite"></div>
+    </section>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>
