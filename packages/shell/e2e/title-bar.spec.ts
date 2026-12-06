@@ -86,6 +86,23 @@ test("FR-7 create a field, then delete it", async ({ page }) => {
   await expect(fieldButton(page)).not.toHaveAttribute("text", "Music");
 });
 
+test("FR-7 the field menu still opens after a dialog", async ({ page }) => {
+  await open(page);
+  // From the menu itself, and from a shortcut pressed while the menu is open.
+  for (const openDialog of [
+    () => item(page, "New Field…").click(),
+    () => page.keyboard.press("Meta+Alt+KeyN"),
+  ]) {
+    await fieldButton(page).click();
+    await openDialog();
+    await button(page, "Cancel").click();
+    await fieldButton(page).click();
+    await expect(item(page, "New Field…")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(item(page, "New Field…")).toBeHidden();
+  }
+});
+
 test("FR-2 Windows and Linux get window buttons, macOS doesn't", async ({ page }) => {
   await open(page, "?platform=linux");
   await expect(iconButton(page, "Close window")).toBeVisible();

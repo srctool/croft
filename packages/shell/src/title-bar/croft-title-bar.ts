@@ -11,7 +11,7 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import type { CommandError, Core, FieldDto } from "../core.ts";
 import { noProjects, type Projects, type ProjectsState } from "../projects.ts";
 import type { WindowChrome } from "../window-chrome.ts";
-import type { CroftFieldDialog, FieldDialogResult } from "./croft-field-dialog.ts";
+import type { CroftFieldDialog, FieldDialogMode, FieldDialogResult } from "./croft-field-dialog.ts";
 import type { CroftFieldMenu, FieldAction } from "./croft-field-menu.ts";
 import type { CroftProjectMenu, ProjectAction } from "./croft-project-menu.ts";
 import { nextProject, type Shortcut, shortcutFor } from "./model.ts";
@@ -111,10 +111,10 @@ export class CroftTitleBar extends LitElement {
         this.fieldMenu.show();
         return true;
       case "newField":
-        this.dialog.open("new", null);
+        this.openDialog("new", null);
         return true;
       case "newWindowWithField":
-        if (this.field) this.dialog.open("newWindow", this.field);
+        if (this.field) this.openDialog("newWindow", this.field);
         return true;
       default:
         return false;
@@ -134,8 +134,13 @@ export class CroftTitleBar extends LitElement {
     if (action.kind === "switch") {
       await this.core.windowSwitchField(action.id);
       await this.refresh();
-    } else if (action.kind === "new") this.dialog.open("new", null);
-    else this.dialog.open(action.kind, this.field);
+    } else if (action.kind === "new") this.openDialog("new", null);
+    else this.openDialog(action.kind, this.field);
+  }
+
+  private openDialog(mode: FieldDialogMode, field: FieldDto | null): void {
+    this.fieldMenu.close();
+    this.dialog.open(mode, field);
   }
 
   private async submit({ mode, spec, fieldId }: FieldDialogResult): Promise<void> {

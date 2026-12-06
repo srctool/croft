@@ -24,11 +24,26 @@ export class CroftFieldMenu extends LitElement {
   @property({ attribute: false }) current: FieldDto | null = null;
   @property({ attribute: false }) windowLabel = "main";
 
-  @query("camo-menu") private menu!: HTMLElement & { show(): Promise<void> };
+  @query("camo-menu") private menu!: HTMLElement & {
+    open: boolean;
+    show(): Promise<void>;
+    hide(): void;
+  };
   @query("camo-button") anchor!: HTMLElement;
 
   show(): void {
     void this.menu.show();
+  }
+
+  /**
+   * Call before opening a dialog. `camo-menu` learns it closed only from the popover's `toggle`
+   * event, which WebKit drops when a modal dialog opens in the same turn: the menu then stays
+   * marked open and its button stops working.
+   */
+  close(): void {
+    if (!this.menu.open) return;
+    this.menu.hide();
+    this.menu.open = false;
   }
 
   private act(action: FieldAction): void {
