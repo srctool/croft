@@ -3,7 +3,7 @@
 id = "srctool.sample-notes"
 name = "Notes"
 version = "0.0.0"
-api = "^0.0"
+api = "^0.1"
 license = "Apache-2.0"
 
 # What each part asks the user for. `sprout dev` enforces these in the fake host.

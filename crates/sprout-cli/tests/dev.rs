@@ -41,7 +41,7 @@ const VIEW: &str = "<!doctype html>\n<html><head><title>Notes</title></head><bod
 fn sprout_dir(sidecar: Option<&str>) -> TempDir {
     let dir = tempfile::tempdir().expect("tempdir");
     let mut manifest = String::from(
-        "id = \"srctool.sample\"\nname = \"Sample\"\nversion = \"0.1.0\"\napi = \"^0.0\"\nlicense = \"MIT\"\n\n[[parts]]\nid = \"main\"\npermissions = { fs = { read = [\"project\"] } }\n\n[[contributes.views]]\nid = \"main\"\npart = \"main\"\nentry = \"views/index.html\"\n",
+        "id = \"srctool.sample\"\nname = \"Sample\"\nversion = \"0.1.0\"\napi = \"^0.1\"\nlicense = \"MIT\"\n\n[[parts]]\nid = \"main\"\npermissions = { fs = { read = [\"project\"] } }\n\n[[contributes.views]]\nid = \"main\"\npart = \"main\"\nentry = \"views/index.html\"\n",
     );
     if let Some(command) = sidecar {
         manifest.push_str(&format!("\n[sidecar]\ncommand = {command:?}\n"));
@@ -200,7 +200,7 @@ async fn us7_a_sprout_without_views_or_with_unbuilt_assets_says_what_to_do() {
     write(
         empty.path(),
         "sprout.toml",
-        "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.0\"\nlicense = \"MIT\"\n",
+        "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.1\"\nlicense = \"MIT\"\n",
     );
     let error = dev::start(DevOptions {
         sprout_dir: empty.path().to_owned(),
@@ -305,7 +305,7 @@ async fn us7_the_relay_runs_the_sidecar_and_passes_json_rpc_both_ways() {
     send(
         &mut socket,
         json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
-            "apiVersion": "0.0.0", "sprout": { "id": "srctool.sample", "version": "0.1.0" },
+            "apiVersion": "0.1.0", "sprout": { "id": "srctool.sample", "version": "0.1.0" },
             "field": { "id": "software" }, "device": { "id": "local" }, "locale": "id-ID", "theme": {} } }),
     )
     .await;
