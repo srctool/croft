@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { stdioTransport } from "@srctool/sprout";
@@ -20,7 +20,8 @@ function fixtures(): Record<string, string> {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) walk(path);
-      else out[path.slice(root.length + 1)] = readFileSync(path, "utf8");
+      // Project paths use "/" on every OS; a Windows path has "\\".
+      else out[relative(root, path).split(sep).join("/")] = readFileSync(path, "utf8");
     }
   };
   walk(root);
