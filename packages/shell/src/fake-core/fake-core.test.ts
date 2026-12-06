@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Croft contributors
 
 import { expect, test } from "vitest";
+<<<<<<< HEAD
 import type { CommandError, FieldSpecDto } from "../core.ts";
 import { createFakeCore, fakeCore } from "./index.ts";
 
@@ -12,11 +13,15 @@ const spec = (name: string): FieldSpecDto => ({
   purpose: "",
   look: { skin: "material", density: "compact", theme: "one-dark", keymap: "default" },
 });
+=======
+import { fakeCore } from "./index.ts";
+>>>>>>> origin/main
 
 test("NFR-9 the fake core answers the same typed commands as the app", async () => {
   expect((await fakeCore.appInfo()).name).toBe("Croft");
   await expect(fakeCore.shellReady()).resolves.toBeUndefined();
 });
+<<<<<<< HEAD
 
 test("FR-7 create, switch and delete a field", async () => {
   const core = createFakeCore();
@@ -70,3 +75,5 @@ test("FR-7 duplicate copies the setup under a new name", async () => {
   expect(copy.spec.color).toBe("green");
   expect(copy.open_in).toEqual([]);
 });
+=======
+>>>>>>> origin/main

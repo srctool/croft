@@ -11,6 +11,7 @@ export const commands = {
 	 *  which is what the three-OS CI job waits for (NFR-9).
 	 */
 	shellReady: (options?: InvokeOptions) => __TAURI_INVOKE<void>("shell_ready", undefined, options),
+<<<<<<< HEAD
 	fieldsList: (options?: InvokeOptions) => __TAURI_INVOKE<FieldDto[]>("fields_list", undefined, options),
 	fieldsCreate: (spec: FieldSpecDto, options?: InvokeOptions) => __TAURI_INVOKE<FieldDto>("fields_create", { spec }, options),
 	fieldsEdit: (id: string, patch: FieldPatchDto_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<FieldDto>("fields_edit", { id, patch }, options),
@@ -25,6 +26,8 @@ export const commands = {
 	 *  Async because creating a window from a synchronous command can deadlock on Windows.
 	 */
 	windowNewWithField: (fieldId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("window_new_with_field", { fieldId }, options),
+=======
+>>>>>>> origin/main
 };
 
 /* Types */
@@ -33,6 +36,7 @@ export type AppInfo = {
 	name: string,
 	version: string,
 };
+<<<<<<< HEAD
 
 /**  Every command's error: a stable code for logic and a sentence for people. */
 export type CommandError = {
@@ -79,3 +83,5 @@ export type LookDto = {
 	theme: string,
 	keymap: string,
 };
+=======
+>>>>>>> origin/main

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Croft contributors
 
+<<<<<<< HEAD
 import type { CommandError, Core, FieldDto, FieldPatchDto, FieldSpecDto } from "../core.ts";
 
 // The sets and rules mirror `croft_core::fields`; the app's own tests cover the real ones.
@@ -136,3 +137,12 @@ export function createFakeCore(window = "main"): Core {
 
 /** The shell's default fake core, for `pnpm shell:dev`. */
 export const fakeCore: Core = createFakeCore();
+=======
+import type { Core } from "../core.ts";
+
+/** In-memory answers to the core's typed commands, for `pnpm shell:dev`, Vitest and Playwright. */
+export const fakeCore: Core = {
+  appInfo: async () => ({ name: "Croft", version: "dev" }),
+  shellReady: async () => {},
+};
+>>>>>>> origin/main
