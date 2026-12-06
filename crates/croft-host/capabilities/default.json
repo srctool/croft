@@ -2,6 +2,14 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "shell",
   "description": "What the shell webview may call: its own typed commands, events and its window.",
-  "windows": ["main"],
-  "permissions": ["core:event:default", "core:window:default"]
+  "windows": ["main", "window-*"],
+  "permissions": [
+    "core:event:default",
+    "core:window:default",
+    "core:window:allow-close",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-minimize",
+    "core:window:allow-start-dragging",
+    "core:window:allow-toggle-maximize"
+  ]
 }

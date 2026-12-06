@@ -114,7 +114,12 @@ pub fn run() {
                     handle.exit(1);
                 });
             }
-            let _ = app.get_webview_window("main");
+            // Windows and Linux: the shell draws the title bar and the window buttons (FR-2).
+            // macOS keeps its traffic lights over the overlay title bar (tauri.conf.json).
+            #[cfg(not(target_os = "macos"))]
+            if let Some(main) = app.get_webview_window("main") {
+                main.set_decorations(false)?;
+            }
             Ok(())
         })
         .run(tauri::generate_context!())

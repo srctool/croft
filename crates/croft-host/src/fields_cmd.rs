@@ -239,6 +239,9 @@ pub async fn window_new_with_field(
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true);
+    // Windows and Linux: the shell draws the title bar and the window buttons (FR-2).
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.decorations(false);
     if let Err(e) = builder.build() {
         // The window never existed, so it must not keep the field marked as open.
         lock(&state)?.windows.close(&label);

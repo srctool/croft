@@ -8,6 +8,8 @@
       "!**/dist",
       "!**/node_modules",
       "!**/gen",
+      "!**/test-results",
+      "!**/playwright-report",
       "!packages/shell/src/bindings.ts",
       "!**/generated",
       "!!**/.claude"
