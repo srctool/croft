@@ -18,5 +18,8 @@ dist/
 .vscode/
 .DS_Store
 
+# `sprout dev` storage (L0-5)
+.croft-dev/
+
 # Task worktrees (AGENTS.md §3.4)
 .worktree/

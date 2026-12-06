@@ -97,6 +97,8 @@ export interface RequestOptions {
 }
 
 type Handler = (params: unknown, context: HandlerContext) => unknown;
+/** Serves every request no `handle` call claimed: how a host or a proxy answers any method. */
+type FallbackHandler = (method: string, params: unknown, context: HandlerContext) => unknown;
 type NotificationHandler = (params: unknown) => void;
 
 type ParamsArgs<M extends MethodName> = MethodTypes[M]["params"] extends undefined
@@ -122,6 +124,7 @@ export class RpcPeer {
   >();
   readonly #handlers = new Map<string, Handler>();
   readonly #notificationHandlers = new Map<string, NotificationHandler>();
+  #fallback: FallbackHandler | undefined;
   readonly #inflight = new Map<Id, AbortController>();
 
   constructor(transport: Transport) {
@@ -190,6 +193,12 @@ export class RpcPeer {
   handle(method: string, handler: (params: unknown, context: HandlerContext) => unknown): this;
   handle(method: string, handler: Handler): this {
     this.#handlers.set(method, handler);
+    return this;
+  }
+
+  /** Serves every request that has no `handle` of its own; without one they get -32601. */
+  fallback(handler: FallbackHandler): this {
+    this.#fallback = handler;
     return this;
   }
 
@@ -303,7 +312,10 @@ export class RpcPeer {
   }
 
   async #request(id: Id, method: string, params: unknown): Promise<void> {
-    const handler = this.#handlers.get(method);
+    const own = this.#handlers.get(method);
+    const fallback = this.#fallback;
+    const handler: Handler | undefined =
+      own ?? (fallback ? (p, context) => fallback(method, p, context) : undefined);
     if (!handler) {
       this.#reply({
         id,
