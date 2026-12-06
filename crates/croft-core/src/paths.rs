@@ -243,6 +243,15 @@ impl Paths {
         Ok(self.fields_dir().join(check_id(field)?))
     }
 
+    /// Every sprout's private folders for one field.
+    ///
+    /// # Errors
+    ///
+    /// [`PathsError::BadId`] for an id that is not one safe folder name.
+    pub fn field_data_dir(&self, field: &str) -> Result<PathBuf, PathsError> {
+        Ok(self.data.join("data").join(check_id(field)?))
+    }
+
     /// A sprout's private folder (`storage`): per field and sprout.
     ///
     /// # Errors

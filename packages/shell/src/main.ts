@@ -31,7 +31,9 @@ export class CroftApp extends LitElement {
     const button = this.renderRoot.querySelector("camo-button") as HTMLElement | null;
     if (!button || !customElements.get("camo-button")) return false;
     await customElements.whenDefined("camo-button");
-    await new Promise((resolve) => requestAnimationFrame(resolve));
+    // No requestAnimationFrame here: it never fires in an occluded window, and
+    // getBoundingClientRect forces the layout it needs.
+    await (button as HTMLElement & { updateComplete?: Promise<unknown> }).updateComplete;
     const box = button.getBoundingClientRect();
     return box.width > 0 && box.height > 0;
   }
