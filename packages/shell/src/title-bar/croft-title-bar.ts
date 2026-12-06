@@ -4,7 +4,7 @@
 /**
  * The 36 px title bar (H10, H11, H13): field menu, project chips and, on Windows and Linux, the
  * window buttons. On macOS it sits under the overlay title bar, beside the traffic lights; in full
- * screen macOS hides those, so the bar draws its own in their place.
+ * screen macOS hides those (they return with the pointer at the top), so the bar takes their space.
  */
 
 import { css, html, LitElement, nothing } from "lit";
@@ -47,9 +47,6 @@ export class CroftTitleBar extends LitElement {
       width: 1px;
       height: 20px;
       background: var(--camo-color-outline);
-    }
-    .traffic {
-      display: flex;
     }
     .window-buttons {
       display: flex;
@@ -201,23 +198,6 @@ export class CroftTitleBar extends LitElement {
     void this.project({ kind: "open", path: file.name });
   }
 
-  /** Close, minimize and leave full screen, where the traffic lights were. */
-  private fullscreenButtons() {
-    if (!this.chrome.mac || !this.fullscreen) return nothing;
-    // macOS can't minimize a full-screen window, so that one is off, as its own button is.
-    return html`<div class="traffic" data-tauri-drag-region="false">
-      <camo-icon-button label="Close window" @click=${() => this.chrome.close()}>
-        <camo-icon name="close"></camo-icon>
-      </camo-icon-button>
-      <camo-icon-button label="Minimize" disabled>
-        <camo-icon name="minimize"></camo-icon>
-      </camo-icon-button>
-      <camo-icon-button label="Exit full screen" @click=${() => this.chrome.exitFullscreen()}>
-        <camo-icon name="fullscreen_exit"></camo-icon>
-      </camo-icon-button>
-    </div>`;
-  }
-
   private windowButtons() {
     if (this.chrome.mac) return nothing;
     return html`<div class="window-buttons" data-tauri-drag-region="false">
@@ -244,7 +224,6 @@ export class CroftTitleBar extends LitElement {
         @dragover=${(e: DragEvent) => e.preventDefault()}
         @drop=${this.dropFolder}
       >
-        ${this.fullscreenButtons()}
         <croft-field-menu
           data-tauri-drag-region="false"
           .fields=${this.fields}

@@ -12,14 +12,13 @@ export interface WindowChrome {
   close(): Promise<void>;
   /** Calls `handler` now and whenever the window enters or leaves full screen. */
   watchFullscreen(handler: (fullscreen: boolean) => void): Promise<void>;
-  exitFullscreen(): Promise<void>;
   /** Paths dropped from the OS onto the top `height` CSS pixels of the window. */
   onDropAtTop(height: number, handler: (paths: string[]) => void): Promise<void>;
 }
 
 /**
  * `?platform=linux` lets a browser show the Windows and Linux title bar, and `?fullscreen` the
- * macOS full-screen one.
+ * full-screen one.
  */
 function isMac(): boolean {
   const forced = new URLSearchParams(location.search).get("platform");
@@ -30,8 +29,7 @@ export async function getWindowChrome(): Promise<WindowChrome> {
   const mac = isMac();
   if (!("__TAURI_INTERNALS__" in window)) {
     const nothing = async (): Promise<void> => {};
-    let fullscreen = new URLSearchParams(location.search).has("fullscreen");
-    let watcher: (value: boolean) => void = () => {};
+    const fullscreen = new URLSearchParams(location.search).has("fullscreen");
     return {
       mac,
       label: "main",
@@ -39,14 +37,7 @@ export async function getWindowChrome(): Promise<WindowChrome> {
       toggleMaximize: nothing,
       close: nothing,
       onDropAtTop: nothing,
-      watchFullscreen: async (handler) => {
-        watcher = handler;
-        handler(fullscreen);
-      },
-      exitFullscreen: async () => {
-        fullscreen = false;
-        watcher(fullscreen);
-      },
+      watchFullscreen: async (handler) => handler(fullscreen),
     };
   }
   const current = (await import("@tauri-apps/api/window")).getCurrentWindow();
@@ -62,7 +53,6 @@ export async function getWindowChrome(): Promise<WindowChrome> {
       await current.onResized(() => void report());
       await report();
     },
-    exitFullscreen: () => current.setFullscreen(false),
     onDropAtTop: async (height, handler) => {
       const { getCurrentWebview } = await import("@tauri-apps/api/webview");
       await getCurrentWebview().onDragDropEvent(({ payload }) => {

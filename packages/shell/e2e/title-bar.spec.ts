@@ -110,19 +110,15 @@ test("FR-2 Windows and Linux get window buttons, macOS doesn't", async ({ page }
   await expect(iconButton(page, "Close window")).toHaveCount(0);
 });
 
-test("FR-2 in full screen macOS gets buttons where the traffic lights were", async ({ page }) => {
-  await open(page);
+test("FR-2 in full screen macOS keeps its own buttons, and the bar takes their space", async ({
+  page,
+}) => {
   const left = async () => (await fieldButton(page).boundingBox())?.x ?? 0;
-  const windowed = await left();
-  expect(windowed).toBeGreaterThanOrEqual(80);
-  await expect(iconButton(page, "Exit full screen")).toHaveCount(0);
+  await open(page);
+  expect(await left()).toBeGreaterThanOrEqual(80);
   await open(page, "?platform=mac&fullscreen");
-  await expect(iconButton(page, "Close window")).toBeVisible();
-  await expect(iconButton(page, "Minimize")).toHaveAttribute("disabled", "");
-  expect((await iconButton(page, "Close window").boundingBox())?.x).toBeLessThan(10);
-  await iconButton(page, "Exit full screen").click();
+  await expect.poll(left).toBeLessThan(10);
   await expect(iconButton(page, "Close window")).toHaveCount(0);
-  expect(await left()).toBe(windowed);
 });
 
 test("NFR-8 F6 moves between the title bar and the next region", async ({ page }) => {
