@@ -1,0 +1,35 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Croft",
+  "version": "0.0.0",
+  "identifier": "dev.srctool.croft",
+  "build": {
+    "beforeDevCommand": "pnpm --filter @srctool/croft-shell dev",
+    "beforeBuildCommand": "pnpm --filter @srctool/croft-shell build",
+    "devUrl": "http://localhost:5173",
+    "frontendDist": "../../packages/shell/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Croft",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 800,
+        "minHeight": 500,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg", "msi", "nsis", "appimage", "deb"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "macOS": { "signingIdentity": "-" }
+  }
+}

@@ -17,6 +17,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Linux system packages for Tauri
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf xvfb
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -36,6 +41,40 @@ jobs:
       - run: pnpm exec biome ci .
       - run: pnpm -r build
       - run: pnpm test
+
+  # NFR-9: the app starts on all three OSes. Launches the debug build with --smoke; it exits 0
+  # once the shell rendered and called the core, and 1 after 60 s without that.
+  app-smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux system packages for Tauri
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf xvfb
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the app (debug, no installer)
+        run: pnpm tauri build --debug --no-bundle
+      - name: Smoke run (Linux, under a virtual display)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a target/debug/croft --smoke
+      - name: Smoke run
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then target/debug/croft.exe --smoke; else target/debug/croft --smoke; fi
 
   dco:
     if: github.event_name == 'pull_request'

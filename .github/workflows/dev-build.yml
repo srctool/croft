@@ -1,0 +1,41 @@
+name: dev-build
+
+# Dev builds of the app for the three OSes (L1-1). They are not release builds:
+#   macOS   ad-hoc signed ("-"); Gatekeeper still warns until a Developer ID exists (L9-2)
+#   Windows and Linux   unsigned until certificates exist (L9-2)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux system packages for Tauri
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tauri build --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: croft-dev-${{ matrix.os }}
+          path: target/debug/bundle/**
+          if-no-files-found: error
