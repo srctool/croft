@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright (C) 2026 Croft contributors -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Croft fake host</title>
+    <script type="importmap">
+      { "imports": { "@srctool/sprout": "/__croft/sprout/index.js" } }
+    </script>
+    <style>
+      :root { color-scheme: light dark; font: 13px system-ui, sans-serif; }
+      body { margin: 0; height: 100vh; display: flex; flex-direction: column; }
+      header { padding: 8px 12px; border-bottom: 1px solid #8884; display: flex; gap: 8px; align-items: baseline; }
+      header .chip { margin-left: auto; }
+      main { flex: 1; display: flex; min-height: 0; }
+      iframe.view { flex: 1; border: 0; background: Canvas; }
+      aside { width: 340px; border-left: 1px solid #8884; padding: 0 12px 12px; overflow: auto; }
+      h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #888; margin: 14px 0 6px; }
+      .muted { color: #888; }
+      .chips { display: flex; gap: 4px; flex-wrap: wrap; }
+      .chip { border: 1px solid #8886; border-radius: 99px; padding: 1px 8px; font-size: 12px; }
+      .chip.none { color: #c33; border-color: #c33; }
+      .toolbar { display: flex; gap: 4px; flex-wrap: wrap; }
+      ol.calls, ul.calls { list-style: none; margin: 0; padding: 0; font: 12px ui-monospace, monospace; }
+      .calls li { padding: 1px 0; }
+      .calls li.denied { color: #c33; }
+      .calls li.error { color: #b80; }
+      pre.state { margin: 0; font: 11px ui-monospace, monospace; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div id="root" style="display: contents"></div>
+    <script type="module">
+      import { startShell } from "/__croft/fake-host/shell.js";
+      const config = await (await fetch("/__croft/config.json")).json();
+      const sidecarUrl = config.sidecarUrl ? `ws://${location.host}${config.sidecarUrl}` : null;
+      window.croftFakeHost = await startShell(document.getElementById("root"), { ...config, sidecarUrl });
+    </script>
+  </body>
+</html>
