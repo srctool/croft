@@ -1,0 +1,52 @@
+name: spike-iframes
+
+# L1-2: runs the iframe-cost spike (tests/perf/spike-iframes) in each OS webview and publishes
+# its JSON result as an artifact and in the job log. Throwaway: removed once L1-18 measures the
+# real thing.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "tests/perf/spike-iframes/**"
+      - ".github/workflows/spike-iframes.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  spike:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: tests/perf/spike-iframes
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux system packages for Tauri
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf xvfb
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tests/perf/spike-iframes
+      - run: cargo build --locked
+      - name: Run (Linux, under a virtual display)
+        if: runner.os == 'Linux'
+        run: SPIKE_OUT="$RUNNER_TEMP/spike.json" xvfb-run -a target/debug/spike-iframes
+      - name: Run
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          export SPIKE_OUT="$RUNNER_TEMP/spike.json"
+          if [ "$RUNNER_OS" = "Windows" ]; then target/debug/spike-iframes.exe; else target/debug/spike-iframes; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spike-iframes-${{ matrix.os }}
+          path: ${{ runner.temp }}/spike.json
+          if-no-files-found: error

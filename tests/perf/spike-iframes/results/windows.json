@@ -1,0 +1,105 @@
+{
+ "chosenForm": "pathSegment",
+ "frameLoadMs": [
+  19,
+  17,
+  18,
+  16,
+  17,
+  15,
+  14,
+  16,
+  15,
+  16
+ ],
+ "heavyLoadMs": 23,
+ "isWindows": true,
+ "notes": [
+  "macOS: processes found by name (WebKit XPC services); keep other WebKit apps closed."
+ ],
+ "origins": {
+  "hostLabel | allow-scripts": {
+   "loaded": false
+  },
+  "hostLabel | allow-scripts allow-same-origin": {
+   "loaded": false
+  },
+  "pathSegment | allow-scripts": {
+   "canReadParent": false,
+   "loaded": true,
+   "moduleScript": true,
+   "ms": 54,
+   "opaque": false,
+   "origin": "http://sprout.localhost",
+   "sawStorageOfAnotherSprout": false,
+   "storage": "SecurityError"
+  },
+  "pathSegment | allow-scripts allow-same-origin": {
+   "canReadParent": false,
+   "loaded": true,
+   "moduleScript": true,
+   "ms": 19,
+   "opaque": false,
+   "origin": "http://sprout.localhost",
+   "sawStorageOfAnotherSprout": false,
+   "storage": "ok"
+  }
+ },
+ "reporting": {
+  "measureUserAgentSpecificMemory": "undefined",
+  "performanceMemory": true
+ },
+ "restore50MbMs": [
+  25,
+  26,
+  26
+ ],
+ "steps": [
+  {
+   "label": "baseline",
+   "process_count": 7,
+   "total_mb": 304.7
+  },
+  {
+   "label": "1 distinct origins",
+   "process_count": 10,
+   "total_mb": 463.3
+  },
+  {
+   "label": "5 distinct origins",
+   "process_count": 10,
+   "total_mb": 473.5
+  },
+  {
+   "label": "10 distinct origins",
+   "process_count": 10,
+   "total_mb": 484.2
+  },
+  {
+   "label": "all closed",
+   "process_count": 10,
+   "total_mb": 483.1
+  },
+  {
+   "label": "10 frames from one shared origin",
+   "process_count": 9,
+   "total_mb": 447.8
+  },
+  {
+   "label": "before 50 MB frame",
+   "process_count": 9,
+   "total_mb": 446.5
+  },
+  {
+   "label": "one frame holding 50 MB",
+   "process_count": 9,
+   "total_mb": 496.5
+  },
+  {
+   "label": "50 MB frame closed (frozen)",
+   "process_count": 9,
+   "total_mb": 496
+  }
+ ],
+ "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"
+}

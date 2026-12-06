@@ -1,0 +1,99 @@
+{
+ "chosenForm": "hostLabel",
+ "frameLoadMs": [
+  3,
+  3,
+  3,
+  3,
+  3,
+  4,
+  3,
+  3,
+  3,
+  3
+ ],
+ "heavyLoadMs": 26,
+ "isWindows": false,
+ "notes": [
+  "macOS: processes found by name (WebKit XPC services); keep other WebKit apps closed."
+ ],
+ "origins": {
+  "hostLabel | allow-scripts": {
+   "canReadParent": false,
+   "loaded": true,
+   "moduleScript": true,
+   "ms": 14,
+   "opaque": false,
+   "origin": "sprout://probeif8t",
+   "sawStorageOfAnotherSprout": false,
+   "storage": "SecurityError"
+  },
+  "hostLabel | allow-scripts allow-same-origin": {
+   "canReadParent": false,
+   "loaded": true,
+   "moduleScript": true,
+   "ms": 4,
+   "opaque": false,
+   "origin": "sprout://probe1k1x",
+   "sawStorageOfAnotherSprout": false,
+   "storage": "ok"
+  }
+ },
+ "reporting": {
+  "measureUserAgentSpecificMemory": "undefined",
+  "performanceMemory": false
+ },
+ "restore50MbMs": [
+  25,
+  30,
+  28
+ ],
+ "steps": [
+  {
+   "label": "baseline",
+   "process_count": 3,
+   "total_mb": 533.4
+  },
+  {
+   "label": "1 distinct origins",
+   "process_count": 3,
+   "total_mb": 536
+  },
+  {
+   "label": "5 distinct origins",
+   "process_count": 3,
+   "total_mb": 537.5
+  },
+  {
+   "label": "10 distinct origins",
+   "process_count": 3,
+   "total_mb": 540.1
+  },
+  {
+   "label": "all closed",
+   "process_count": 3,
+   "total_mb": 540.6
+  },
+  {
+   "label": "10 frames from one shared origin",
+   "process_count": 3,
+   "total_mb": 542.4
+  },
+  {
+   "label": "before 50 MB frame",
+   "process_count": 3,
+   "total_mb": 541.4
+  },
+  {
+   "label": "one frame holding 50 MB",
+   "process_count": 3,
+   "total_mb": 590.6
+  },
+  {
+   "label": "50 MB frame closed (frozen)",
+   "process_count": 3,
+   "total_mb": 590.5
+  }
+ ],
+ "ua": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15"
+}
