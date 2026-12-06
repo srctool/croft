@@ -10,9 +10,21 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "generate": "node scripts/generate.mjs",
-    "generate:check": "node scripts/generate.mjs --check"
+    "generate:check": "node scripts/generate.mjs --check",
+    "test": "tsc -p tsconfig.json && node --test \"dist/**/*.test.js\""
   },
   "devDependencies": {
+    "@types/node": "^26.6.11",
     "json-schema-to-typescript": "^16.0.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
+    }
   }
 }
