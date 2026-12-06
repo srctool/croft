@@ -19,17 +19,21 @@ authors = ["Croft contributors"]
 publish = false
 
 # Shared versions; each crate opts in with `dep.workspace = true`.
-# Licenses: serde, serde_json, bytes, semver, thiserror (MIT or Apache-2.0);
-# tokio, tokio-util (MIT).
+# Licenses: serde, serde_json, bytes, semver, thiserror, toml, clap (MIT or Apache-2.0);
+# tokio, tokio-util, tokio-tungstenite, axum, futures-util (MIT).
 [workspace.dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
 bytes = "1.12"
+clap = { version = "4", features = ["derive"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 semver = { version = "1.0", features = ["serde"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "2.0"
 tempfile = "3.27"
+toml = "1"
 tokio = "1.54"
+tokio-tungstenite = "0.30"
 toml_edit = "0.25"
 tokio-util = { version = "0.7", features = ["codec"] }
 

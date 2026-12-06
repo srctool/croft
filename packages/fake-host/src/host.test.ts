@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Croft contributors
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { ErrorCode, METHODS, RpcError } from "@srctool/sprout";
+import { type Endpoint, FakeHost, type FakeManifest } from "./host.js";
+
+const manifest = (permissions: string[]): FakeManifest => ({
+  id: "srctool.sample",
+  name: "Sample",
+  version: "0.1.0",
+  permissions,
+  views: [{ id: "main", entry: "views/index.html" }],
+  sidecar: true,
+});
+
+const view = { endpoint: "view" };
+const sidecar = { endpoint: "sidecar" };
+const root = "croft://local/demo/";
+
+/** An endpoint that records what the host sends it. */
+function recorder(answers: Record<string, unknown> = {}) {
+  const notified: Array<{ method: string; params: unknown }> = [];
+  const requested: Array<{ method: string; params: unknown }> = [];
+  const endpoint: Endpoint = {
+    request: async (method, params) => {
+      requested.push({ method, params });
+      return answers[method] ?? null;
+    },
+    notify: (method, params) => {
+      notified.push({ method, params });
+    },
+  };
+  return { endpoint, notified, requested };
+}
+
+async function code(promise: Promise<unknown>): Promise<number | undefined> {
+  try {
+    await promise;
+  } catch (error) {
+    return error instanceof RpcError ? error.code : undefined;
+  }
+  return undefined;
+}
+
+test("US-7 a call outside the declared permissions is denied with -32000 and logged", async () => {
+  const host = new FakeHost({ manifest: manifest(["fs.read"]), files: { "a.txt": "hello" } });
+  assert.equal(
+    ((await host.call(view, "fs.read", { uri: `${root}a.txt` })) as { content: string }).content,
+    "hello",
+  );
+  assert.equal(
+    await code(host.call(view, "fs.write", { uri: `${root}a.txt`, content: "x" })),
+    ErrorCode.PermissionDenied,
+  );
+  assert.equal(
+    await code(host.call(view, "secrets.get", { name: "token" })),
+    ErrorCode.PermissionDenied,
+  );
+  assert.equal(host.readText("a.txt"), "hello");
+  assert.deepEqual(
+    host.calls.map((c) => [c.method, c.outcome]),
+    [
+      ["fs.read", "ok"],
+      ["fs.write", "denied"],
+      ["secrets.get", "denied"],
+    ],
+  );
+});
+
+test("US-7 the denial names the missing permission for the author, in data.detail", async () => {
+  const host = new FakeHost({ manifest: manifest([]) });
+  await assert.rejects(host.call(view, "process.spawn", { command: "git" }), (error: unknown) => {
+    assert.ok(error instanceof RpcError);
+    assert.equal((error.data as { code: string }).code, "croft-fake-host-broker-denied");
+    assert.match((error.data as { detail: string }).detail, /process.*srctool\.sample/);
+    return true;
+  });
+});
+
+test("US-7 files round-trip through fs: write, read, list, stat, rename, delete", async () => {
+  const host = new FakeHost({ manifest: manifest(["fs.read", "fs.write"]) });
+  await host.call(view, "fs.write", {
+    uri: `${root}notes/a.md`,
+    content: "# A",
+    createParents: true,
+  });
+  assert.deepEqual(await host.call(view, "fs.read", { uri: `${root}notes/a.md` }), {
+    content: "# A",
+    encoding: "utf8",
+    size: 3,
+  });
+  const listing = (await host.call(view, "fs.list", { uri: `${root}notes` })) as {
+    entries: Array<{ name: string; uri: string }>;
+  };
+  assert.deepEqual(
+    listing.entries.map((e) => [e.name, e.uri]),
+    [["a.md", `${root}notes/a.md`]],
+  );
+  assert.equal(
+    ((await host.call(view, "fs.stat", { uri: `${root}notes/a.md` })) as { size: number }).size,
+    3,
+  );
+  await host.call(view, "fs.rename", { from: `${root}notes/a.md`, to: `${root}notes/b.md` });
+  assert.equal(host.readText("notes/b.md"), "# A");
+  assert.equal(
+    await code(host.call(view, "fs.read", { uri: `${root}notes/a.md` })),
+    ErrorCode.NotFound,
+  );
+  await host.call(view, "fs.delete", { uri: `${root}notes` });
+  assert.equal(await code(host.call(view, "fs.list", { uri: `${root}notes` })), ErrorCode.NotFound);
+});
+
+test("FR-40 fs reads and writes base64 for binary data", async () => {
+  const host = new FakeHost({ manifest: manifest(["fs.read", "fs.write"]) });
+  await host.call(view, "fs.write", { uri: `${root}a.bin`, content: "AAEC", encoding: "base64" });
+  const result = (await host.call(view, "fs.read", {
+    uri: `${root}a.bin`,
+    encoding: "base64",
+  })) as { content: string; size: number };
+  assert.equal(result.content, "AAEC");
+  assert.equal(result.size, 3);
+});
+
+test("FR-40 fs is scoped to the project and refuses traversal", async () => {
+  const host = new FakeHost({
+    manifest: manifest(["fs.read", "fs.write"]),
+    files: { "a.txt": "x" },
+  });
+  assert.equal(
+    await code(host.call(view, "fs.read", { uri: "croft://local/other/a.txt" })),
+    ErrorCode.PermissionDenied,
+  );
+  assert.equal(
+    await code(host.call(view, "fs.read", { uri: "croft://remote/demo/a.txt" })),
+    ErrorCode.PermissionDenied,
+  );
+  assert.equal(
+    await code(host.call(view, "fs.read", { uri: `${root}../x` })),
+    ErrorCode.InvalidParams,
+  );
+  assert.equal(
+    await code(host.call(view, "fs.read", { uri: "/etc/passwd" })),
+    ErrorCode.InvalidParams,
+  );
+  assert.equal(await code(host.call(view, "fs.read", {})), ErrorCode.InvalidParams);
+});
+
+test("FR-40 events reach the other half of the sprout, and topics are namespaced by sprout id", async () => {
+  const host = new FakeHost({ manifest: manifest([]) });
+  const side = recorder();
+  host.attach("sidecar", side.endpoint);
+  await host.call(sidecar, "events.subscribe", { topic: "srctool.sample.changed" });
+  await host.call(view, "events.publish", { topic: "srctool.sample.changed", payload: { n: 1 } });
+  assert.deepEqual(side.notified, [
+    { method: "events.event", params: { topic: "srctool.sample.changed", payload: { n: 1 } } },
+  ]);
+
+  assert.equal(
+    await code(host.call(view, "events.publish", { topic: "srctool.other.changed", payload: 1 })),
+    ErrorCode.PermissionDenied,
+  );
+  await host.call(sidecar, "events.unsubscribe", { topic: "srctool.sample.changed" });
+  await host.call(view, "events.publish", { topic: "srctool.sample.changed", payload: 2 });
+  assert.equal(side.notified.length, 1);
+});
+
+test("FR-40 host events go to subscribers", async () => {
+  const host = new FakeHost({ manifest: manifest([]) });
+  const v = recorder();
+  host.attach("view", v.endpoint);
+  await host.call(view, "events.subscribe", { topic: "theme.changed" });
+  host.emit("theme.changed", { tokens: { "--camo-color-primary": "#fff" } });
+  assert.equal(v.notified[0]?.method, "events.event");
+});
+
+test("FR-40 fs.watch tells the watching half about changes under the folder", async () => {
+  const host = new FakeHost({ manifest: manifest(["fs.read", "fs.write"]) });
+  const side = recorder();
+  host.attach("sidecar", side.endpoint);
+  const { watchId } = (await host.call(sidecar, "fs.watch", { uri: root, recursive: true })) as {
+    watchId: string;
+  };
+  await host.call(view, "fs.write", { uri: `${root}new.txt`, content: "x" });
+  await host.call(view, "fs.write", { uri: `${root}new.txt`, content: "y" });
+  assert.deepEqual(
+    side.notified.map((n) => (n.params as { kind: string }).kind),
+    ["created", "modified"],
+  );
+  const first = side.notified[0];
+  assert.ok(first);
+  assert.equal((first.params as { watchId: string }).watchId, watchId);
+  await host.call(sidecar, "fs.unwatch", { watchId });
+  await host.call(view, "fs.delete", { uri: `${root}new.txt` });
+  assert.equal(side.notified.length, 2);
+});
+
+test("US-7 the host sends initialize then initialized to each half, as it would a real sidecar", async () => {
+  const host = new FakeHost({
+    manifest: manifest([]),
+    locale: "id-ID",
+    theme: { "--camo-color-primary": "#61afef" },
+  });
+  const side = recorder({ initialize: { capabilities: { notes: true } } });
+  host.attach("sidecar", side.endpoint);
+  assert.deepEqual(await host.start("sidecar"), { capabilities: { notes: true } });
+  assert.equal(side.requested[0]?.method, "initialize");
+  assert.deepEqual(side.requested[0]?.params, {
+    apiVersion: "0.0.0",
+    sprout: { id: "srctool.sample", version: "0.1.0" },
+    field: { id: "software" },
+    device: { id: "local" },
+    locale: "id-ID",
+    theme: { "--camo-color-primary": "#61afef" },
+  });
+  assert.equal(side.notified[0]?.method, "initialized");
+  await host.stop("sidecar");
+  assert.equal(side.requested[1]?.method, "shutdown");
+  assert.equal(side.notified[1]?.method, "exit");
+});
+
+test("FR-40 commands, settings, secrets, ui and jobs behave", async () => {
+  const host = new FakeHost({
+    manifest: manifest(["secrets"]),
+    settings: { "thumbnails.size": 128 },
+  });
+  const v = recorder({ "commands.execute": { ran: true } });
+  host.attach("view", v.endpoint);
+  await host.call(view, "commands.register", { id: "sample.refresh", title: "Refresh" });
+  assert.deepEqual(
+    await host.call(sidecar, "commands.execute", { id: "sample.refresh", args: [1] }),
+    { ran: true },
+  );
+  assert.equal(
+    await code(host.call(sidecar, "commands.execute", { id: "nope" })),
+    ErrorCode.NotFound,
+  );
+
+  assert.deepEqual(await host.call(view, "settings.get", { key: "thumbnails.size" }), {
+    value: 128,
+  });
+  assert.deepEqual(await host.call(view, "settings.get", { key: "missing" }), { value: null });
+
+  await host.call(view, "secrets.set", { name: "token", value: "s3cret" });
+  assert.deepEqual(await host.call(view, "secrets.get", { name: "token" }), { value: "s3cret" });
+  await host.call(view, "secrets.delete", { name: "token" });
+  assert.deepEqual(await host.call(view, "secrets.get", { name: "token" }), { value: null });
+
+  await host.call(view, "ui.notify", { level: "info", title: "Done", message: "Saved" });
+  assert.deepEqual(host.notifications, [{ level: "info", title: "Done", message: "Saved" }]);
+  assert.deepEqual(await host.call(view, "ui.quickPick", { items: [{ id: "a", label: "A" }] }), {
+    ids: ["a"],
+  });
+  assert.deepEqual(await host.call(view, "ui.confirm", { message: "Sure?" }), { confirmed: true });
+
+  const { token } = (await host.call(sidecar, "jobs.start", { title: "Scanning" })) as {
+    token: string;
+  };
+  await host.call(sidecar, "jobs.update", { token, fraction: 0.5 });
+  await host.call(sidecar, "jobs.finish", { token });
+  assert.deepEqual(host.jobs.get(token), { title: "Scanning", fraction: 0.5, done: true });
+});
+
+test("FR-40 what the fake host can't model answers -32004, after the permission check", async () => {
+  const host = new FakeHost({ manifest: manifest(["process", "terminal", "network"]) });
+  for (const method of [
+    "process.spawn",
+    "terminal.open",
+    "http.request",
+    "tools.ensure",
+    "streams.open",
+    "providers.call",
+  ]) {
+    assert.equal(
+      await code(host.call(view, method, { command: "x" })),
+      ErrorCode.NotAvailable,
+      method,
+    );
+  }
+  assert.deepEqual(await host.call(view, "providers.available", { interface: "scm" }), {
+    available: false,
+  });
+});
+
+test("FR-40 every method a sprout may call has a handler, and an unknown one is -32601", async () => {
+  const host = new FakeHost({
+    manifest: manifest(["fs.read", "fs.write", "process", "terminal", "network", "secrets"]),
+  });
+  for (const [name, info] of Object.entries(METHODS)) {
+    if (info.kind !== "request" || info.direction === "hostToSprout") continue;
+    const outcome = await code(host.call(view, name, {}));
+    assert.notEqual(outcome, ErrorCode.MethodNotFound, `${name} has no handler`);
+  }
+  assert.equal(await code(host.call(view, "notes.count", {})), ErrorCode.MethodNotFound);
+  // Methods only the host calls aren't served to a sprout.
+  assert.equal(await code(host.call(view, "mcp.call", {})), ErrorCode.MethodNotFound);
+});

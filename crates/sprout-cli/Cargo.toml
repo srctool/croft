@@ -12,7 +12,24 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-croft-protocol = { path = "../croft-protocol" }
+axum.workspace = true
+clap.workspace = true
+croft-protocol = { path = "../croft-protocol", features = ["tokio"] }
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync"] }
+tokio-util.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+tokio-tungstenite.workspace = true
+tempfile = "3"
+
+[lib]
+name = "sprout_cli"
+path = "src/lib.rs"
 
 [[bin]]
 name = "sprout"
