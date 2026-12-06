@@ -54,10 +54,15 @@ pub fn validate_dir(dir: &Path) -> Validated {
 /// A path inside the sprout: relative, and never climbing out of it.
 fn inside(dir: &Path, relative: &str) -> Result<std::path::PathBuf, &'static str> {
     let path = Path::new(relative);
+    // `/etc/x` has a root but no drive letter, so Windows doesn't call it absolute: refuse roots too.
     if path.is_absolute()
-        || path
-            .components()
-            .any(|part| matches!(part, Component::ParentDir | Component::Prefix(_)))
+        || path.has_root()
+        || path.components().any(|part| {
+            matches!(
+                part,
+                Component::ParentDir | Component::Prefix(_) | Component::RootDir
+            )
+        })
     {
         return Err("must be a path inside the sprout's folder, without `..`");
     }
