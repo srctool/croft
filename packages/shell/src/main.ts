@@ -10,8 +10,14 @@ import { customElement, query, state } from "lit/decorators.js";
 import { appProjects } from "./app-projects.ts";
 import { type Core, type FieldDto, getCore } from "./core.ts";
 import { demoProjects } from "./fake-core/demo.ts";
+import { createFakeNotices } from "./fake-core/notices.ts";
 import { registerFileIcons } from "./file-tree/icons.ts";
 import { getLayout, type Layout } from "./layout.ts";
+import { appNotices, type Notices } from "./notices.ts";
+import type { CroftToasts } from "./notifications/croft-toasts.ts";
+import { emptyStatus, type StatusData } from "./status-bar/model.ts";
+import "./notifications/croft-toasts.ts";
+import "./status-bar/croft-status-bar.ts";
 import { noProjects, type Projects, type ProjectsState } from "./projects.ts";
 import { compactTheme, schemeFor } from "./theme/compact.ts";
 import type { CroftTitleBar } from "./title-bar/croft-title-bar.ts";
@@ -75,6 +81,10 @@ export class CroftApp extends LitElement {
   @state() private field: FieldDto | null = null;
   @state() private projectsState: ProjectsState = { open: [], active: null, recent: [] };
   @state() private sideSize = 0;
+  @state() private status: StatusData = emptyStatus;
+  @state() private settingsPage: string | null = null;
+  @query("croft-toasts") private toasts!: CroftToasts;
+  private notices!: Notices;
   @query("croft-title-bar") private titleBar!: CroftTitleBar;
 
   private readonly core: Core = getCore();
@@ -85,7 +95,9 @@ export class CroftApp extends LitElement {
     const shortcut = shortcutFor(event, this.chrome?.mac ?? false);
     if (shortcut !== "nextRegion" && shortcut !== "previousRegion") return;
     const regions = new Map<string, HTMLElement>();
-    for (const root of [this.renderRoot, this.titleBar.renderRoot]) {
+    const bar = this.renderRoot.querySelector("croft-status-bar");
+    for (const root of [this.renderRoot, this.titleBar.renderRoot, bar?.shadowRoot]) {
+      if (!root) continue;
       for (const el of root.querySelectorAll<HTMLElement>("[data-region]")) {
         regions.set(el.dataset.region ?? "", el);
       }
@@ -105,8 +117,16 @@ export class CroftApp extends LitElement {
     window.addEventListener("keydown", this.onKeyDown);
     if (!inApp) this.projects = await demoProjects(this.core);
     this.sideSize = (await this.layout.sideSize()) ?? SIDE.width / window.innerWidth;
-    this.chrome = await getWindowChrome();
+    const chrome = await getWindowChrome();
+    this.notices = inApp ? appNotices(chrome.label) : createFakeNotices();
+    // Lets `pnpm shell:dev` and the browser tests play a sprout or the host posting.
+    if (!inApp) Object.assign(window, { croftNotices: this.notices });
+    this.chrome = chrome;
     await this.updateComplete;
+    await this.notices.watch((toast) => {
+      if (toast) this.toasts.show(toast);
+      void this.titleBar.center.refresh();
+    });
     await this.chrome.onDropAtTop(36, (paths) => void this.titleBar.openDropped(paths));
     // Smoke tests wait for this, so only say it when a Camouflage component really drew itself
     // in this webview (the open Camouflage check on WebView2 and WebKitGTK, Overview > Risks).
@@ -135,7 +155,22 @@ export class CroftApp extends LitElement {
 
   private workbench() {
     return html`<main data-region="main" tabindex="-1" aria-label="Workbench">
-      ${this.projectsState.active ? html`<p>No sprout focused.</p>` : html`<p>No project open.</p>`}
+      ${
+        this.settingsPage === "memory"
+          ? html`<p>
+              Settings › Memory isn’t built yet.
+              <camo-button
+                appearance="ghost"
+                text="Close"
+                @click=${() => {
+                  this.settingsPage = null;
+                }}
+              ></camo-button>
+            </p>`
+          : this.projectsState.active
+            ? html`<p>No sprout focused.</p>`
+            : html`<p>No project open.</p>`
+      }
     </main>`;
   }
 
@@ -186,6 +221,7 @@ export class CroftApp extends LitElement {
           .core=${this.core}
           .projects=${this.projects}
           .chrome=${this.chrome}
+          .notices=${this.notices}
           @croft-field-changed=${(e: CustomEvent<FieldDto | null>) => {
             this.field = e.detail;
           }}
@@ -194,6 +230,13 @@ export class CroftApp extends LitElement {
           }}
         ></croft-title-bar>
         <div class="body">${this.body()}</div>
+        <croft-status-bar
+          .status=${this.status}
+          @croft-open-settings=${(e: CustomEvent<string>) => {
+            this.settingsPage = e.detail;
+          }}
+        ></croft-status-bar>
+        <croft-toasts></croft-toasts>
       </div>
     </camo-provider>`;
   }

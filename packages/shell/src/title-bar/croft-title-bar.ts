@@ -10,6 +10,7 @@
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import type { CommandError, Core, FieldDto } from "../core.ts";
+import type { Notices } from "../notices.ts";
 import { noProjects, type Projects, type ProjectsState } from "../projects.ts";
 import type { WindowChrome } from "../window-chrome.ts";
 import type { CroftFieldDialog, FieldDialogMode, FieldDialogResult } from "./croft-field-dialog.ts";
@@ -20,6 +21,7 @@ import "./croft-field-dialog.ts";
 import "./croft-field-menu.ts";
 import "./croft-project-chips.ts";
 import "./croft-project-menu.ts";
+import "../notifications/croft-notification-center.ts";
 
 @customElement("croft-title-bar")
 export class CroftTitleBar extends LitElement {
@@ -48,21 +50,27 @@ export class CroftTitleBar extends LitElement {
       height: 20px;
       background: var(--camo-color-outline);
     }
+    .end {
+      display: flex;
+      align-items: center;
+      margin-left: auto;
+    }
     .window-buttons {
       display: flex;
-      margin-left: auto;
     }
   `;
 
   @property({ attribute: false }) core!: Core;
   @property({ attribute: false }) projects: Projects = noProjects;
   @property({ attribute: false }) chrome!: WindowChrome;
+  @property({ attribute: false }) notices!: Notices;
   @state() private fields: readonly FieldDto[] = [];
   @state() private fullscreen = false;
   @state() private field: FieldDto | null = null;
   @state() private projectsState: ProjectsState = { open: [], active: null, recent: [] };
 
   @query("croft-field-menu") fieldMenu!: CroftFieldMenu;
+  @query("croft-notification-center") center!: HTMLElement & { refresh(): Promise<void> };
   @query("croft-field-dialog") private dialog!: CroftFieldDialog;
   @query("croft-project-menu") private projectMenu!: CroftProjectMenu;
 
@@ -147,8 +155,8 @@ export class CroftTitleBar extends LitElement {
       else if (action.kind === "move") await this.projects.moveToNewWindow(action.id);
       else await this.projects.reveal(action.id);
     } catch (error) {
-      // Toasts and the notification center arrive with L1-14.
-      console.warn("croft: project action failed", error);
+      const message = (error as CommandError).message ?? String(error);
+      await this.notices.post("error", message, "Project");
     }
     await this.refreshProjects();
   }
@@ -245,7 +253,10 @@ export class CroftTitleBar extends LitElement {
             await this.refreshProjects();
           }}
         ></croft-project-chips>
-        ${this.windowButtons()}
+        <div class="end" data-tauri-drag-region="false">
+          <croft-notification-center .notices=${this.notices}></croft-notification-center>
+          ${this.windowButtons()}
+        </div>
       </header>
       <croft-project-menu
         .projects=${this.projectsState}

@@ -8,6 +8,7 @@
 
 mod fields_cmd;
 mod layout_cmd;
+mod notifications_cmd;
 mod projects_cmd;
 pub mod protocol;
 
@@ -20,7 +21,7 @@ use croft_core::paths::Paths;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Manager, WindowEvent};
-use tauri_specta::{Builder, collect_commands};
+use tauri_specta::{Builder, collect_commands, collect_events};
 
 /// How long a `--smoke` run waits for the shell before failing.
 const SMOKE_TIMEOUT: Duration = Duration::from_secs(60);
@@ -70,31 +71,38 @@ fn data_paths() -> Result<Paths, Box<dyn std::error::Error>> {
 /// The typed commands and events, shared by the app and the bindings check.
 #[must_use]
 pub fn specta_builder() -> Builder<tauri::Wry> {
-    Builder::<tauri::Wry>::new().commands(collect_commands![
-        app_info,
-        shell_ready,
-        fields_cmd::fields_list,
-        fields_cmd::fields_create,
-        fields_cmd::fields_edit,
-        fields_cmd::fields_duplicate,
-        fields_cmd::fields_delete,
-        fields_cmd::window_field,
-        fields_cmd::window_switch_field,
-        fields_cmd::window_new_with_field,
-        projects_cmd::projects_state,
-        projects_cmd::projects_open,
-        projects_cmd::projects_pick_folder,
-        projects_cmd::projects_activate,
-        projects_cmd::projects_close,
-        projects_cmd::projects_reorder,
-        projects_cmd::projects_move_to_new_window,
-        projects_cmd::projects_reveal,
-        projects_cmd::projects_list,
-        projects_cmd::projects_tree_state,
-        projects_cmd::projects_save_tree_state,
-        layout_cmd::layout_side_size,
-        layout_cmd::layout_set_side_size,
-    ])
+    Builder::<tauri::Wry>::new()
+        .commands(collect_commands![
+            app_info,
+            shell_ready,
+            fields_cmd::fields_list,
+            fields_cmd::fields_create,
+            fields_cmd::fields_edit,
+            fields_cmd::fields_duplicate,
+            fields_cmd::fields_delete,
+            fields_cmd::window_field,
+            fields_cmd::window_switch_field,
+            fields_cmd::window_new_with_field,
+            projects_cmd::projects_state,
+            projects_cmd::projects_open,
+            projects_cmd::projects_pick_folder,
+            projects_cmd::projects_activate,
+            projects_cmd::projects_close,
+            projects_cmd::projects_reorder,
+            projects_cmd::projects_move_to_new_window,
+            projects_cmd::projects_reveal,
+            projects_cmd::projects_list,
+            projects_cmd::projects_tree_state,
+            projects_cmd::projects_save_tree_state,
+            layout_cmd::layout_side_size,
+            layout_cmd::layout_set_side_size,
+            notifications_cmd::notifications_list,
+            notifications_cmd::notifications_post,
+            notifications_cmd::notifications_dismiss,
+            notifications_cmd::notifications_clear,
+            notifications_cmd::notifications_mark_read,
+        ])
+        .events(collect_events![notifications_cmd::NotificationsChanged])
 }
 
 /// Starts the app. Returns when the last window closes.
@@ -125,6 +133,8 @@ pub fn run() {
             });
             app.manage(projects_cmd::ProjectsState::new(data_paths()?));
             app.manage(layout_cmd::LayoutState::new(data_paths()?));
+            app.manage(notifications_cmd::NotificationsState::default());
+            notifications_cmd::forward(app.handle());
             if smoke_requested() {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {

@@ -146,3 +146,12 @@ One line per state change; `Ruling:` lines record decisions taken while building
 - Ruling: file icons are one color from Material Symbols, chosen by name and extension — the notes don't specify them — cost if wrong: a different map.
 - Ruling: the tree's width is one app-wide value, not per field or project — cost if wrong: move the key to another scope.
 - 2026-12-07 — L1-11, the user asked for native buttons: the drawn full-screen buttons and `core:window:allow-set-fullscreen` are removed. In macOS full screen the system's own buttons are used (they appear with the pointer at the top) and the bar closes the gap they left.
+- 2026-12-07 — L1-14 (#21) started in `.worktree/l1-14-status` (`feat/l1-14-status`, cut from `origin/milestone/l1` after #84), card In Progress.
+- 2026-12-07 — L1-14 (#21) implemented: `croft-core::notifications` (in memory, loudness decided by the host, an event channel), host `notifications_*` commands and the `notifications-changed` event, shell status bar, toasts, the title bar's notification center, a badge store for the dock; project errors are now notifications. Tests: 4 in `croft-core`, 4 shell unit, 6 browser; 180 Rust, 49 shell unit and 59 browser tests pass (1 Chrome-only skip); `--smoke` passes on macOS.
+- Ruling: loudness — Croft's own notices toast (errors stay until dismissed); a sprout's info and success are listed only, its warnings and errors toast, at most 3 a minute, and it can't pin one; 200 kept, texts clipped — the notes say only that the host decides — cost if wrong: one function.
+- Ruling: the bell counts unread notices; opening the center marks them read — "a count" isn't defined — cost if wrong: count the list.
+- Ruling: a toast is shown by the focused window only (any window if none is), one at a time for 6 s, paused on hover or focus — the center is shared by all windows — cost if wrong: broadcast.
+- Ruling: the memory item shows only the live sprout count until `lifecycle` (L1-12) measures memory, and opens a "not built yet" note until Settings (L1-16) — cost if wrong: none.
+- Ruling: sprouts' status items, jobs, restarting parts and badges have stores and drawing but no source until the plugin API is served (L2) and the dock is built (L1-10); tests feed them — cost if wrong: none.
+- New dependency: `tokio` (MIT) in `croft-host`, already in the workspace, to receive the core's events.
+- Not verified: the notification event reaching the shell in the running app, toasts in a second window, Windows and Linux by hand.
