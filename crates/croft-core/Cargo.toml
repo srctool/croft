@@ -16,6 +16,7 @@ croft-protocol = { path = "../croft-protocol" }
 serde.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["sync"] }
+toml.workspace = true
 toml_edit.workspace = true
 
 [dev-dependencies]
