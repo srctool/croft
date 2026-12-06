@@ -71,9 +71,14 @@ const sources: Record<string, string> = {
 };
 
 export function registerTitleBarIcons(): void {
+  registerSvgs(sources);
+}
+
+/** Registers Material Symbols files under their names. */
+export function registerSvgs(files: Readonly<Record<string, string>>): void {
   registerIcons(
     Object.fromEntries(
-      Object.entries(sources).map(([name, source]) => [
+      Object.entries(files).map(([name, source]) => [
         name,
         {
           svg: source.slice(source.indexOf(">") + 1, source.lastIndexOf("</svg>")),

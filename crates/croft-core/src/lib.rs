@@ -11,6 +11,7 @@ pub mod field_file;
 pub mod fields;
 pub mod package;
 pub mod paths;
+pub mod projects;
 pub mod serve;
 pub mod settings;
 pub mod sprouts;

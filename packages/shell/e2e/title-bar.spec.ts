@@ -110,12 +110,23 @@ test("FR-2 Windows and Linux get window buttons, macOS doesn't", async ({ page }
   await expect(iconButton(page, "Close window")).toHaveCount(0);
 });
 
-test("NFR-8 F6 moves between the title bar and the workbench", async ({ page }) => {
+test("FR-2 in full screen macOS keeps its own buttons, and the bar takes their space", async ({
+  page,
+}) => {
+  const left = async () => (await fieldButton(page).boundingBox())?.x ?? 0;
+  await open(page);
+  expect(await left()).toBeGreaterThanOrEqual(80);
+  await open(page, "?platform=mac&fullscreen");
+  await expect.poll(left).toBeLessThan(10);
+  await expect(iconButton(page, "Close window")).toHaveCount(0);
+});
+
+test("NFR-8 F6 moves between the title bar and the next region", async ({ page }) => {
   await open(page);
   await page.keyboard.press("F6");
   await expect(fieldButton(page)).toBeFocused();
   await page.keyboard.press("F6");
-  await expect(page.locator("main")).toBeFocused();
+  await expect(page.locator("croft-file-tree")).toBeFocused();
 });
 
 /**

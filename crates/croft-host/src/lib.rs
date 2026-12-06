@@ -7,6 +7,8 @@
 //! `tauri-specta` generates their TypeScript types so the two sides cannot drift.
 
 mod fields_cmd;
+mod layout_cmd;
+mod projects_cmd;
 pub mod protocol;
 
 use std::sync::Mutex;
@@ -79,6 +81,19 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         fields_cmd::window_field,
         fields_cmd::window_switch_field,
         fields_cmd::window_new_with_field,
+        projects_cmd::projects_state,
+        projects_cmd::projects_open,
+        projects_cmd::projects_pick_folder,
+        projects_cmd::projects_activate,
+        projects_cmd::projects_close,
+        projects_cmd::projects_reorder,
+        projects_cmd::projects_move_to_new_window,
+        projects_cmd::projects_reveal,
+        projects_cmd::projects_list,
+        projects_cmd::projects_tree_state,
+        projects_cmd::projects_save_tree_state,
+        layout_cmd::layout_side_size,
+        layout_cmd::layout_set_side_size,
     ])
 }
 
@@ -92,6 +107,7 @@ pub fn run() {
     // The sprout protocol answers from the installed sprouts, so it needs the data folder up front.
     let sprout_paths = data_paths().expect("Croft's data folder");
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .register_uri_scheme_protocol("sprout", move |_ctx, request| {
             protocol::handle(&sprout_paths, &request)
         })
@@ -99,6 +115,7 @@ pub fn run() {
         .on_window_event(|window, event| {
             if matches!(event, WindowEvent::Destroyed) {
                 fields_cmd::window_closed(window.app_handle(), window.label());
+                projects_cmd::window_closed(window.app_handle(), window.label());
             }
         })
         .setup(move |app| {
@@ -106,6 +123,8 @@ pub fn run() {
             app.manage(fields_cmd::AppState {
                 workspace: Mutex::new(Workspace::new(data_paths()?)),
             });
+            app.manage(projects_cmd::ProjectsState::new(data_paths()?));
+            app.manage(layout_cmd::LayoutState::new(data_paths()?));
             if smoke_requested() {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {

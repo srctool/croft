@@ -1,7 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Croft contributors
 
-import type { ProjectInfo, Projects } from "../projects.ts";
+import type { ProjectInfo, Projects, TreeState } from "../projects.ts";
+
+/** The same made-up files in every fake project: folder path to its entries, folders first. */
+const FILES: Record<string, readonly [name: string, dir: boolean][]> = {
+  "": [
+    ["docs", true],
+    ["src", true],
+    ["README.md", false],
+  ],
+  docs: [["design.md", false]],
+  src: [
+    ["lib.rs", false],
+    ["main.rs", false],
+  ],
+};
 
 const nameOf = (path: string): string => path.split(/[/\\]/).filter(Boolean).at(-1) ?? path;
 
@@ -11,6 +25,7 @@ export function createFakeProjects(initial: readonly ProjectInfo[] = []): Projec
   let active: string | null = open[0]?.id ?? null;
   let recent: { name: string; path: string }[] = [];
   let count = 0;
+  const trees = new Map<string, TreeState>();
 
   const remember = (project: ProjectInfo): void => {
     recent = [
@@ -61,5 +76,15 @@ export function createFakeProjects(initial: readonly ProjectInfo[] = []): Projec
     },
     moveToNewWindow: async (id) => close(id),
     reveal: async () => {},
+    list: async (_id, path) =>
+      (FILES[path] ?? []).map(([name, dir]) => ({
+        name,
+        dir,
+        path: path ? `${path}/${name}` : name,
+      })),
+    treeState: async (id) => trees.get(id) ?? { selection: [], expanded: [] },
+    saveTreeState: async (id, state) => {
+      trees.set(id, state);
+    },
   };
 }

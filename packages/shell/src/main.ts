@@ -7,19 +7,27 @@ import "@srctool/camouflage-core/define";
 import "@srctool/camouflage-skin-material/register";
 import { css, html, LitElement } from "lit";
 import { customElement, query, state } from "lit/decorators.js";
+import { appProjects } from "./app-projects.ts";
 import { type Core, type FieldDto, getCore } from "./core.ts";
 import { demoProjects } from "./fake-core/demo.ts";
-import { noProjects, type Projects } from "./projects.ts";
+import { registerFileIcons } from "./file-tree/icons.ts";
+import { getLayout, type Layout } from "./layout.ts";
+import { noProjects, type Projects, type ProjectsState } from "./projects.ts";
 import { compactTheme, schemeFor } from "./theme/compact.ts";
 import type { CroftTitleBar } from "./title-bar/croft-title-bar.ts";
 import { registerTitleBarIcons } from "./title-bar/icons.ts";
 import { nextRegion, shortcutFor } from "./title-bar/model.ts";
 import { getWindowChrome, type WindowChrome } from "./window-chrome.ts";
 import "./title-bar/croft-title-bar.ts";
+import "./file-tree/croft-file-tree.ts";
 // A file, not an inline <style>: Tauri would add a CSP nonce for it, which blocks the components'.
 import "./shell.css";
 
 registerTitleBarIcons();
+registerFileIcons();
+
+/** The file tree's width before the user has resized it, and its limits (px). */
+const SIDE = { width: 240, min: 160, max: 480 };
 
 const inApp = "__TAURI_INTERNALS__" in window;
 
@@ -35,8 +43,29 @@ export class CroftApp extends LitElement {
       font-family: system-ui, sans-serif;
       font-size: 13px;
     }
+    .body {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+    }
+    croft-file-tree {
+      height: 100%;
+      background: var(--camo-color-surface-container-low);
+    }
+    /* A workbench that hides the tree takes its space, divider included. */
+    camo-split-pane[data-tree-hidden] > camo-pane:first-of-type {
+      display: none;
+    }
+    camo-split-pane[data-tree-hidden] > camo-pane:last-of-type {
+      flex-grow: 1 !important;
+    }
+    .body > * {
+      flex: 1;
+      min-width: 0;
+    }
     main {
       flex: 1;
+      height: 100%;
       display: grid;
       place-content: center;
     }
@@ -44,10 +73,13 @@ export class CroftApp extends LitElement {
 
   @state() private chrome: WindowChrome | null = null;
   @state() private field: FieldDto | null = null;
+  @state() private projectsState: ProjectsState = { open: [], active: null, recent: [] };
+  @state() private sideSize = 0;
   @query("croft-title-bar") private titleBar!: CroftTitleBar;
 
   private readonly core: Core = getCore();
-  private projects: Projects = noProjects;
+  private readonly layout: Layout = getLayout();
+  private projects: Projects = inApp ? appProjects : noProjects;
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     const shortcut = shortcutFor(event, this.chrome?.mac ?? false);
@@ -72,8 +104,10 @@ export class CroftApp extends LitElement {
     super.connectedCallback();
     window.addEventListener("keydown", this.onKeyDown);
     if (!inApp) this.projects = await demoProjects(this.core);
+    this.sideSize = (await this.layout.sideSize()) ?? SIDE.width / window.innerWidth;
     this.chrome = await getWindowChrome();
     await this.updateComplete;
+    await this.chrome.onDropAtTop(36, (paths) => void this.titleBar.openDropped(paths));
     // Smoke tests wait for this, so only say it when a Camouflage component really drew itself
     // in this webview (the open Camouflage check on WebView2 and WebKitGTK, Overview > Risks).
     if (await this.camoRendered()) await this.core.shellReady();
@@ -99,6 +133,47 @@ export class CroftApp extends LitElement {
     return box.width > 0 && box.height > 0;
   }
 
+  private workbench() {
+    return html`<main data-region="main" tabindex="-1" aria-label="Workbench">
+      ${this.projectsState.active ? html`<p>No sprout focused.</p>` : html`<p>No project open.</p>`}
+    </main>`;
+  }
+
+  /**
+   * The file tree beside the workbench, once a project is open, with a divider to drag or move
+   * with the arrow keys. Sprouts choose the tree's mode from L1-12 on.
+   */
+  private body() {
+    const project = this.projectsState.open.find((p) => p.id === this.projectsState.active);
+    if (!project) return this.workbench();
+    return html`<camo-split-pane
+      @camo-resize=${(e: CustomEvent<{ fractions: number[] }>) => {
+        this.sideSize = e.detail.fractions[0] ?? this.sideSize;
+        void this.layout.setSideSize(this.sideSize);
+      }}
+    >
+      <camo-pane
+        size=${this.sideSize}
+        min-size=${SIDE.min}
+        max-size=${SIDE.max}
+        label="Resize file tree"
+      >
+        <croft-file-tree
+          data-region="side"
+          tabindex="-1"
+          @croft-tree-mode=${(e: CustomEvent<string>) => {
+            (e.currentTarget as HTMLElement)
+              .closest("camo-split-pane")
+              ?.toggleAttribute("data-tree-hidden", e.detail === "hide");
+          }}
+          .projects=${this.projects}
+          .project=${project}
+        ></croft-file-tree>
+      </camo-pane>
+      <camo-pane size=${1 - this.sideSize}>${this.workbench()}</camo-pane>
+    </camo-split-pane>`;
+  }
+
   override render() {
     if (!this.chrome) return html``;
     return html`<camo-provider
@@ -114,10 +189,11 @@ export class CroftApp extends LitElement {
           @croft-field-changed=${(e: CustomEvent<FieldDto | null>) => {
             this.field = e.detail;
           }}
+          @croft-projects-changed=${(e: CustomEvent<ProjectsState>) => {
+            this.projectsState = e.detail;
+          }}
         ></croft-title-bar>
-        <main data-region="main" tabindex="-1" aria-label="Workbench">
-          <p>No project open.</p>
-        </main>
+        <div class="body">${this.body()}</div>
       </div>
     </camo-provider>`;
   }
