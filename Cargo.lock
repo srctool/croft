@@ -692,6 +692,11 @@ name = "croft-core"
 version = "0.1.0"
 dependencies = [
  "croft-protocol",
+ "serde",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "toml_edit",
 ]
 
 [[package]]
@@ -4393,6 +4398,7 @@ dependencies = [
  "indexmap 2.14.2",
  "toml_datetime",
  "toml_parser",
+ "toml_writer",
  "winnow",
 ]
 
