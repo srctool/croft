@@ -7,6 +7,7 @@
 //! `tauri-specta` generates their TypeScript types so the two sides cannot drift.
 
 mod fields_cmd;
+pub mod protocol;
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -88,7 +89,12 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
 /// Panics if Tauri cannot start, which has nothing to recover into.
 pub fn run() {
     let builder = specta_builder();
+    // The sprout protocol answers from the installed sprouts, so it needs the data folder up front.
+    let sprout_paths = data_paths().expect("Croft's data folder");
     tauri::Builder::default()
+        .register_uri_scheme_protocol("sprout", move |_ctx, request| {
+            protocol::handle(&sprout_paths, &request)
+        })
         .invoke_handler(builder.invoke_handler())
         .on_window_event(|window, event| {
             if matches!(event, WindowEvent::Destroyed) {

@@ -35,3 +35,6 @@ tracing = "0.1"
 [features]
 # Set by `tauri build`: serve the shell from the bundled files instead of the dev server.
 custom-protocol = ["tauri/custom-protocol"]
+
+[dev-dependencies]
+tempfile.workspace = true

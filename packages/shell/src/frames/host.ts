@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Croft contributors
+
+/**
+ * Sprout views in frames (FR-25, ADR-18): one `<iframe sandbox="allow-scripts">` per view, never
+ * with `allow-same-origin`, loaded from the `sprout` protocol the host serves
+ * (`croft-core::serve`). {@link Bridge} does the message handling; this joins it to real frames.
+ */
+
+import { Bridge, type BridgeHandler, type FrameTarget } from "./bridge.ts";
+import { collectTokens, ThemeSync } from "./theme.ts";
+
+/** The sandbox every view frame gets. `allow-same-origin` must never be in it. */
+export const FRAME_SANDBOX = "allow-scripts";
+
+export type Platform = "windows" | "other";
+
+/** Windows' WebView2 can't give a custom scheme its own origin, so the id goes in the path (R-2). */
+export function detectPlatform(userAgent: string): Platform {
+  return /windows/i.test(userAgent) ? "windows" : "other";
+}
+
+/** Where a view loads from: `sprout://<id>/<entry>`, or on Windows `http://sprout.localhost/<id>/<entry>`. */
+export function viewUrl(sproutId: string, entry: string, platform: Platform): string {
+  const path = entry
+    .split("/")
+    .filter((part) => part !== "" && part !== ".")
+    .map(encodeURIComponent)
+    .join("/");
+  return platform === "windows"
+    ? `http://sprout.localhost/${sproutId}/${path}`
+    : `sprout://${sproutId}/${path}`;
+}
+
+export interface ViewSpec {
+  sproutId: string;
+  viewId: string;
+  /** The view's HTML file inside the sprout, from its manifest (`entry`). */
+  entry: string;
+}
+
+/** Creates view frames and keeps them wired to the bridge and the theme. */
+export class FrameHost {
+  readonly bridge: Bridge;
+  readonly theme: ThemeSync;
+  readonly #platform: Platform;
+  readonly #document: Document;
+
+  constructor(options: { handler: BridgeHandler; document?: Document; window?: Window }) {
+    const doc = options.document ?? document;
+    const win = options.window ?? window;
+    this.#document = doc;
+    this.#platform = detectPlatform(win.navigator.userAgent);
+    this.bridge = new Bridge(options.handler);
+    this.theme = new ThemeSync(this.bridge, () =>
+      collectTokens(win.getComputedStyle(doc.documentElement)),
+    );
+    win.addEventListener("message", (event) => {
+      void this.bridge.receive(event.source, event.data);
+    });
+    // The look changes through the root element's classes and inline style.
+    new MutationObserver(() => this.theme.update()).observe(doc.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "style", "data-theme"],
+    });
+  }
+
+  /** Makes the frame for a view and adds it to `parent`. The caller starts it once it has loaded. */
+  create(spec: ViewSpec, parent: HTMLElement): HTMLIFrameElement {
+    const frame = this.#document.createElement("iframe");
+    // Scripts only: no same-origin access, no forms, no popups, no top navigation.
+    frame.setAttribute("sandbox", FRAME_SANDBOX);
+    frame.title = `${spec.sproutId}: ${spec.viewId}`;
+    frame.src = viewUrl(spec.sproutId, spec.entry, this.#platform);
+    parent.append(frame);
+    const target: FrameTarget = {
+      get source() {
+        return frame.contentWindow;
+      },
+      sproutId: spec.sproutId,
+      viewId: spec.viewId,
+      post: (message) => frame.contentWindow?.postMessage(message, "*"),
+    };
+    this.bridge.add(target);
+    return frame;
+  }
+}
