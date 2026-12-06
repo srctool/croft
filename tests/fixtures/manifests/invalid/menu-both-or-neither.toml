@@ -1,0 +1,28 @@
+# expect-error: contributes.menus[0] | either a `command` or a `switcher`
+# expect-error: contributes.menus[1] | either a `command` or a `switcher`
+# expect-error: contributes.menus[2].switcher | there is no switcher `profil`
+id = "acme.bad"
+name = "Bad"
+version = "0.1.0"
+api = "^0.0"
+license = "MIT"
+
+[[contributes.menus]]
+part = "main"
+menu = "sprout"
+command = "a.b"
+switcher = "profile"
+
+[[contributes.menus]]
+part = "main"
+menu = "file"
+
+[[contributes.menus]]
+part = "main"
+menu = "view"
+switcher = "profil"
+
+[[contributes.switchers]]
+id = "profile"
+part = "main"
+title = "Profile"
