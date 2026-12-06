@@ -1,0 +1,6 @@
+# expect-error: id | `Tend` isn't in the expected form
+id = "Tend"
+name = "Bad"
+version = "0.1.0"
+api = "^0.0"
+license = "MIT"

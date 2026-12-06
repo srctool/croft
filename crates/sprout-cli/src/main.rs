@@ -21,6 +21,15 @@ struct Cli {
 enum Command {
     /// Run a sprout against the fake host in a browser, with its sidecar.
     Dev(DevArgs),
+    /// Check a sprout's sprout.toml and the files it names.
+    Validate(ValidateArgs),
+}
+
+#[derive(Args)]
+struct ValidateArgs {
+    /// The sprout's folder (the one with sprout.toml); the current folder by default.
+    #[arg(default_value = ".")]
+    path: PathBuf,
 }
 
 #[derive(Args)]
@@ -56,6 +65,7 @@ async fn main() -> ExitCode {
             );
             ExitCode::SUCCESS
         }
+        Some(Command::Validate(args)) => validate(&args.path),
         Some(Command::Dev(args)) => {
             if !args.browser {
                 eprintln!(
@@ -80,5 +90,33 @@ async fn main() -> ExitCode {
                 }
             }
         }
+    }
+}
+
+/// Prints what `sprout validate` found; exits 1 if there are errors (warnings don't fail it).
+fn validate(path: &std::path::Path) -> ExitCode {
+    let validated = sprout_cli::validate::validate_dir(path);
+    for diagnostic in &validated.report.diagnostics {
+        eprintln!("{diagnostic}");
+    }
+    let (errors, warnings) = (
+        validated.report.errors().count(),
+        validated.report.warnings().count(),
+    );
+    let plural = |n: usize, word: &str| format!("{n} {word}{}", if n == 1 { "" } else { "s" });
+    if errors == 0 {
+        println!(
+            "ok: {} is a valid sprout ({})",
+            validated.name.as_deref().unwrap_or("the manifest"),
+            plural(warnings, "warning")
+        );
+        ExitCode::SUCCESS
+    } else {
+        println!(
+            "invalid: {}, {}",
+            plural(errors, "error"),
+            plural(warnings, "warning")
+        );
+        ExitCode::FAILURE
     }
 }

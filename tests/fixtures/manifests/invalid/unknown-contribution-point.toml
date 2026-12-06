@@ -1,0 +1,13 @@
+# expect-error: contributes.view | unknown key `view`. Did you mean `views`?
+# expect-error: contributes.openers[0] | missing required key `part`
+id = "acme.bad"
+name = "Bad"
+version = "0.1.0"
+api = "^0.0"
+license = "MIT"
+
+[[contributes.view]]
+id = "x"
+
+[[contributes.openers]]
+match = "*.md"

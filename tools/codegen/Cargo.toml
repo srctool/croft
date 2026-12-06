@@ -12,7 +12,8 @@ publish.workspace = true
 workspace = true
 
 # Licenses: typify (Apache-2.0), schemars (MIT), prettyplease and syn (MIT or Apache-2.0),
-# jsonschema (MIT). Dev tooling only: nothing here ships in croft-protocol.
+# jsonschema (MIT). The generator itself is dev tooling; jsonschema also ships behind
+# croft-protocol's `manifest` feature.
 [dependencies]
 prettyplease = "0.2"
 schemars = "0.8"
@@ -22,5 +23,5 @@ thiserror.workspace = true
 typify = "0.10"
 
 [dev-dependencies]
-jsonschema = { version = "0.64", default-features = false }
+jsonschema.workspace = true
 croft-protocol = { path = "../../crates/croft-protocol" }

@@ -1,0 +1,14 @@
+# expect-error: workbench.layout[1] | there is no view `ghost`
+id = "acme.bad"
+name = "Bad"
+version = "0.1.0"
+api = "^0.0"
+license = "MIT"
+
+[workbench]
+layout = ["main:editor", "side:ghost"]
+
+[[contributes.views]]
+id = "editor"
+part = "main"
+entry = "views/index.html"

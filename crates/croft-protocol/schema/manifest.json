@@ -1,0 +1,236 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/manifest/v0.json",
+  "title": "sprout.toml (manifest v0)",
+  "description": "The manifest of a sprout, as TOML read into JSON. Keys not listed are errors. Checks a schema can't express (references between parts, views and commands, semver, files that must exist) are in croft-protocol's `manifest` module and `sprout validate`.",
+  "type": "object",
+  "required": ["id", "name", "version", "api", "license"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "description": "Namespaced by author, for example srctool.tend. Lower case letters, digits and hyphens, at least two dot-separated parts.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$",
+      "maxLength": 100
+    },
+    "name": { "description": "The name shown to users.", "type": "string", "minLength": 1, "maxLength": 60 },
+    "version": { "description": "SemVer, for example 0.1.0.", "type": "string", "minLength": 1 },
+    "api": { "description": "The plugin API versions the sprout needs, as a SemVer range, for example ^0.1.", "type": "string", "minLength": 1 },
+    "license": { "description": "An SPDX license expression, for example MPL-2.0.", "type": "string", "minLength": 1 },
+    "icon": { "description": "Path of the icon inside the sprout, for example icon.svg.", "type": "string", "minLength": 1 },
+    "forked_from": {
+      "description": "The id of the sprout this one is a fork of (ADR-20).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$"
+    },
+    "updates": {
+      "type": "object",
+      "required": ["source"],
+      "additionalProperties": false,
+      "properties": {
+        "source": { "description": "Where releases are announced: github:owner/repo, or the URL of a small JSON file.", "type": "string", "minLength": 1 }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "state": { "description": "Whether the sprout's state follows the project, the field or the window (ADR-24, ADR-62).", "enum": ["project", "field", "window"] }
+      }
+    },
+    "interfaces": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provides": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "requires": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "recommends": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "workbench": {
+      "description": "What the container shows when the sprout is focused.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fileTree": { "enum": ["show", "hide", "replace"] },
+        "layout": {
+          "description": "area:viewId entries, for example side:tests.",
+          "type": "array",
+          "items": { "type": "string", "pattern": "^(side|main|bottom):[a-z][a-z0-9-]*$" }
+        }
+      }
+    },
+    "sidecar": {
+      "type": "object",
+      "required": ["command"],
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "description": "The program and arguments, run in the sprout's folder: one string, or a table of strings by target triple.",
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            {
+              "type": "object",
+              "minProperties": 1,
+              "propertyNames": { "pattern": "^[a-z0-9_]+-[a-z0-9_]+-[a-z0-9_.-]+$" },
+              "additionalProperties": { "type": "string", "minLength": 1 }
+            }
+          ]
+        },
+        "keepAlive": { "description": "Keep running while hidden (recording, a long test run).", "type": "boolean" }
+      }
+    },
+    "parts": {
+      "description": "The pieces of the sprout the user chooses at install. Contributions and permissions belong to a part; a sprout without parts has one implicit part, main.",
+      "type": "array",
+      "items": { "$ref": "#/definitions/part" }
+    },
+    "contributes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "views": { "type": "array", "items": { "$ref": "#/definitions/view" } },
+        "commands": { "type": "array", "items": { "$ref": "#/definitions/command" } },
+        "menus": { "type": "array", "items": { "$ref": "#/definitions/menu" } },
+        "switchers": { "type": "array", "items": { "$ref": "#/definitions/switcher" } },
+        "mcpTools": { "type": "array", "items": { "$ref": "#/definitions/mcpTool" } },
+        "systemActions": { "type": "array", "items": { "$ref": "#/definitions/systemAction" } },
+        "viewTypes": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
+        "keybindings": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
+        "companions": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
+        "openers": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
+        "statusItems": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
+        "fileTree": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
+        "startActions": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
+        "settings": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
+        "contextActions": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
+        "providers": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
+        "integrations": { "type": "array", "items": { "$ref": "#/definitions/contribution" } }
+      }
+    }
+  },
+  "definitions": {
+    "partId": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$", "maxLength": 40 },
+    "size": { "description": "A memory size, for example 40MB.", "type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?\\s?(KB|MB|GB)$" },
+    "part": {
+      "type": "object",
+      "required": ["id"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/definitions/partId" },
+        "title": { "description": "The name shown in the installer.", "type": "string", "minLength": 1 },
+        "required": { "description": "The part can't be turned off.", "type": "boolean" },
+        "default": { "description": "On by default for optional parts.", "type": "boolean" },
+        "needs": { "description": "Other parts this one needs on.", "type": "array", "items": { "$ref": "#/definitions/partId" } },
+        "os": { "description": "Operating systems the part works on; all when left out.", "type": "array", "minItems": 1, "items": { "enum": ["macos", "windows", "linux"] } },
+        "memory": {
+          "description": "Expected memory, shown in the installer and used by the live budget.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "views": { "$ref": "#/definitions/size" }, "sidecar": { "$ref": "#/definitions/size" } }
+        },
+        "permissions": { "$ref": "#/definitions/permissions" }
+      }
+    },
+    "permissions": {
+      "description": "What the part may do once the user approves (Security and Permissions). Scopes: fs takes project, storage or a named path; process takes executable names, never a shell; network takes host names.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fs": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "read": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+            "write": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+          }
+        },
+        "process": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "network": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "secrets": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "clipboard": { "type": "array", "items": { "enum": ["read", "write"] } },
+        "terminal": { "type": "boolean" }
+      }
+    },
+    "contribution": {
+      "description": "A contribution point whose keys aren't specified in v0: it names its part, and other keys pass.",
+      "type": "object",
+      "required": ["part"],
+      "properties": { "part": { "$ref": "#/definitions/partId" } }
+    },
+    "view": {
+      "type": "object",
+      "required": ["id", "part", "entry"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "part": { "$ref": "#/definitions/partId" },
+        "area": { "enum": ["side", "main", "bottom"] },
+        "title": { "type": "string", "minLength": 1 },
+        "entry": { "description": "The view's HTML file, relative to the sprout's folder.", "type": "string", "minLength": 1 }
+      }
+    },
+    "command": {
+      "type": "object",
+      "required": ["id", "part", "title"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][A-Za-z0-9-]*(\\.[A-Za-z][A-Za-z0-9-]*)+$" },
+        "part": { "$ref": "#/definitions/partId" },
+        "title": { "type": "string", "minLength": 1 },
+        "keybinding": { "type": "string", "minLength": 1 },
+        "when": { "type": "string", "minLength": 1 }
+      }
+    },
+    "menu": {
+      "type": "object",
+      "required": ["part", "menu"],
+      "additionalProperties": false,
+      "properties": {
+        "part": { "$ref": "#/definitions/partId" },
+        "menu": { "enum": ["sprout", "file", "edit", "view", "help"] },
+        "command": { "type": "string", "minLength": 1 },
+        "switcher": { "type": "string", "minLength": 1 },
+        "group": { "type": "string", "minLength": 1 },
+        "order": { "type": "integer" },
+        "toggle": { "type": "boolean" }
+      }
+    },
+    "switcher": {
+      "type": "object",
+      "required": ["id", "part", "title"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "part": { "$ref": "#/definitions/partId" },
+        "title": { "type": "string", "minLength": 1 },
+        "keybinding": { "type": "string", "minLength": 1 }
+      }
+    },
+    "mcpTool": {
+      "type": "object",
+      "required": ["name", "part", "title", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "part": { "$ref": "#/definitions/partId" },
+        "title": { "type": "string", "minLength": 1 },
+        "kind": { "description": "read looks only; act changes something and asks per session.", "enum": ["read", "act"] },
+        "input": { "description": "A JSON Schema file for the tool's input, relative to the sprout's folder.", "type": "string", "minLength": 1 }
+      }
+    },
+    "systemAction": {
+      "type": "object",
+      "required": ["id", "part", "title", "command", "matches", "runs"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9-]*$" },
+        "part": { "$ref": "#/definitions/partId" },
+        "title": { "type": "string", "minLength": 1 },
+        "command": { "type": "string", "minLength": 1 },
+        "matches": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+        "runs": { "enum": ["background", "window"] }
+      }
+    }
+  }
+}

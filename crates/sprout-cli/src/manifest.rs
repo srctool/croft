@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Croft contributors
 
-//! The part of `sprout.toml` that `sprout dev` reads. The manifest schema and
-//! `sprout validate` are L0-6; this reads loosely so a draft manifest still runs, and
-//! says what it couldn't find.
+//! The part of `sprout.toml` that `sprout dev` runs from. The manifest is validated first with
+//! the same checks as `sprout validate` (croft-protocol's `manifest` module), so a manifest
+//! that wouldn't install doesn't run either.
 
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use croft_protocol::manifest::{self, Diagnostic};
 use serde::Serialize;
-use toml::{Table, Value};
+use serde_json::Value;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ManifestError {
@@ -18,13 +19,11 @@ pub enum ManifestError {
         path: String,
         source: std::io::Error,
     },
-    #[error("{path} isn't valid TOML: {source}")]
-    Toml {
+    #[error("{path} isn't a valid manifest; run `sprout validate` for the list:\n{}", .errors.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n"))]
+    Invalid {
         path: String,
-        source: toml::de::Error,
+        errors: Vec<Diagnostic>,
     },
-    #[error("{path} has no `{key}`")]
-    Missing { path: String, key: &'static str },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -41,6 +40,7 @@ pub struct DevManifest {
     pub version: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub api: Option<String>,
+    /// Flat names, like `fs.read`: the union over every part (`sprout dev` runs them all on).
     pub permissions: Vec<String>,
     pub views: Vec<View>,
     pub sidecar: bool,
@@ -61,89 +61,75 @@ impl DevManifest {
     }
 
     pub fn parse(text: &str, path: &str) -> Result<Self, ManifestError> {
-        let table: Table = text.parse().map_err(|source| ManifestError::Toml {
-            path: path.to_owned(),
-            source,
-        })?;
-        let string = |key: &'static str| -> Result<String, ManifestError> {
-            table
+        let (report, value) = manifest::validate_toml(text);
+        let Some(value) = value.filter(|_| report.is_valid()) else {
+            return Err(ManifestError::Invalid {
+                path: path.to_owned(),
+                errors: report.errors().cloned().collect(),
+            });
+        };
+        let string = |key: &str| {
+            value
                 .get(key)
                 .and_then(Value::as_str)
-                .map(str::to_owned)
-                .ok_or_else(|| ManifestError::Missing {
-                    path: path.to_owned(),
-                    key,
-                })
+                .unwrap_or_default()
+                .to_owned()
         };
 
         let mut permissions = BTreeSet::new();
-        if let Some(declared) = table.get("permissions") {
-            collect_permissions(declared, &mut permissions);
+        for part in value
+            .get("parts")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            if let Some(declared) = part.get("permissions") {
+                collect_permissions(declared, &mut permissions);
+            }
         }
-        // Parts may carry their own permissions, as `[[parts]]` entries or `[parts.<id>]` tables.
-        match table.get("parts") {
-            Some(Value::Array(parts)) => parts
-                .iter()
-                .filter_map(|part| part.get("permissions"))
-                .for_each(|declared| collect_permissions(declared, &mut permissions)),
-            Some(Value::Table(parts)) => parts
-                .values()
-                .filter_map(|part| part.get("permissions"))
-                .for_each(|declared| collect_permissions(declared, &mut permissions)),
-            _ => {}
-        }
-
-        let views = table
+        let views = value
             .get("contributes")
             .and_then(|contributes| contributes.get("views"))
             .and_then(Value::as_array)
-            .map(|views| {
-                views
-                    .iter()
-                    .filter_map(|view| {
-                        Some(View {
-                            id: view.get("id")?.as_str()?.to_owned(),
-                            entry: view.get("entry")?.as_str()?.to_owned(),
-                        })
-                    })
-                    .collect()
+            .into_iter()
+            .flatten()
+            .filter_map(|view| {
+                Some(View {
+                    id: view.get("id")?.as_str()?.to_owned(),
+                    entry: view.get("entry")?.as_str()?.to_owned(),
+                })
             })
-            .unwrap_or_default();
-
-        let sidecar_command = table
-            .get("sidecar")
-            .and_then(|sidecar| sidecar.get("command"))
-            .and_then(sidecar_command_for_this_machine);
-
+            .collect();
+        let sidecar = value.get("sidecar");
         Ok(Self {
-            id: string("id")?,
-            name: string("name")?,
-            version: string("version")?,
-            api: table.get("api").and_then(Value::as_str).map(str::to_owned),
+            id: string("id"),
+            name: string("name"),
+            version: string("version"),
+            api: value.get("api").and_then(Value::as_str).map(str::to_owned),
             permissions: permissions.into_iter().collect(),
             views,
-            sidecar: table.contains_key("sidecar"),
-            sidecar_command,
+            sidecar: sidecar.is_some(),
+            sidecar_command: sidecar
+                .and_then(|sidecar| sidecar.get("command"))
+                .and_then(sidecar_command_for_this_machine),
         })
     }
 }
 
-/// `fs = { read = [...], write = [...] }` gives `fs.read` and `fs.write`; `process = [...]`,
-/// `network = [...]`, `secrets = [...]` and `terminal = true` give their own names. Empty
-/// lists and `false` declare nothing.
+/// `fs = { read = [...], write = [...] }` gives `fs.read` and `fs.write`; `process`, `network`,
+/// `secrets`, `clipboard` and `terminal` give their own names. Empty lists and `false`
+/// declare nothing.
 fn collect_permissions(declared: &Value, out: &mut BTreeSet<String>) {
-    let Some(table) = declared.as_table() else {
+    let Some(table) = declared.as_object() else {
         return;
     };
     for (name, value) in table {
         match value {
-            Value::Boolean(false) => {}
+            Value::Bool(false) => {}
             Value::Array(scopes) if scopes.is_empty() => {}
-            Value::Table(scopes) if name == "fs" => {
+            Value::Object(scopes) if name == "fs" => {
                 for (access, scope) in scopes {
-                    if !matches!(scope, Value::Array(list) if list.is_empty())
-                        && scope != &Value::Boolean(false)
-                    {
+                    if scope.as_array().is_some_and(|list| !list.is_empty()) {
                         out.insert(format!("fs.{access}"));
                     }
                 }
@@ -156,10 +142,10 @@ fn collect_permissions(declared: &Value, out: &mut BTreeSet<String>) {
 }
 
 /// `command = "node sidecar.mjs"`, or a table keyed by target triple.
-fn sidecar_command_for_this_machine(command: &Value) -> Option<Vec<String>> {
+pub(crate) fn sidecar_command_for_this_machine(command: &Value) -> Option<Vec<String>> {
     let line = match command {
         Value::String(line) => line.as_str(),
-        Value::Table(by_target) => by_target.get(current_target())?.as_str()?,
+        Value::Object(by_target) => by_target.get(current_target())?.as_str()?,
         _ => return None,
     };
     let parts: Vec<String> = line.split_whitespace().map(str::to_owned).collect();
@@ -188,18 +174,18 @@ id = "srctool.sample-notes"
 name = "Notes"
 version = "0.0.0"
 api = "^0.0"
-
-[permissions]
-fs = { read = ["project"], write = ["project"] }
-terminal = true
-process = []
-network = false
+license = "MIT"
 
 [sidecar]
 command = "node sidecar.mjs"
 
+[[parts]]
+id = "list"
+permissions = { fs = { read = ["project"], write = ["project"] }, terminal = true, process = [] }
+
 [[contributes.views]]
 id = "list"
+part = "list"
 entry = "views/index.html"
 "#;
 
@@ -224,23 +210,18 @@ entry = "views/index.html"
     }
 
     #[test]
-    fn us7_permissions_from_parts_are_merged_in_both_forms() {
-        let array = "id = \"a.b\"\nname = \"B\"\nversion = \"1\"\n[[parts]]\nid = \"x\"\npermissions = { secrets = [\"token\"] }\n";
+    fn us7_permissions_are_the_union_over_the_parts() {
+        let text = "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.0\"\nlicense = \"MIT\"\n[[parts]]\nid = \"x\"\npermissions = { secrets = [\"token\"] }\n[[parts]]\nid = \"y\"\npermissions = { fs = { write = [\"project\"] } }\n";
         assert_eq!(
-            DevManifest::parse(array, "m").expect("parses").permissions,
-            ["secrets"]
-        );
-        let table = "id = \"a.b\"\nname = \"B\"\nversion = \"1\"\n[parts.editor]\npermissions = { fs = { write = [\"project\"] } }\n";
-        assert_eq!(
-            DevManifest::parse(table, "m").expect("parses").permissions,
-            ["fs.write"]
+            DevManifest::parse(text, "m").expect("parses").permissions,
+            ["fs.write", "secrets"]
         );
     }
 
     #[test]
     fn us7_a_sidecar_command_can_be_a_table_per_target() {
         let text = format!(
-            "id = \"a.b\"\nname = \"B\"\nversion = \"1\"\n[sidecar.command]\n\"{}\" = \"bin/side --flag\"\n",
+            "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.0\"\nlicense = \"MIT\"\n[sidecar.command]\n\"{}\" = \"bin/side --flag\"\n",
             current_target()
         );
         let manifest = DevManifest::parse(&text, "m").expect("parses");
@@ -251,17 +232,23 @@ entry = "views/index.html"
     }
 
     #[test]
-    fn us7_a_manifest_without_an_id_says_which_key_is_missing() {
+    fn us7_an_invalid_manifest_doesnt_run_and_lists_what_is_wrong() {
         let error = DevManifest::parse("name = \"B\"\nversion = \"1\"\n", "sprout.toml")
             .expect_err("no id");
-        assert_eq!(error.to_string(), "sprout.toml has no `id`");
+        let message = error.to_string();
+        assert!(
+            message.contains("sprout.toml isn't a valid manifest"),
+            "{message}"
+        );
+        assert!(message.contains("missing required key `id`"), "{message}");
         assert!(DevManifest::parse("id = [", "sprout.toml").is_err());
     }
 
     #[test]
     fn us7_a_view_only_sprout_has_no_sidecar() {
-        let manifest = DevManifest::parse("id = \"a.b\"\nname = \"B\"\nversion = \"1\"\n", "m")
-            .expect("parses");
+        let text =
+            "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.0\"\nlicense = \"MIT\"\n";
+        let manifest = DevManifest::parse(text, "m").expect("parses");
         assert!(!manifest.sidecar);
         assert_eq!(manifest.sidecar_command, None);
     }

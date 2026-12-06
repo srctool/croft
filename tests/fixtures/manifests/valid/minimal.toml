@@ -1,0 +1,11 @@
+# The smallest manifest: no parts, so one implicit part, main.
+id = "acme.hello"
+name = "Hello"
+version = "0.1.0"
+api = "^0.0"
+license = "Apache-2.0"
+
+[[contributes.views]]
+id = "hello"
+part = "main"
+entry = "views/index.html"
