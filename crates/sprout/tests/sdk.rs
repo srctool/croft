@@ -491,3 +491,49 @@ async fn fr40_calls_waiting_when_the_host_goes_away_fail_instead_of_hanging() {
     // The handler was stopped with the loop; it never reports, and nothing hangs.
     assert!(result_rx.try_recv().is_err());
 }
+
+/// Bloom's gap in v0.1.0: nothing let a sidecar register its commands when it started.
+#[tokio::test]
+async fn us7_a_sidecar_registers_its_commands_once_the_host_is_ready() {
+    async fn register(ctx: Context) {
+        assert_eq!(
+            ctx.initialize_params().map(|init| init.locale.as_str()),
+            Some("id-ID")
+        );
+        let _: Value = ctx
+            .client
+            .call(
+                "commands.register",
+                &json!({ "id": "sample.refresh", "title": "Refresh" }),
+            )
+            .await
+            .expect("registered");
+        ctx.client
+            .notify("sample.registered", &Value::Null)
+            .expect("notify");
+    }
+    let (mut host, _task) = start(Sprout::new().on_initialized(register));
+    host.initialize().await;
+    host.send(Notification::new("initialized", None)).await;
+
+    let Message::Request(ask) = host.recv().await else {
+        panic!("a request from the sidecar")
+    };
+    assert_eq!(ask.method, "commands.register");
+    assert_eq!(
+        ask.params,
+        Some(json!({ "id": "sample.refresh", "title": "Refresh" }))
+    );
+    host.send(ask.ok(Value::Null)).await;
+    let Message::Notification(done) = host.recv().await else {
+        panic!("the hook saw the answer")
+    };
+    assert_eq!(done.method, "sample.registered");
+
+    // A repeated `initialized` doesn't run it again: the next thing heard is the answer below.
+    host.send(Notification::new("initialized", None)).await;
+    host.next_id += 1;
+    host.send(Request::new(host.next_id, "sample.nope", None))
+        .await;
+    assert!(matches!(host.recv().await, Message::Response(_)));
+}
