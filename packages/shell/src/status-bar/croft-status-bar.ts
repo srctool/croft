@@ -16,9 +16,9 @@ export class CroftStatusBar extends LitElement {
     footer {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 16px;
       height: 22px;
-      padding: 0 8px;
+      padding: 0 12px;
       box-sizing: border-box;
       font-size: 11px;
       white-space: nowrap;
@@ -30,7 +30,7 @@ export class CroftStatusBar extends LitElement {
     .host {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 16px;
       margin-left: auto;
     }
     .job {

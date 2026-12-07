@@ -51,6 +51,9 @@ export const commands = {
 	notificationsDismiss: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("notifications_dismiss", { id }, options),
 	notificationsClear: (options?: InvokeOptions) => __TAURI_INVOKE<null>("notifications_clear", undefined, options),
 	notificationsMarkRead: (options?: InvokeOptions) => __TAURI_INVOKE<null>("notifications_mark_read", undefined, options),
+	/**  Every file of the project, for the palette. Async: walking a big folder takes a moment. */
+	projectsFiles: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("projects_files", { id }, options),
+	commandsList: (options?: InvokeOptions) => __TAURI_INVOKE<CommandDto[]>("commands_list", undefined, options),
 };
 
 /** Events */
@@ -63,6 +66,12 @@ export const events = {
 export type AppInfo = {
 	name: string,
 	version: string,
+};
+
+export type CommandDto = {
+	id: string,
+	title: string,
+	source: string,
 };
 
 /**  Every command's error: a stable code for logic and a sentence for people. */

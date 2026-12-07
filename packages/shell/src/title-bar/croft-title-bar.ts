@@ -32,9 +32,9 @@ export class CroftTitleBar extends LitElement {
     header {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
       height: 36px;
-      padding: 0 4px;
+      padding: 0 8px;
       box-sizing: border-box;
       background: var(--camo-color-surface-container-low);
       color: var(--camo-color-on-surface);
@@ -47,7 +47,7 @@ export class CroftTitleBar extends LitElement {
     }
     .separator {
       width: 1px;
-      height: 20px;
+      height: 16px;
       background: var(--camo-color-outline);
     }
     .end {
@@ -70,7 +70,10 @@ export class CroftTitleBar extends LitElement {
   @state() private projectsState: ProjectsState = { open: [], active: null, recent: [] };
 
   @query("croft-field-menu") fieldMenu!: CroftFieldMenu;
-  @query("croft-notification-center") center!: HTMLElement & { refresh(): Promise<void> };
+  @query("croft-notification-center") center!: HTMLElement & {
+    refresh(): Promise<void>;
+    show(): Promise<void>;
+  };
   @query("croft-field-dialog") private dialog!: CroftFieldDialog;
   @query("croft-project-menu") private projectMenu!: CroftProjectMenu;
 
@@ -124,6 +127,9 @@ export class CroftTitleBar extends LitElement {
   private run(shortcut: Shortcut): boolean {
     const { open, active } = this.projectsState;
     switch (shortcut) {
+      case "commandPalette":
+        this.dispatchEvent(new CustomEvent("croft-open-palette"));
+        return true;
       case "quickSwitch":
         void this.projectMenu.show();
         return true;
@@ -145,6 +151,39 @@ export class CroftTitleBar extends LitElement {
       default:
         return false;
     }
+  }
+
+  /** Switches this window to another field. */
+  async switchField(id: string): Promise<void> {
+    await this.fieldAction({ kind: "switch", id });
+  }
+
+  /** A project, field or notification command from the palette; `false` if it isn't one. */
+  async runCommand(id: string): Promise<boolean> {
+    const { open, active } = this.projectsState;
+    const [, area, verb] = id.split(".");
+    if (area === "project") {
+      const next = verb === "next" ? nextProject(open, active, 1) : null;
+      if (verb === "open") await this.project({ kind: "open" });
+      else if (next) await this.project({ kind: "activate", id: next });
+      else if (active && (verb === "close" || verb === "move" || verb === "reveal")) {
+        await this.project({ kind: verb, id: active });
+      }
+    } else if (area === "field") {
+      await this.fieldAction({
+        kind: verb as "new" | "newWindow" | "duplicate" | "edit" | "delete",
+      });
+    } else if (area === "notifications") {
+      await this.center.show();
+    } else return false;
+    return true;
+  }
+
+  /** Opens a project that is open here, or a recent folder. */
+  async openProject(target: { id: string } | { path: string }): Promise<void> {
+    await this.project(
+      "id" in target ? { kind: "activate", id: target.id } : { kind: "open", path: target.path },
+    );
   }
 
   private async project(action: ProjectAction): Promise<void> {

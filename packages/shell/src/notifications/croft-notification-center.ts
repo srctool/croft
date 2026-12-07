@@ -38,7 +38,7 @@ export class CroftNotificationCenter extends LitElement {
       width: min(360px, 90vw);
       max-height: calc(100vh - 70px);
       overflow: auto;
-      padding: 8px;
+      padding: 10px;
       border: 1px solid var(--camo-color-outline);
       border-radius: 12px;
       background: var(--camo-color-surface-container-high);
@@ -62,8 +62,8 @@ export class CroftNotificationCenter extends LitElement {
     li {
       display: flex;
       align-items: flex-start;
-      gap: 8px;
-      padding: 8px;
+      gap: 12px;
+      padding: 12px 8px;
       border-top: 1px solid var(--camo-color-outline-variant);
     }
     li > div {
@@ -95,14 +95,15 @@ export class CroftNotificationCenter extends LitElement {
     if (this.panel?.matches(":popover-open")) await this.notices.markRead();
   }
 
-  private async toggle(): Promise<void> {
-    if (this.panel.matches(":popover-open")) {
-      this.panel.hidePopover();
-      return;
-    }
-    this.panel.showPopover();
+  async show(): Promise<void> {
+    if (!this.panel.matches(":popover-open")) this.panel.showPopover();
     await this.notices.markRead();
     await this.refresh();
+  }
+
+  private async toggle(): Promise<void> {
+    if (this.panel.matches(":popover-open")) this.panel.hidePopover();
+    else await this.show();
   }
 
   override render() {

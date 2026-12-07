@@ -8,9 +8,14 @@ import "@srctool/camouflage-skin-material/register";
 import { css, html, LitElement } from "lit";
 import { customElement, query, state } from "lit/decorators.js";
 import { appProjects } from "./app-projects.ts";
+import { appCommands } from "./commands.ts";
 import { type Core, type FieldDto, getCore } from "./core.ts";
+import { fakeCommands } from "./fake-core/commands.ts";
 import { demoProjects } from "./fake-core/demo.ts";
 import { createFakeNotices } from "./fake-core/notices.ts";
+import type { CroftFileTree } from "./file-tree/croft-file-tree.ts";
+import type { CroftPalette, PaletteChoice } from "./palette/croft-palette.ts";
+import "./palette/croft-palette.ts";
 import { registerFileIcons } from "./file-tree/icons.ts";
 import { getLayout, type Layout } from "./layout.ts";
 import { appNotices, type Notices } from "./notices.ts";
@@ -84,6 +89,8 @@ export class CroftApp extends LitElement {
   @state() private status: StatusData = emptyStatus;
   @state() private settingsPage: string | null = null;
   @query("croft-toasts") private toasts!: CroftToasts;
+  @query("croft-palette") private palette!: CroftPalette;
+  @query("croft-file-tree") private tree!: CroftFileTree | null;
   private notices!: Notices;
   @query("croft-title-bar") private titleBar!: CroftTitleBar;
 
@@ -151,6 +158,17 @@ export class CroftApp extends LitElement {
     await button.updateComplete;
     const box = button.getBoundingClientRect();
     return box.width > 0 && box.height > 0;
+  }
+
+  private async choose(choice: PaletteChoice): Promise<void> {
+    if (choice.kind === "field") await this.titleBar.switchField(choice.id);
+    else if (choice.kind === "project") await this.titleBar.openProject({ id: choice.id });
+    else if (choice.kind === "recent") await this.titleBar.openProject({ path: choice.path });
+    else if (choice.kind === "file") await this.tree?.reveal(choice.path);
+    else if (!(await this.titleBar.runCommand(choice.id))) {
+      if (choice.id === "croft.settings.memory") this.settingsPage = "memory";
+      else await this.notices.post("info", "The sprout installer isn’t built yet.", "Sprouts");
+    }
   }
 
   private workbench() {
@@ -225,6 +243,7 @@ export class CroftApp extends LitElement {
           @croft-field-changed=${(e: CustomEvent<FieldDto | null>) => {
             this.field = e.detail;
           }}
+          @croft-open-palette=${() => void this.palette.show()}
           @croft-projects-changed=${(e: CustomEvent<ProjectsState>) => {
             this.projectsState = e.detail;
           }}
@@ -237,6 +256,13 @@ export class CroftApp extends LitElement {
           }}
         ></croft-status-bar>
         <croft-toasts></croft-toasts>
+        <croft-palette
+          .core=${this.core}
+          .projects=${this.projects}
+          .commands=${inApp ? appCommands : fakeCommands}
+          .mac=${this.chrome.mac}
+          @croft-palette-choice=${(e: CustomEvent<PaletteChoice>) => void this.choose(e.detail)}
+        ></croft-palette>
       </div>
     </camo-provider>`;
   }

@@ -23,22 +23,22 @@ export class CroftProjectMenu extends LitElement {
       width: min(420px, 90vw);
       max-height: calc(100vh - 56px);
       overflow: auto;
-      padding: 8px;
+      padding: 10px;
       border: 1px solid var(--camo-color-outline);
       border-radius: 12px;
       background: var(--camo-color-surface-container-high);
       color: var(--camo-color-on-surface);
       /* 32 px rows in menus and pickers (ADR-37). */
       --camo-list-item-min-height-one-line: 32px;
-      --camo-list-item-min-height-two-lines: 40px;
+      --camo-list-item-min-height-two-lines: 44px;
     }
     camo-search-field {
       display: block;
       width: 100%;
     }
     h2 {
-      margin: 8px 8px 4px;
-      font-size: 12px;
+      margin: 14px 12px 6px;
+      font-size: 11px;
       font-weight: 500;
       color: var(--camo-color-on-surface-variant);
     }

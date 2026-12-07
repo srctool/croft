@@ -39,6 +39,8 @@ export interface Projects {
   /** False until the window has a field: projects belong to one. */
   readonly available: boolean;
   list(id: string, path: string): Promise<TreeEntry[]>;
+  /** Every file of the project, for the palette's search. */
+  files(id: string): Promise<string[]>;
   treeState(id: string): Promise<TreeState>;
   saveTreeState(id: string, state: TreeState): Promise<void>;
   state(): Promise<ProjectsState>;
@@ -63,6 +65,7 @@ export const noProjects: Projects = {
   moveToNewWindow: nothing,
   reveal: nothing,
   list: async () => [],
+  files: async () => [],
   treeState: async () => ({ selection: [], expanded: [] }),
   saveTreeState: nothing,
 };

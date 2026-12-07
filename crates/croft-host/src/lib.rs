@@ -6,6 +6,7 @@
 //! The shell talks to the core only through the commands and events collected here (ADR-58), and
 //! `tauri-specta` generates their TypeScript types so the two sides cannot drift.
 
+mod commands_cmd;
 mod fields_cmd;
 mod layout_cmd;
 mod notifications_cmd;
@@ -101,6 +102,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             notifications_cmd::notifications_dismiss,
             notifications_cmd::notifications_clear,
             notifications_cmd::notifications_mark_read,
+            projects_cmd::projects_files,
+            commands_cmd::commands_list,
         ])
         .events(collect_events![notifications_cmd::NotificationsChanged])
 }
@@ -135,6 +138,9 @@ pub fn run() {
             app.manage(layout_cmd::LayoutState::new(data_paths()?));
             app.manage(notifications_cmd::NotificationsState::default());
             notifications_cmd::forward(app.handle());
+            app.manage(commands_cmd::CommandsState(Mutex::new(
+                croft_core::commands::Registry::with_host_commands()?,
+            )));
             if smoke_requested() {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {

@@ -33,16 +33,16 @@ export class CroftFieldDialog extends LitElement {
   static override styles = css`
     fieldset {
       border: 0;
-      margin: 12px 0 0;
+      margin: 16px 0 0;
       padding: 0;
       display: flex;
       flex-wrap: wrap;
-      gap: 4px;
+      gap: 6px;
       max-width: 320px;
     }
     legend {
       padding: 0;
-      margin-bottom: 4px;
+      margin-bottom: 8px;
     }
     label {
       display: inline-flex;
