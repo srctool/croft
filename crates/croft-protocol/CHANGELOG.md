@@ -4,7 +4,7 @@ Every change to the plugin API lands here, with a version bump, **before** the h
 
 A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION` has no entry below.
 
-## [Unreleased]
+## [0.1.1], 2026-12-07
 
 No change to the contract; two places where the SDK and the tools didn't keep it.
 
