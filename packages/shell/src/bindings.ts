@@ -54,6 +54,13 @@ export const commands = {
 	/**  Every file of the project, for the palette. Async: walking a big folder takes a moment. */
 	projectsFiles: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("projects_files", { id }, options),
 	commandsList: (options?: InvokeOptions) => __TAURI_INVOKE<CommandDto[]>("commands_list", undefined, options),
+	/**  Async: walking the folders takes a moment. */
+	storageReport: (options?: InvokeOptions) => __TAURI_INVOKE<StorageDto_Serialize>("storage_report", undefined, options),
+	storageClearCache: (sprout: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("storage_clear_cache", { sprout }, options),
+	storageClearTools: (options?: InvokeOptions) => __TAURI_INVOKE<null>("storage_clear_tools", undefined, options),
+	storageRemovePrevious: (sprout: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("storage_remove_previous", { sprout }, options),
+	memoryReport: (options?: InvokeOptions) => __TAURI_INVOKE<MemoryDto>("memory_report", undefined, options),
+	memorySetBudget: (mb: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("memory_set_budget", { mb }, options),
 };
 
 /** Events */
@@ -119,6 +126,11 @@ export type FieldSpecDto = {
 	look: LookDto,
 };
 
+export type FieldUsageDto = {
+	id: string,
+	bytes: number | null,
+};
+
 export type LevelDto = "info" | "success" | "warning" | "error";
 
 export type LookDto = {
@@ -126,6 +138,18 @@ export type LookDto = {
 	density: string,
 	theme: string,
 	keymap: string,
+	/**  A field color to use instead of the theme's accent; empty for the theme's. */
+	accent: string,
+	/**  The interface font; empty for the platform's. */
+	font: string,
+};
+
+export type MemoryDto = {
+	total_mb: number,
+	croft_mb: number,
+	children_mb: number,
+	includes_webview: boolean,
+	budget_mb: number,
 };
 
 export type NoticeDto = NoticeDto_Serialize | NoticeDto_Deserialize;
@@ -193,6 +217,46 @@ export type ProjectsDto_Serialize = {
 	open: ProjectDto[],
 	active: string | null,
 	recent: ProjectDto[],
+};
+
+export type SproutUsageDto = SproutUsageDto_Serialize | SproutUsageDto_Deserialize;
+
+export type SproutUsageDto_Deserialize = {
+	id: string,
+	name: string,
+	version: string,
+	files: number | null,
+	previous_version?: string | null,
+	previous: number | null,
+	data: number | null,
+	cache: number | null,
+	dev: boolean,
+};
+
+export type SproutUsageDto_Serialize = {
+	id: string,
+	name: string,
+	version: string,
+	files: number | null,
+	previous_version: string | null,
+	previous: number | null,
+	data: number | null,
+	cache: number | null,
+	dev: boolean,
+};
+
+export type StorageDto = StorageDto_Serialize | StorageDto_Deserialize;
+
+export type StorageDto_Deserialize = {
+	sprouts: SproutUsageDto_Deserialize[],
+	fields: FieldUsageDto[],
+	tool_cache: number | null,
+};
+
+export type StorageDto_Serialize = {
+	sprouts: SproutUsageDto_Serialize[],
+	fields: FieldUsageDto[],
+	tool_cache: number | null,
 };
 
 /**  The file tree's part of a project's saved state. */

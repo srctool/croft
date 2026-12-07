@@ -53,6 +53,7 @@ pub const HOST_COMMANDS: &[(&str, &str)] = &[
     ("croft.sprout.add", "Add Sprout…"),
     ("croft.sprout.manage", "Install and Configure Sprouts…"),
     ("croft.notifications.show", "Show Notifications"),
+    ("croft.settings.open", "Open Settings"),
     ("croft.settings.memory", "Open Settings › Memory"),
 ];
 

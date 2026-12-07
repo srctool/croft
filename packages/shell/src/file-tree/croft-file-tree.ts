@@ -33,9 +33,6 @@ export class CroftFileTree extends LitElement {
       overflow: auto;
       box-sizing: border-box;
       padding: 4px 6px 12px;
-      --camo-tree-row-height: 24px;
-      --camo-tree-indent: 14px;
-      --camo-tree-icon-size: 16px;
     }
     :host([mode="hide"]) {
       display: none;

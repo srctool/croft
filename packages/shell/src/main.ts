@@ -16,15 +16,19 @@ import { createFakeNotices } from "./fake-core/notices.ts";
 import type { CroftFileTree } from "./file-tree/croft-file-tree.ts";
 import type { CroftPalette, PaletteChoice } from "./palette/croft-palette.ts";
 import "./palette/croft-palette.ts";
+import { createFakeUsage } from "./fake-core/usage.ts";
+import type { SettingsPage } from "./settings/model.ts";
+import "./settings/croft-settings.ts";
 import { registerFileIcons } from "./file-tree/icons.ts";
 import { getLayout, type Layout } from "./layout.ts";
 import { appNotices, type Notices } from "./notices.ts";
 import type { CroftToasts } from "./notifications/croft-toasts.ts";
 import { emptyStatus, type StatusData } from "./status-bar/model.ts";
+import { appUsage, type Usage } from "./usage.ts";
 import "./notifications/croft-toasts.ts";
 import "./status-bar/croft-status-bar.ts";
 import { noProjects, type Projects, type ProjectsState } from "./projects.ts";
-import { compactTheme, schemeFor } from "./theme/compact.ts";
+import { fontStack, schemeFor, themeFor } from "./theme/compact.ts";
 import type { CroftTitleBar } from "./title-bar/croft-title-bar.ts";
 import { registerTitleBarIcons } from "./title-bar/icons.ts";
 import { nextRegion, shortcutFor } from "./title-bar/model.ts";
@@ -79,6 +83,11 @@ export class CroftApp extends LitElement {
       height: 100%;
       display: grid;
       place-content: center;
+      overflow: hidden;
+    }
+    main:has(croft-settings) {
+      place-content: stretch;
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     }
   `;
 
@@ -87,7 +96,8 @@ export class CroftApp extends LitElement {
   @state() private projectsState: ProjectsState = { open: [], active: null, recent: [] };
   @state() private sideSize = 0;
   @state() private status: StatusData = emptyStatus;
-  @state() private settingsPage: string | null = null;
+  @state() private settingsPage: SettingsPage | null = null;
+  @state() private version = "";
   @query("croft-toasts") private toasts!: CroftToasts;
   @query("croft-palette") private palette!: CroftPalette;
   @query("croft-file-tree") private tree!: CroftFileTree | null;
@@ -95,6 +105,7 @@ export class CroftApp extends LitElement {
   @query("croft-title-bar") private titleBar!: CroftTitleBar;
 
   private readonly core: Core = getCore();
+  private readonly usage: Usage = inApp ? appUsage : createFakeUsage();
   private readonly layout: Layout = getLayout();
   private projects: Projects = inApp ? appProjects : noProjects;
 
@@ -125,6 +136,7 @@ export class CroftApp extends LitElement {
     if (!inApp) this.projects = await demoProjects(this.core);
     this.sideSize = (await this.layout.sideSize()) ?? SIDE.width / window.innerWidth;
     const chrome = await getWindowChrome();
+    this.version = (await this.core.appInfo()).version;
     this.notices = inApp ? appNotices(chrome.label) : createFakeNotices();
     // Lets `pnpm shell:dev` and the browser tests play a sprout or the host posting.
     if (!inApp) Object.assign(window, { croftNotices: this.notices });
@@ -167,27 +179,31 @@ export class CroftApp extends LitElement {
     else if (choice.kind === "file") await this.tree?.reveal(choice.path);
     else if (!(await this.titleBar.runCommand(choice.id))) {
       if (choice.id === "croft.settings.memory") this.settingsPage = "memory";
+      else if (choice.id === "croft.settings.open") this.settingsPage = "look";
       else await this.notices.post("info", "The sprout installer isn’t built yet.", "Sprouts");
     }
   }
 
+  /** The main area: the Settings tab when it is open, else the workbench. */
   private workbench() {
     return html`<main data-region="main" tabindex="-1" aria-label="Workbench">
       ${
-        this.settingsPage === "memory"
-          ? html`<p>
-              Settings › Memory isn’t built yet.
-              <camo-button
-                appearance="ghost"
-                text="Close"
-                @click=${() => {
-                  this.settingsPage = null;
-                }}
-              ></camo-button>
-            </p>`
-          : this.projectsState.active
-            ? html`<p>No sprout focused.</p>`
-            : html`<p>No project open.</p>`
+        this.settingsPage
+          ? html`<croft-settings
+              .core=${this.core}
+              .usage=${this.usage}
+              .field=${this.field}
+              .page=${this.settingsPage}
+              .version=${this.version}
+              @croft-settings-page=${(e: CustomEvent<SettingsPage>) => {
+                this.settingsPage = e.detail;
+              }}
+              @croft-settings-close=${() => {
+                this.settingsPage = null;
+              }}
+              @croft-look-changed=${() => void this.titleBar.refresh()}
+            ></croft-settings>`
+          : html`<p>${this.projectsState.active ? "No sprout focused." : "No project open."}</p>`
       }
     </main>`;
   }
@@ -232,9 +248,14 @@ export class CroftApp extends LitElement {
     return html`<camo-provider
       skin="material"
       scheme=${schemeFor(this.field?.spec.look.theme)}
-      .theme=${compactTheme}
+      .theme=${themeFor(this.field?.spec.look)}
     >
-      <div class="window">
+      <div
+        class="window"
+        style="color-scheme: ${schemeFor(this.field?.spec.look.theme)}; font-family: ${fontStack(
+          this.field?.spec.look.font ?? "",
+        )}"
+      >
         <croft-title-bar
           .core=${this.core}
           .projects=${this.projects}
@@ -244,6 +265,9 @@ export class CroftApp extends LitElement {
             this.field = e.detail;
           }}
           @croft-open-palette=${() => void this.palette.show()}
+          @croft-open-settings=${(e: CustomEvent<SettingsPage>) => {
+            this.settingsPage = e.detail;
+          }}
           @croft-projects-changed=${(e: CustomEvent<ProjectsState>) => {
             this.projectsState = e.detail;
           }}
@@ -251,7 +275,7 @@ export class CroftApp extends LitElement {
         <div class="body">${this.body()}</div>
         <croft-status-bar
           .status=${this.status}
-          @croft-open-settings=${(e: CustomEvent<string>) => {
+          @croft-open-settings=${(e: CustomEvent<SettingsPage>) => {
             this.settingsPage = e.detail;
           }}
         ></croft-status-bar>

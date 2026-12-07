@@ -127,6 +127,11 @@ export class CroftTitleBar extends LitElement {
   private run(shortcut: Shortcut): boolean {
     const { open, active } = this.projectsState;
     switch (shortcut) {
+      case "settings":
+        this.dispatchEvent(
+          new CustomEvent("croft-open-settings", { detail: "look", bubbles: true, composed: true }),
+        );
+        return true;
       case "commandPalette":
         this.dispatchEvent(new CustomEvent("croft-open-palette"));
         return true;

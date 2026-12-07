@@ -659,6 +659,23 @@ impl Sprouts {
             .collect())
     }
 
+    /// Deletes the version kept for rollback; the current one stays.
+    ///
+    /// # Errors
+    ///
+    /// A sprout that isn't installed, or files that can't be removed.
+    pub fn remove_previous(&self, id: &str) -> Result<(), SproutsError> {
+        let sprout = self.get(id)?;
+        let Some(previous) = sprout.previous.filter(|_| !sprout.dev) else {
+            return Ok(());
+        };
+        let dir = self.paths.sprout_dir(id, &previous)?;
+        if dir.exists() {
+            fs::remove_dir_all(&dir).map_err(io_at(&dir))?;
+        }
+        self.write_versions(id, &sprout.version, None)
+    }
+
     // ---- Uninstall ---------------------------------------------------------------------------
 
     /// Removes a sprout: its files, and in every field its on/off state, settings, private data

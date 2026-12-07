@@ -10,7 +10,14 @@ const spec = (name: string): FieldSpecDto => ({
   icon: "folder",
   color: "blue",
   purpose: "",
-  look: { skin: "material", density: "compact", theme: "one-dark", keymap: "default" },
+  look: {
+    skin: "material",
+    density: "compact",
+    theme: "one-dark",
+    keymap: "default",
+    accent: "",
+    font: "",
+  },
 });
 
 test("NFR-9 the fake core answers the same typed commands as the app", async () => {

@@ -1,0 +1,412 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Croft contributors
+
+/**
+ * Settings as a tab in the main area (FR-11, ADR-48): this field's pages and Croft's. Look applies
+ * as it is chosen; Storage and Memory show what the core measured.
+ */
+
+import { css, html, LitElement, nothing, type PropertyValues } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import type { Core, FieldDto, LookDto } from "../core.ts";
+import { ACCENTS, schemeFor } from "../theme/compact.ts";
+import type { MemoryReport, Storage, Usage } from "../usage.ts";
+import { formatBytes, GROUPS, LATER, type RunningSprout, type SettingsPage } from "./model.ts";
+
+@customElement("croft-settings")
+export class CroftSettings extends LitElement {
+  static override styles = css`
+    :host {
+      display: flex;
+      min-height: 0;
+      height: 100%;
+    }
+    nav {
+      flex: none;
+      width: 180px;
+      overflow: auto;
+      padding: 8px;
+      border-right: 1px solid var(--camo-color-outline-variant);
+    }
+    h2 {
+      margin: 12px 8px 4px;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--camo-color-on-surface-variant);
+    }
+    nav button {
+      display: block;
+      width: 100%;
+      padding: 6px 10px;
+      border: 0;
+      border-radius: 6px;
+      font: inherit;
+      text-align: left;
+      color: inherit;
+      background: transparent;
+      cursor: pointer;
+    }
+    nav button[aria-current="page"] {
+      background: var(--camo-color-secondary-container);
+      color: var(--camo-color-on-secondary-container);
+    }
+    section {
+      flex: 1;
+      min-width: 0;
+      overflow: auto;
+      padding: 16px 24px 32px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      max-width: 640px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 17px;
+    }
+    fieldset {
+      margin: 20px 0 0;
+      padding: 0;
+      border: 0;
+    }
+    legend {
+      padding: 0;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+    label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0 16px 8px 0;
+      cursor: pointer;
+    }
+    input[type="radio"] {
+      accent-color: var(--camo-color-primary);
+    }
+    .swatch {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+    }
+    camo-text-field {
+      display: block;
+      max-width: 280px;
+      margin-top: 20px;
+    }
+    table {
+      width: 100%;
+      max-width: 640px;
+      margin-top: 16px;
+      border-collapse: collapse;
+    }
+    th,
+    td {
+      white-space: nowrap;
+      padding: 8px 12px 8px 0;
+      text-align: left;
+      border-bottom: 1px solid var(--camo-color-outline-variant);
+    }
+    th {
+      font-size: 11px;
+      color: var(--camo-color-on-surface-variant);
+    }
+    p {
+      max-width: 640px;
+      color: var(--camo-color-on-surface-variant);
+    }
+    p[role="alert"] {
+      color: var(--camo-color-error);
+    }
+  `;
+
+  @property({ attribute: false }) core!: Core;
+  @property({ attribute: false }) usage!: Usage;
+  @property({ attribute: false }) field: FieldDto | null = null;
+  @property() page: SettingsPage = "look";
+  @property({ attribute: false }) running: readonly RunningSprout[] = [];
+  @property() version = "";
+  @state() private storage: Storage | null = null;
+  @state() private memory: MemoryReport | null = null;
+  @state() private fieldNames = new Map<string, string>();
+  @state() private error = "";
+
+  override updated(changed: PropertyValues): void {
+    if (changed.has("page")) void this.load();
+  }
+
+  private async load(): Promise<void> {
+    this.error = "";
+    try {
+      if (this.page === "storage") {
+        this.fieldNames = new Map((await this.core.fieldsList()).map((f) => [f.id, f.spec.name]));
+        this.storage = await this.usage.storage();
+      } else if (this.page === "memory") this.memory = await this.usage.memory();
+    } catch (error) {
+      this.error = (error as { message?: string }).message ?? String(error);
+    }
+  }
+
+  private emit(name: string, detail?: unknown): void {
+    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
+  }
+
+  private async act(run: () => Promise<void>): Promise<void> {
+    try {
+      await run();
+    } catch (error) {
+      this.error = (error as { message?: string }).message ?? String(error);
+      return;
+    }
+    await this.load();
+  }
+
+  private async setLook(patch: Partial<LookDto>): Promise<void> {
+    const field = this.field;
+    if (!field) return;
+    await this.act(async () => {
+      await this.core.fieldsEdit(field.id, { look: { ...field.spec.look, ...patch } });
+      this.emit("croft-look-changed");
+    });
+  }
+
+  private choices(
+    legend: string,
+    name: "theme" | "density" | "accent",
+    options: readonly (readonly [value: string, label: string])[],
+  ) {
+    const current = this.field?.spec.look[name];
+    const accents = ACCENTS[schemeFor(this.field?.spec.look.theme)];
+    return html`<fieldset>
+      <legend>${legend}</legend>
+      ${options.map(
+        ([value, label]) => html`<label>
+          <input
+            type="radio"
+            name=${name}
+            value=${value}
+            .checked=${current === value}
+            @change=${() => void this.setLook({ [name]: value })}
+          />
+          ${
+            name === "accent" && value
+              ? html`<span class="swatch" style="background:${accents[value]}"></span>`
+              : nothing
+          }
+          ${label}
+        </label>`,
+      )}
+    </fieldset>`;
+  }
+
+  private look() {
+    if (!this.field) return html`<p>Make or pick a field first; the look belongs to it.</p>`;
+    const accents = Object.keys(ACCENTS.dark).map(
+      (name) => [name, `${name[0]?.toUpperCase()}${name.slice(1)}`] as const,
+    );
+    return html`<p>For the field “${this.field.spec.name}”. Changes apply at once.</p>
+      ${this.choices("Theme", "theme", [
+        ["one-dark", "One Dark"],
+        ["one-light", "One Light"],
+      ])}
+      ${this.choices("Density", "density", [
+        ["compact", "Compact"],
+        ["comfortable", "Comfortable"],
+      ])}
+      ${this.choices("Accent", "accent", [["", "The theme’s"], ...accents])}
+      <camo-text-field
+        label="Interface font"
+        label-placement="above"
+        placeholder="The system’s"
+        supporting-text="The name of a font installed on this computer"
+        .value=${this.field.spec.look.font}
+        @change=${(e: Event) =>
+          void this.setLook({ font: (e.target as HTMLElement & { value: string }).value.trim() })}
+      ></camo-text-field>`;
+  }
+
+  private storagePage() {
+    const storage = this.storage;
+    if (!storage) return html`<p>Measuring…</p>`;
+    return html`<p>What Croft keeps on this computer. Files inside your projects are never counted.</p>
+      ${
+        storage.sprouts.length
+          ? html`<table aria-label="Sprouts">
+              <tr>
+                <th>Sprout</th>
+                <th>Installed</th>
+                <th>Data</th>
+                <th>Cache</th>
+                <th>Previous version</th>
+              </tr>
+              ${storage.sprouts.map(
+                (s) => html`<tr>
+                  <td>${s.name} ${s.version}${s.dev ? " (Dev)" : ""}</td>
+                  <td>${s.dev ? "—" : formatBytes(s.files)}</td>
+                  <td>${formatBytes(s.data)}</td>
+                  <td>
+                    ${formatBytes(s.cache)}
+                    <camo-button
+                      appearance="ghost"
+                      text="Clear"
+                      aria-label=${`Clear ${s.name}’s cache`}
+                      ?disabled=${s.cache === 0}
+                      @click=${() => void this.act(() => this.usage.clearCache(s.id))}
+                    ></camo-button>
+                  </td>
+                  <td>
+                    ${
+                      s.previous_version
+                        ? html`${s.previous_version}, ${formatBytes(s.previous)}
+                            <camo-button
+                              appearance="ghost"
+                              text="Remove"
+                              aria-label=${`Remove ${s.name} ${s.previous_version}`}
+                              @click=${() => void this.act(() => this.usage.removePrevious(s.id))}
+                            ></camo-button>`
+                        : "—"
+                    }
+                  </td>
+                </tr>`,
+              )}
+            </table>`
+          : html`<p>No sprouts are installed.</p>`
+      }
+      <table aria-label="Fields and tools">
+        <tr>
+          <th>Field or tools</th>
+          <th>Size</th>
+        </tr>
+        ${storage.fields.map(
+          (f) => html`<tr>
+            <td>${this.fieldNames.get(f.id) ?? f.id}</td>
+            <td>${formatBytes(f.bytes)}</td>
+          </tr>`,
+        )}
+        <tr>
+          <td>Tool cache</td>
+          <td>
+            ${formatBytes(storage.tool_cache)}
+            <camo-button
+              appearance="ghost"
+              text="Clear"
+              aria-label="Clear the tool cache"
+              ?disabled=${storage.tool_cache === 0}
+              @click=${() => void this.act(() => this.usage.clearTools())}
+            ></camo-button>
+          </td>
+        </tr>
+      </table>`;
+  }
+
+  private memoryPage() {
+    const memory = this.memory;
+    if (!memory) return html`<p>Measuring…</p>`;
+    return html`<table aria-label="Memory in use">
+        <tr>
+          <th>Process</th>
+          <th>Memory</th>
+        </tr>
+        <tr>
+          <td>Croft</td>
+          <td>${memory.croft_mb} MB</td>
+        </tr>
+        <tr>
+          <td>Processes Croft started</td>
+          <td>${memory.children_mb} MB</td>
+        </tr>
+      </table>
+      <p>
+        ${
+          memory.includes_webview
+            ? "Resident memory, which counts shared pages too."
+            : "The window’s web view runs as system processes that can’t be told apart here, so it isn’t included."
+        }
+        This computer has ${Math.round(memory.total_mb / 1024)} GB.
+      </p>
+      <camo-text-field
+        label="Live memory budget (MB)"
+        label-placement="above"
+        type="number"
+        supporting-text="Sprouts beyond this are frozen, least recently used first"
+        .value=${String(memory.budget_mb)}
+        @change=${(e: Event) => {
+          const mb = Number((e.target as HTMLElement & { value: string }).value);
+          if (Number.isInteger(mb) && mb > 0) void this.act(() => this.usage.setBudget(mb));
+        }}
+      ></camo-text-field>
+      ${
+        this.running.length
+          ? html`<table aria-label="Sprouts running">
+              <tr>
+                <th>Sprout</th>
+                <th>State</th>
+                <th>Memory</th>
+                <th></th>
+              </tr>
+              ${this.running.map(
+                (s) => html`<tr>
+                  <td>${s.name}</td>
+                  <td>${s.state === "live" ? "Live" : "Frozen"}</td>
+                  <td>${s.mb} MB</td>
+                  <td>
+                    <camo-button
+                      appearance="ghost"
+                      text="Freeze"
+                      ?disabled=${s.state === "frozen"}
+                      @click=${() => this.emit("croft-sprout-freeze", s.id)}
+                    ></camo-button>
+                    <camo-button
+                      appearance="ghost"
+                      text="Stop"
+                      @click=${() => this.emit("croft-sprout-stop", s.id)}
+                    ></camo-button>
+                  </td>
+                </tr>`,
+              )}
+            </table>`
+          : html`<p>No sprouts are running.</p>`
+      }`;
+  }
+
+  private body() {
+    if (this.page === "look") return this.look();
+    if (this.page === "storage") return this.storagePage();
+    if (this.page === "memory") return this.memoryPage();
+    if (this.page === "about") return html`<p>Croft ${this.version}. Apache-2.0.</p>`;
+    return html`<p>${LATER[this.page]}</p>`;
+  }
+
+  override render() {
+    const title = GROUPS.flatMap((g) => g.pages).find(([id]) => id === this.page)?.[1] ?? "";
+    return html`<nav aria-label="Settings pages">
+        ${GROUPS.map(
+          (group) => html`<h2>${group.title}</h2>
+            ${group.pages.map(
+              ([id, label]) => html`<button
+                type="button"
+                aria-current=${this.page === id ? "page" : "false"}
+                @click=${() => this.emit("croft-settings-page", id)}
+              >
+                ${label}
+              </button>`,
+            )}`,
+        )}
+      </nav>
+      <section aria-label=${title}>
+        <header>
+          <h1>${title}</h1>
+          <camo-button
+            appearance="ghost"
+            text="Close"
+            @click=${() => this.emit("croft-settings-close")}
+          ></camo-button>
+        </header>
+        ${this.error ? html`<p role="alert">${this.error}</p>` : nothing} ${this.body()}
+      </section>`;
+  }
+}

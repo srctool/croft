@@ -18,7 +18,14 @@ export interface FieldDialogResult {
   readonly fieldId: string;
 }
 
-const DEFAULT_LOOK = { skin: "material", density: "compact", theme: "one-dark", keymap: "default" };
+const DEFAULT_LOOK = {
+  skin: "material",
+  density: "compact",
+  theme: "one-dark",
+  keymap: "default",
+  accent: "",
+  font: "",
+};
 
 const TITLES: Record<FieldDialogMode, [title: string, confirm: string]> = {
   new: ["New field", "Create"],

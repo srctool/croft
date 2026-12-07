@@ -23,6 +23,8 @@ struct RawLook {
     density: Option<String>,
     theme: Option<String>,
     keymap: Option<String>,
+    accent: Option<String>,
+    font: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -129,6 +131,8 @@ pub fn parse(text: &str) -> Result<FieldFile, FieldFileError> {
         density: None,
         theme: None,
         keymap: None,
+        accent: None,
+        font: None,
     });
     let default = Look::default();
     let look = Look {
@@ -136,6 +140,8 @@ pub fn parse(text: &str) -> Result<FieldFile, FieldFileError> {
         density: look.density.unwrap_or(default.density),
         theme: look.theme.unwrap_or(default.theme),
         keymap: look.keymap.unwrap_or(default.keymap),
+        accent: look.accent.unwrap_or(default.accent),
+        font: look.font.unwrap_or(default.font),
     };
     one_of("look.skin", &look.skin, SKINS)?;
     one_of("look.density", &look.density, DENSITIES)?;

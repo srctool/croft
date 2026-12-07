@@ -12,7 +12,14 @@ const field = (name: string, icon: string, color: string): FieldSpecDto => ({
   icon,
   color,
   purpose: "",
-  look: { skin: "material", density: "compact", theme: "one-dark", keymap: "default" },
+  look: {
+    skin: "material",
+    density: "compact",
+    theme: "one-dark",
+    keymap: "default",
+    accent: "",
+    font: "",
+  },
 });
 
 export async function demoProjects(core: Core): Promise<Projects> {

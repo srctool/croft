@@ -27,7 +27,7 @@ export class CroftProjectChips extends LitElement {
       display: flex;
       flex: 0 1 auto;
       min-width: 0;
-      height: 28px;
+      height: 34px;
       align-items: center;
       gap: ${GAP}px;
       overflow: hidden;

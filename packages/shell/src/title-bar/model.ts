@@ -62,6 +62,7 @@ export function matchProjects<T extends { name: string; path: string }>(
 
 export type Shortcut =
   | "commandPalette"
+  | "settings"
   | "quickSwitch"
   | "nextProject"
   | "previousProject"
@@ -92,6 +93,7 @@ export function shortcutFor(event: KeyLike, mac: boolean): Shortcut | null {
   if (!mod) return null;
   if (code === "KeyP" && !altKey && !shiftKey) return "quickSwitch";
   if (code === "KeyP" && !altKey && shiftKey) return "commandPalette";
+  if (code === "Comma" && !altKey && !shiftKey) return "settings";
   if (code === "KeyS" && altKey && !shiftKey) return "fieldSwitcher";
   if (code === "KeyN" && altKey && !shiftKey) return "newField";
   if (code === "KeyN" && shiftKey && !altKey) return "newWindowWithField";

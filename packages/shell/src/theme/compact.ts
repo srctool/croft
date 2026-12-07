@@ -24,7 +24,7 @@ export const COMPACT_COMPONENTS = {
     contentPadding: "12px",
     iconSize: "18px",
   },
-  tree: { rowHeight: "24px" },
+  tree: { rowHeight: "24px", indent: "14px", iconSize: "16px" },
   tabs: { height: "32px" },
   topBar: { height: "36px" },
   chip: { height: "24px", padding: "12px", iconPadding: "8px", iconSize: "14px" },
@@ -73,7 +73,8 @@ const oneDark = {
   secondaryContainer: "#3e4451",
   onSecondaryContainer: "#d7dae0",
   tertiary: "#c678dd",
-  error: "#e06c75",
+  // Atom's #e06c75 is 4.38:1 on the surface; a lighter step of the same hue (ADR-37).
+  error: "#e47a82",
   onError: "#1e2127",
   warning: "#e5c07b",
   info: "#61afef",
@@ -102,18 +103,91 @@ const oneLight = {
   info: "#2a5bd7",
 };
 
-const theme = (colors: typeof oneDark): PartialTheme<CamoTheme> =>
-  ({
-    colors,
-    components: COMPACT_COMPONENTS,
-    typography: COMPACT_TYPOGRAPHY,
-  }) as PartialTheme<CamoTheme>;
-
-export const compactTheme: PartialThemeSet = { light: theme(oneLight), dark: theme(oneDark) };
-
 /** A field's look names its theme; the provider takes a scheme. */
 export function schemeFor(themeName: string | undefined): "light" | "dark" {
   return themeName === "one-light" ? "light" : "dark";
+}
+
+/**
+ * Comfortable is Material's own sizes (ADR-37). The title bar and status bar keep their heights,
+ * so what sits in them stays small enough.
+ */
+export const COMFORTABLE_COMPONENTS = {
+  iconButton: { containerSize: "32px", iconSize: "20px" },
+  chip: { height: "32px" },
+  menu: { minWidth: "320px", maxWidth: "360px" },
+  dialog: { maxWidth: "440px" },
+} as const;
+
+/** The 8 accents in each scheme: One Dark's hues, and darker ones that stay readable on light. */
+export const ACCENTS: Record<"dark" | "light", Record<string, string>> = {
+  dark: {
+    blue: "#61afef",
+    green: "#98c379",
+    red: "#e88088",
+    orange: "#d19a66",
+    purple: "#d291e4",
+    teal: "#56b6c2",
+    pink: "#e98fc0",
+    gray: "#a2a9b5",
+  },
+  light: {
+    blue: "#2a5bd7",
+    green: "#2c6e1f",
+    red: "#b4232f",
+    orange: "#8f4b00",
+    purple: "#8a1f88",
+    teal: "#0a656d",
+    pink: "#a01f63",
+    gray: "#50525a",
+  },
+};
+
+export interface LookChoice {
+  readonly theme: string;
+  readonly density: string;
+  readonly accent: string;
+  readonly font: string;
+}
+
+const ROLES = [
+  "bodyLarge",
+  "bodyMedium",
+  "bodySmall",
+  "labelLarge",
+  "labelMedium",
+  "titleSmall",
+  "titleMedium",
+  "headlineSmall",
+] as const;
+
+/** The platform's font, or the field's own with the platform's behind it. */
+export function fontStack(font: string): string {
+  return font ? `"${font}", system-ui, sans-serif` : "system-ui, sans-serif";
+}
+
+/** The provider's theme for a field's look. */
+export function themeFor(look: LookChoice | undefined): PartialThemeSet {
+  const compact = look?.density !== "comfortable";
+  const typography = Object.fromEntries(
+    ROLES.map((role) => [
+      role,
+      {
+        ...(compact ? COMPACT_TYPOGRAPHY[role] : {}),
+        ...(look?.font ? { family: fontStack(look.font) } : {}),
+      },
+    ]),
+  );
+  const scheme = (name: "dark" | "light") => {
+    const base = name === "dark" ? oneDark : oneLight;
+    const accent = look?.accent ? ACCENTS[name][look.accent] : undefined;
+    return {
+      colors: accent ? { ...base, primary: accent, info: accent } : base,
+      components: compact ? COMPACT_COMPONENTS : COMFORTABLE_COMPONENTS,
+      typography,
+    } as PartialTheme<CamoTheme>;
+  };
+  return { light: scheme("light"), dark: scheme("dark") };
 }
 
 /** The 8 field colors of `croft_core::fields`, in One Dark's hues. */
@@ -127,3 +201,6 @@ export const FIELD_COLORS: Record<string, string> = {
   pink: "#e583b8",
   gray: "#828997",
 };
+
+/** The look before a field is chosen: One Dark, compact. */
+export const compactTheme: PartialThemeSet = themeFor(undefined);

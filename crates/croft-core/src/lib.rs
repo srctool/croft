@@ -17,5 +17,6 @@ pub mod projects;
 pub mod serve;
 pub mod settings;
 pub mod sprouts;
+pub mod usage;
 
 pub use croft_protocol::API_VERSION;
