@@ -4,6 +4,14 @@ Every change to the plugin API lands here, with a version bump, **before** the h
 
 A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION` has no entry below.
 
+## [0.1.1], 2026-12-07
+
+No change to the contract; two places where the SDK and the tools didn't keep it.
+
+### Fixed
+- `srctool-sprout`: `Sprout::on_initialized` runs once when the host sends `initialized`, so a sidecar can call the host without being asked (`commands.register`, `events.subscribe`). Before, nothing could register a command from a Rust sidecar.
+- `sprout dev` and `@srctool/fake-host`: `[[contributes.commands]]` are registered for the sprout, as the `commands` schema says, and run by the sidecar when there is one, else by the view.
+
 ## [0.1.0], 2026-12-06: plugin API v0
 
 The first published contract. Sprout tracks (Farmhand, Graft, Tend, Pollen, Bloom, Bale…) build against it with the SDKs and the fake host until the real host serves it in L2.
