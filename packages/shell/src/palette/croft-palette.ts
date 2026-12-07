@@ -30,6 +30,8 @@ export class CroftPalette extends LitElement {
   @property({ attribute: false }) projects!: Projects;
   @property({ attribute: false }) commands!: Commands;
   @property({ attribute: false }) mac = false;
+  /** False until the field has a sprout: there is no project switcher to drive. */
+  @property({ type: Boolean }) showProjects = true;
   @state() private sources: readonly CamoCommandSource[] = [];
   @query("camo-command-palette") private palette!: HTMLElement & { open: boolean };
 
@@ -54,6 +56,7 @@ export class CroftPalette extends LitElement {
     fields: readonly FieldDto[],
     field: FieldDto | null,
   ): boolean {
+    if (command.id.startsWith("croft.project.") && !this.showProjects) return false;
     if (command.id === "croft.project.next") return state.open.length > 1;
     if (command.id === "croft.project.open") return field !== null && this.projects.available;
     if (command.id.startsWith("croft.project.")) return state.active !== null;

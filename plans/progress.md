@@ -179,3 +179,13 @@ One line per state change; `Ruling:` lines record decisions taken while building
 - Ruling: Freeze and Stop are drawn and tested but no sprout runs until `lifecycle` (L1-12); the live budget is saved in `settings.toml` (`memory.live_budget_mb`, 100 MB up to the machine's memory) — cost if wrong: none.
 - New dependency: `sysinfo` (MIT), which the L1-2 spike already used; its new transitive crates are permissive.
 - Not verified: the Settings tab and its real numbers in the running app, theme tokens reaching a sprout frame (no sprout view exists yet), Windows and Linux by hand.
+- 2026-12-07 — L1-9 (#16) started in `.worktree/l1-9-onboarding` (`feat/l1-9-onboarding`, cut from `origin/milestone/l1` after #91), card In Progress.
+- 2026-12-07 — L1-9 (#16) implemented: `croft-core::installer` (classify a dropped path, review without writing, install exactly what was reviewed, permissions in plain words), host `install_*`, `sprouts_in_field`, `field_file_read`, the main window's field restored on start; shell onboarding H1–H5 (also New Field… from step 2), review screen, drop overlay H6, welcome tab H7, and the switcher and tree only once the field has a sprout. Tests: 6 in `croft-core`, 2 shell unit, 9 browser; 195 Rust, 71 shell unit and 105 browser tests pass (1 Chrome-only skip); `--smoke` passes on a first start and on a later start with a remembered field.
+- Changed behaviour: a field with no sprouts no longer shows project chips or the file tree (Container; replaces the L1-11 ruling that showed them whenever a project was open).
+- Ruling (R-4): a dropped `.croft-field` shows its sprouts, each waiting for its `.sprout` file; nothing is downloaded (L8-2). Its settings are not applied yet — cost if wrong: the Done-when line is only partly met until L8-2.
+- Ruling: "Find sprouts on the website" is shown disabled; the notes give no address — cost if wrong: one link.
+- Ruling: the field is created when first needed (Blank, skip, or Install), so going back leaves nothing behind — cost if wrong: none.
+- Ruling: a new signing key is confirmed by pressing Install with the key on screen; unsigned, a changed key and a downgrade need their own checkbox — cost if wrong: add a checkbox for new keys.
+- Ruling: only the main window's field is restored; further windows are not reopened, and the last focused sprout waits for `lifecycle` (L1-12) — cost if wrong: save the window list.
+- Ruling: dropping a sprout on a field opens the review in the main area; the installer dialog and its states (H15) are L1-13 — cost if wrong: none.
+- Not verified: the dock lines of Done-when (L1-10), start actions from sprouts (no sprout runs yet), real drag and drop and the file picker in the app, Windows and Linux by hand.

@@ -10,6 +10,7 @@ pub mod atomic;
 pub mod commands;
 pub mod field_file;
 pub mod fields;
+pub mod installer;
 pub mod notifications;
 pub mod package;
 pub mod paths;

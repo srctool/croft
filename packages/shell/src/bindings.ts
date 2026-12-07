@@ -61,6 +61,17 @@ export const commands = {
 	storageRemovePrevious: (sprout: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("storage_remove_previous", { sprout }, options),
 	memoryReport: (options?: InvokeOptions) => __TAURI_INVOKE<MemoryDto>("memory_report", undefined, options),
 	memorySetBudget: (mb: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("memory_set_budget", { mb }, options),
+	/**  `sprout`, `field`, `dev`, `folder` or `other`. */
+	installClassify: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("install_classify", { path }, options),
+	/**  Async: checking a large package takes a moment. */
+	installInspect: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<ReviewDto_Serialize>("install_inspect", { path }, options),
+	installCommit: (field: string, path: string, digest: string, choice: ChoiceDto, options?: InvokeOptions) => __TAURI_INVOKE<null>("install_commit", { field, path, digest, choice }, options),
+	/**  "Browse…": the OS's file picker for `.sprout` files. Empty when cancelled. */
+	installPick: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("install_pick", undefined, options),
+	/**  The sprouts on in a field. */
+	sproutsInField: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<InstalledDto[]>("sprouts_in_field", { field }, options),
+	/**  Reads a `.croft-field` file for review; nothing is fetched or written. */
+	fieldFileRead: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<FieldFileDto_Serialize>("field_file_read", { path }, options),
 };
 
 /** Events */
@@ -73,6 +84,14 @@ export const events = {
 export type AppInfo = {
 	name: string,
 	version: string,
+};
+
+export type ChoiceDto = {
+	parts: string[],
+	unsigned: boolean,
+	new_key: boolean,
+	key_change: boolean,
+	downgrade: boolean,
 };
 
 export type CommandDto = {
@@ -98,6 +117,18 @@ export type FieldDto = {
 	id: string,
 	spec: FieldSpecDto,
 	open_in: string[],
+};
+
+export type FieldFileDto = FieldFileDto_Serialize | FieldFileDto_Deserialize;
+
+export type FieldFileDto_Deserialize = {
+	spec: FieldSpecDto,
+	sprouts: FieldSproutRefDto_Deserialize[],
+};
+
+export type FieldFileDto_Serialize = {
+	spec: FieldSpecDto,
+	sprouts: FieldSproutRefDto_Serialize[],
 };
 
 export type FieldPatchDto = FieldPatchDto_Serialize | FieldPatchDto_Deserialize;
@@ -126,9 +157,32 @@ export type FieldSpecDto = {
 	look: LookDto,
 };
 
+export type FieldSproutRefDto = FieldSproutRefDto_Serialize | FieldSproutRefDto_Deserialize;
+
+export type FieldSproutRefDto_Deserialize = {
+	id: string,
+	download: string,
+	public_key: string,
+	parts?: string[] | null,
+};
+
+export type FieldSproutRefDto_Serialize = {
+	id: string,
+	download: string,
+	public_key: string,
+	parts: string[] | null,
+};
+
 export type FieldUsageDto = {
 	id: string,
 	bytes: number | null,
+};
+
+export type InstalledDto = {
+	id: string,
+	name: string,
+	version: string,
+	dev: boolean,
 };
 
 export type LevelDto = "info" | "success" | "warning" | "error";
@@ -217,6 +271,70 @@ export type ProjectsDto_Serialize = {
 	open: ProjectDto[],
 	active: string | null,
 	recent: ProjectDto[],
+};
+
+export type ReviewDto = ReviewDto_Serialize | ReviewDto_Deserialize;
+
+export type ReviewDto_Deserialize = {
+	path: string,
+	id: string,
+	name: string,
+	version: string,
+	/**  `new`, `same`, `update` or `downgrade`. */
+	change: string,
+	from?: string | null,
+	/**  `pinned`, `new`, `changed`, `unsigned` or `dev`. */
+	trust: string,
+	/**  The signing key, to compare with the author's. */
+	key?: string | null,
+	/**  Bytes, as `u32`: packages are capped well below 4 GB. */
+	size: number,
+	parts: ReviewPartDto_Deserialize[],
+	warnings: string[],
+	digest: string,
+};
+
+export type ReviewDto_Serialize = {
+	path: string,
+	id: string,
+	name: string,
+	version: string,
+	/**  `new`, `same`, `update` or `downgrade`. */
+	change: string,
+	from: string | null,
+	/**  `pinned`, `new`, `changed`, `unsigned` or `dev`. */
+	trust: string,
+	/**  The signing key, to compare with the author's. */
+	key: string | null,
+	/**  Bytes, as `u32`: packages are capped well below 4 GB. */
+	size: number,
+	parts: ReviewPartDto_Serialize[],
+	warnings: string[],
+	digest: string,
+};
+
+export type ReviewPartDto = ReviewPartDto_Serialize | ReviewPartDto_Deserialize;
+
+export type ReviewPartDto_Deserialize = {
+	id: string,
+	title: string,
+	required: boolean,
+	default: boolean,
+	needs: string[],
+	supported: boolean,
+	permissions: string[],
+	memory_mb?: number | null,
+};
+
+export type ReviewPartDto_Serialize = {
+	id: string,
+	title: string,
+	required: boolean,
+	default: boolean,
+	needs: string[],
+	supported: boolean,
+	permissions: string[],
+	memory_mb: number | null,
 };
 
 export type SproutUsageDto = SproutUsageDto_Serialize | SproutUsageDto_Deserialize;

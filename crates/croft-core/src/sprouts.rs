@@ -602,6 +602,18 @@ impl Sprouts {
             .unwrap_or_default())
     }
 
+    /// What a dev folder holds, checked as a dev install checks it, without registering it.
+    ///
+    /// # Errors
+    ///
+    /// A folder that can't be read or whose manifest isn't valid.
+    pub fn read_dev(&self, folder: &Path) -> Result<InstalledSprout, SproutsError> {
+        let folder = fs::canonicalize(folder).map_err(io_at(folder))?;
+        let sprout = read_sprout(&folder, true)?;
+        check_id(&sprout.id)?;
+        Ok(sprout)
+    }
+
     /// Loads a sprout from a folder with `sprout.toml`: it must pass the same checks as an
     /// install, and it's marked "Dev". Nothing is copied.
     pub fn add_dev(&self, folder: &Path) -> Result<InstalledSprout, SproutsError> {

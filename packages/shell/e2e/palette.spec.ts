@@ -35,7 +35,7 @@ test("FR-10 > lists commands under their source", async ({ page }) => {
   await page.keyboard.type("new field");
   await expect(rows(page).first()).toContainText("New Field…");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Set up a field" })).toBeVisible();
 });
 
 test("FR-10 @ switches project and # switches field", async ({ page }) => {
@@ -51,8 +51,8 @@ test("FR-10 @ switches project and # switches field", async ({ page }) => {
 });
 
 test("FR-10 a command that isn't built yet says so", async ({ page }) => {
-  await open(page, ">add sprout");
-  await expect(rows(page).first()).toContainText("Add Sprout…");
+  await open(page, ">install and configure");
+  await expect(rows(page).first()).toContainText("Install and Configure Sprouts…");
   await page.keyboard.press("Enter");
   await expect(page.locator("camo-snackbar")).toHaveAttribute(
     "message",

@@ -7,6 +7,8 @@
 use std::sync::Mutex;
 
 use croft_core::fields::{Field, FieldInfo, FieldPatch, FieldSpec, FieldsError, Look, Workspace};
+use croft_core::paths::Paths;
+use croft_core::settings::{Scope, SettingValue, Settings};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
@@ -14,6 +16,28 @@ use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowB
 /// What the app keeps between commands.
 pub struct AppState {
     pub workspace: Mutex<Workspace>,
+    pub paths: Paths,
+}
+
+const MAIN_FIELD: &str = "windows.main_field";
+
+/// Shows the field the main window last had, if it still exists.
+pub fn restore_main(workspace: &mut Workspace, paths: &Paths) {
+    let saved = Settings::new(paths.clone()).get(&Scope::Croft, MAIN_FIELD);
+    if let Ok(Some(SettingValue::String(field))) = saved {
+        // A field deleted since is simply not shown.
+        let _ = workspace.switch("main", &field);
+    }
+}
+
+fn remember_main(paths: &Paths, window: &str, field: &str) {
+    if window != "main" {
+        return;
+    }
+    let value = SettingValue::String(field.to_string());
+    if let Err(e) = Settings::new(paths.clone()).set(&Scope::Croft, MAIN_FIELD, value) {
+        tracing::warn!("couldn't remember the window's field: {e}");
+    }
 }
 
 /// Every command's error: a stable code for logic and a sentence for people.
@@ -226,7 +250,9 @@ pub fn window_switch_field(
     field_id: String,
 ) -> Result<(), CommandError> {
     let mut w = lock(&state)?;
-    Ok(w.switch(window.label(), &field_id)?)
+    w.switch(window.label(), &field_id)?;
+    remember_main(&state.paths, window.label(), &field_id);
+    Ok(())
 }
 
 /// A further window showing the shell. Call it from an async command: creating a window from a

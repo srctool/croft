@@ -64,12 +64,16 @@ export class CroftTitleBar extends LitElement {
   @property({ attribute: false }) projects: Projects = noProjects;
   @property({ attribute: false }) chrome!: WindowChrome;
   @property({ attribute: false }) notices!: Notices;
+  /** During first start the bar holds nothing but the window's own buttons (ADR-36). */
+  @property({ type: Boolean }) bare = false;
+  /** The project switcher exists to serve sprouts: it appears once the field has one. */
+  @property({ type: Boolean }) showProjects = true;
   @state() private fields: readonly FieldDto[] = [];
   @state() private fullscreen = false;
   @state() private field: FieldDto | null = null;
   @state() private projectsState: ProjectsState = { open: [], active: null, recent: [] };
 
-  @query("croft-field-menu") fieldMenu!: CroftFieldMenu;
+  @query("croft-field-menu") fieldMenu!: CroftFieldMenu | null;
   @query("croft-notification-center") center!: HTMLElement & {
     refresh(): Promise<void>;
     show(): Promise<void>;
@@ -136,19 +140,21 @@ export class CroftTitleBar extends LitElement {
         this.dispatchEvent(new CustomEvent("croft-open-palette"));
         return true;
       case "quickSwitch":
+        if (!this.showProjects || this.bare) return false;
         void this.projectMenu.show();
         return true;
       case "nextProject":
       case "previousProject": {
+        if (!this.showProjects || this.bare) return false;
         const id = nextProject(open, active, shortcut === "nextProject" ? 1 : -1);
         if (id) void this.project({ kind: "activate", id });
         return true;
       }
       case "fieldSwitcher":
-        this.fieldMenu.show();
+        this.fieldMenu?.show();
         return true;
       case "newField":
-        this.openDialog("new", null);
+        this.newField();
         return true;
       case "newWindowWithField":
         if (this.field) this.openDialog("newWindow", this.field);
@@ -209,12 +215,18 @@ export class CroftTitleBar extends LitElement {
     if (action.kind === "switch") {
       await this.core.windowSwitchField(action.id);
       await this.refresh();
-    } else if (action.kind === "new") this.openDialog("new", null);
+    } else if (action.kind === "new") this.newField();
     else this.openDialog(action.kind, this.field);
   }
 
+  /** New Field… is onboarding from step 2 (Container › Startup). */
+  private newField(): void {
+    this.fieldMenu?.close();
+    this.dispatchEvent(new CustomEvent("croft-new-field"));
+  }
+
   private openDialog(mode: FieldDialogMode, field: FieldDto | null): void {
-    this.fieldMenu.close();
+    this.fieldMenu?.close();
     this.dialog.open(mode, field);
   }
 
@@ -276,15 +288,20 @@ export class CroftTitleBar extends LitElement {
         @dragover=${(e: DragEvent) => e.preventDefault()}
         @drop=${this.dropFolder}
       >
-        <croft-field-menu
+        ${
+          this.bare
+            ? nothing
+            : html`<croft-field-menu
           data-tauri-drag-region="false"
           .fields=${this.fields}
           .current=${this.field}
           .windowLabel=${this.chrome.label}
           @croft-field-action=${(e: CustomEvent<FieldAction>) => void this.fieldAction(e.detail)}
         ></croft-field-menu>
-        <span class="separator"></span>
-        <croft-project-chips
+              ${
+                this.showProjects
+                  ? html`<span class="separator"></span>
+                      <croft-project-chips
           .projects=${open}
           .active=${active}
           .available=${this.projects.available && this.field !== null}
@@ -296,7 +313,10 @@ export class CroftTitleBar extends LitElement {
             await this.projects.move(e.detail.id, e.detail.index);
             await this.refreshProjects();
           }}
-        ></croft-project-chips>
+        ></croft-project-chips>`
+                  : nothing
+              }`
+        }
         <div class="end" data-tauri-drag-region="false">
           <croft-notification-center .notices=${this.notices}></croft-notification-center>
           ${this.windowButtons()}
