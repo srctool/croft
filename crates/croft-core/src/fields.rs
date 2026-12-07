@@ -56,6 +56,12 @@ pub struct Look {
     pub density: String,
     pub theme: String,
     pub keymap: String,
+    /// A color from [`COLORS`] to use instead of the theme's own; empty for the theme's.
+    #[serde(default)]
+    pub accent: String,
+    /// The interface font; empty for the platform's.
+    #[serde(default)]
+    pub font: String,
 }
 
 impl Default for Look {
@@ -65,6 +71,8 @@ impl Default for Look {
             density: "compact".into(),
             theme: "one-dark".into(),
             keymap: "default".into(),
+            accent: String::new(),
+            font: String::new(),
         }
     }
 }
@@ -78,8 +86,24 @@ impl Look {
         in_set("look.density", &self.density, DENSITIES)?;
         in_set("look.theme", &self.theme, THEMES)?;
         check_id(&self.keymap).map_err(|_| FieldsError::Invalid("look.keymap"))?;
+        if !self.accent.is_empty() {
+            in_set("look.accent", &self.accent, COLORS)?;
+        }
+        if !font_name(&self.font) {
+            return Err(FieldsError::Invalid("look.font"));
+        }
         Ok(())
     }
+}
+
+/// A font family's name, or empty. It ends up in a style sheet, so nothing that could end a
+/// declaration is accepted.
+#[must_use]
+pub fn font_name(value: &str) -> bool {
+    value.chars().count() <= MAX_NAME_CHARS
+        && value
+            .chars()
+            .all(|c| c.is_alphanumeric() || " -_".contains(c))
 }
 
 fn in_set(what: &'static str, value: &str, set: &[&str]) -> Result<(), FieldsError> {
@@ -192,6 +216,8 @@ fn schema() -> Schema {
         .key("look.density", choice(DENSITIES), default("compact"))
         .key("look.theme", choice(THEMES), default("one-dark"))
         .key("look.keymap", Kind::String, default("default"))
+        .key("look.accent", Kind::String, default(""))
+        .key("look.font", Kind::String, default(""))
 }
 
 fn slug(name: &str) -> String {
@@ -259,6 +285,8 @@ impl Fields {
                     density: s("look.density")?,
                     theme: s("look.theme")?,
                     keymap: s("look.keymap")?,
+                    accent: s("look.accent")?,
+                    font: s("look.font")?,
                 },
             },
         })
@@ -316,6 +344,8 @@ impl Fields {
                 ("look.density".into(), v(&spec.look.density)),
                 ("look.theme".into(), v(&spec.look.theme)),
                 ("look.keymap".into(), v(&spec.look.keymap)),
+                ("look.accent".into(), v(&spec.look.accent)),
+                ("look.font".into(), v(&spec.look.font)),
             ],
         )?;
         Ok(())

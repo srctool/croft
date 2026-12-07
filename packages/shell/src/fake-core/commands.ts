@@ -18,6 +18,7 @@ export const HOST_COMMANDS: readonly (readonly [id: string, title: string])[] = 
   ["croft.sprout.add", "Add Sprout…"],
   ["croft.sprout.manage", "Install and Configure Sprouts…"],
   ["croft.notifications.show", "Show Notifications"],
+  ["croft.settings.open", "Open Settings"],
   ["croft.settings.memory", "Open Settings › Memory"],
 ];
 

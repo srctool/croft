@@ -6,7 +6,7 @@
 import { css, html, LitElement } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import type { FieldDto } from "../core.ts";
-import { FIELD_COLORS } from "../theme/compact.ts";
+import { ACCENTS, schemeFor } from "../theme/compact.ts";
 
 export type FieldAction =
   | { readonly kind: "switch"; readonly id: string }
@@ -54,6 +54,11 @@ export class CroftFieldMenu extends LitElement {
     return field.open_in.some((label) => label !== this.windowLabel);
   }
 
+  /** Field colors in the hues that stay visible on this window's theme. */
+  private tint(color: string | undefined): string {
+    return ACCENTS[schemeFor(this.current?.spec.look.theme)][color ?? "gray"] ?? "";
+  }
+
   override render() {
     const current = this.current;
     // Deleting the shown field switches this window to another one first, so one must exist,
@@ -64,7 +69,7 @@ export class CroftFieldMenu extends LitElement {
         <camo-icon
           slot="prefix-icon"
           name=${current?.spec.icon ?? "folder"}
-          tint=${FIELD_COLORS[current?.spec.color ?? "gray"] ?? ""}
+          tint=${this.tint(current?.spec.color)}
         ></camo-icon>
         <camo-icon slot="suffix-icon" name="keyboard_arrow_down"></camo-icon>
       </camo-button>
@@ -79,7 +84,7 @@ export class CroftFieldMenu extends LitElement {
           <camo-icon
             slot="leading-icon"
             name=${field.spec.icon}
-            tint=${FIELD_COLORS[field.spec.color] ?? ""}
+            tint=${this.tint(field.spec.color)}
           ></camo-icon>
         </camo-menu-item>`,
       )}

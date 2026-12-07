@@ -203,6 +203,24 @@ impl Paths {
         self.cache.join("tools")
     }
 
+    /// A field's caches: safe to delete.
+    ///
+    /// # Errors
+    ///
+    /// [`PathsError::BadId`] for an id that is not one safe folder name.
+    pub fn field_cache_dir(&self, field: &str) -> Result<PathBuf, PathsError> {
+        Ok(self.cache.join("sprouts").join(check_id(field)?))
+    }
+
+    /// A sprout's cache in one field (`storage.cachePath`).
+    ///
+    /// # Errors
+    ///
+    /// As [`Paths::field_cache_dir`].
+    pub fn sprout_cache_dir(&self, field: &str, sprout: &str) -> Result<PathBuf, PathsError> {
+        Ok(self.field_cache_dir(field)?.join(check_id(sprout)?))
+    }
+
     /// Croft's own settings.
     #[must_use]
     pub fn settings_file(&self) -> PathBuf {

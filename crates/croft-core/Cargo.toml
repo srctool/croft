@@ -17,6 +17,7 @@ ignore.workspace = true
 minisign-verify.workspace = true
 serde_json.workspace = true
 semver.workspace = true
+sysinfo.workspace = true
 sha2.workspace = true
 zip.workspace = true
 serde.workspace = true

@@ -47,6 +47,10 @@ pub struct LookDto {
     pub density: String,
     pub theme: String,
     pub keymap: String,
+    /// A field color to use instead of the theme's accent; empty for the theme's.
+    pub accent: String,
+    /// The interface font; empty for the platform's.
+    pub font: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -82,6 +86,8 @@ impl From<Look> for LookDto {
             density: l.density,
             theme: l.theme,
             keymap: l.keymap,
+            accent: l.accent,
+            font: l.font,
         }
     }
 }
@@ -93,6 +99,8 @@ impl From<LookDto> for Look {
             density: l.density,
             theme: l.theme,
             keymap: l.keymap,
+            accent: l.accent,
+            font: l.font,
         }
     }
 }

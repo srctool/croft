@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Croft contributors
+
+import { expect, test } from "vitest";
+import { createFakeUsage } from "../fake-core/usage.ts";
+import { ACCENTS, FIELD_COLORS, themeFor } from "../theme/compact.ts";
+import { formatBytes, GROUPS, LATER } from "./model.ts";
+
+/** WCAG relative luminance of `#rrggbb`. */
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((at) => {
+    const c = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string): number {
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (high + 0.05) / (low + 0.05);
+}
+
+const colors = (scheme: "dark" | "light", accent: string) =>
+  themeFor({ theme: "", density: "compact", accent, font: "" })[scheme]?.colors as Record<
+    string,
+    string
+  >;
+
+const TEXT_ON: readonly [text: string, surface: string][] = [
+  ["onSurface", "surface"],
+  ["onSurface", "surfaceContainerHigh"],
+  ["onSurfaceVariant", "surface"],
+  ["onSurfaceVariant", "surfaceContainerLow"],
+  ["onSurfaceVariant", "surfaceContainerHigh"],
+  ["onSecondaryContainer", "secondaryContainer"],
+  ["onPrimary", "primary"],
+  ["onError", "error"],
+  ["primary", "surface"],
+  ["error", "surface"],
+];
+
+test.each(["dark", "light"] as const)("NFR-8 contrast is 4.5:1 in the %s theme", (scheme) => {
+  const bad: string[] = [];
+  for (const accent of ["", ...Object.keys(FIELD_COLORS)]) {
+    const c = colors(scheme, accent);
+    for (const [text, surface] of TEXT_ON) {
+      const ratio = contrast(c[text] ?? "", c[surface] ?? "");
+      if (ratio < 4.5) bad.push(`${accent || "theme"} ${text}/${surface} ${ratio.toFixed(2)}`);
+    }
+  }
+  expect(bad).toEqual([]);
+});
+
+test("FR-11 every field color is an accent in both schemes", () => {
+  for (const scheme of ["dark", "light"] as const) {
+    expect(Object.keys(ACCENTS[scheme])).toEqual(Object.keys(FIELD_COLORS));
+  }
+});
+
+test("FR-11 density, accent and font change the theme", () => {
+  const compact = themeFor({ theme: "one-dark", density: "compact", accent: "", font: "" });
+  const roomy = themeFor({
+    theme: "one-dark",
+    density: "comfortable",
+    accent: "green",
+    font: "Inter",
+  });
+  const parts = (set: typeof compact) =>
+    set.dark as unknown as {
+      components: Record<string, Record<string, string>>;
+      typography: Record<string, Record<string, string>>;
+      colors: Record<string, string>;
+    };
+  expect(parts(compact).components.tree?.rowHeight).toBe("24px");
+  expect(parts(roomy).components.tree).toBeUndefined();
+  expect(parts(roomy).typography.bodyLarge?.size).toBeUndefined();
+  expect(parts(roomy).typography.bodyLarge?.family).toContain('"Inter"');
+  expect(parts(roomy).colors.primary).toBe(ACCENTS.dark.green);
+});
+
+test("FR-11 the pages are the settings map, and each unbuilt one says what will be there", () => {
+  expect(GROUPS.map((g) => g.title)).toEqual(["This field", "Croft"]);
+  const built = ["look", "storage", "memory", "about"];
+  for (const [page] of GROUPS.flatMap((g) => g.pages)) {
+    expect(built.includes(page) || Boolean(LATER[page])).toBe(true);
+  }
+});
+
+test("FR-11 sizes are written in the largest unit that fits", () => {
+  expect([0, 900, 2048, 5 * 1024 ** 2, 3.5 * 1024 ** 3].map(formatBytes)).toEqual([
+    "0 B",
+    "900 B",
+    "2.0 KB",
+    "5.0 MB",
+    "3.5 GB",
+  ]);
+});
+
+test("FR-11 clearing a cache and removing a rollback version change the numbers", async () => {
+  const usage = createFakeUsage();
+  await usage.clearCache("srctool.graft");
+  await usage.removePrevious("srctool.graft");
+  await usage.clearTools();
+  const storage = await usage.storage();
+  expect(storage.sprouts[0]).toMatchObject({ cache: 0, previous_version: null });
+  expect(storage.tool_cache).toBe(0);
+});

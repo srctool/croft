@@ -12,6 +12,7 @@ mod layout_cmd;
 mod notifications_cmd;
 mod projects_cmd;
 pub mod protocol;
+mod usage_cmd;
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -104,6 +105,12 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             notifications_cmd::notifications_mark_read,
             projects_cmd::projects_files,
             commands_cmd::commands_list,
+            usage_cmd::storage_report,
+            usage_cmd::storage_clear_cache,
+            usage_cmd::storage_clear_tools,
+            usage_cmd::storage_remove_previous,
+            usage_cmd::memory_report,
+            usage_cmd::memory_set_budget,
         ])
         .events(collect_events![notifications_cmd::NotificationsChanged])
 }
@@ -136,6 +143,7 @@ pub fn run() {
             });
             app.manage(projects_cmd::ProjectsState::new(data_paths()?));
             app.manage(layout_cmd::LayoutState::new(data_paths()?));
+            app.manage(usage_cmd::UsageState::new(data_paths()?));
             app.manage(notifications_cmd::NotificationsState::default());
             notifications_cmd::forward(app.handle());
             app.manage(commands_cmd::CommandsState(Mutex::new(

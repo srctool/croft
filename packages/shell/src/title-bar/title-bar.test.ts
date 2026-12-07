@@ -47,6 +47,7 @@ test.each([
   ["mod+alt+N", key("KeyN", ["ctrl", "alt"]), false, "newField"],
   ["mod+shift+N", key("KeyN", ["meta", "shift"]), true, "newWindowWithField"],
   ["mod+shift+P", key("KeyP", ["meta", "shift"]), true, "commandPalette"],
+  ["mod+,", key("Comma", ["meta"]), true, "settings"],
   ["F6", key("F6"), true, "nextRegion"],
   ["shift+F6", key("F6", ["shift"]), false, "previousRegion"],
 ])("FR-2 keys: %s", (_, event, mac, shortcut) => {

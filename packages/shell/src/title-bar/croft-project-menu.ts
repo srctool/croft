@@ -28,9 +28,6 @@ export class CroftProjectMenu extends LitElement {
       border-radius: 12px;
       background: var(--camo-color-surface-container-high);
       color: var(--camo-color-on-surface);
-      /* 32 px rows in menus and pickers (ADR-37). */
-      --camo-list-item-min-height-one-line: 32px;
-      --camo-list-item-min-height-two-lines: 44px;
     }
     camo-search-field {
       display: block;

@@ -28,7 +28,7 @@ test("FR-8 the bar is 22 px and the memory item opens Settings › Memory", asyn
   await open(page);
   expect((await page.locator("croft-status-bar footer").boundingBox())?.height).toBe(22);
   await page.getByRole("button", { name: "0 live sprouts" }).click();
-  await expect(page.getByText("Settings › Memory isn’t built yet.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Memory" })).toBeVisible();
 });
 
 test("FR-8 sprouts' items sit left, jobs appear only after 300 ms", async ({ page }) => {
