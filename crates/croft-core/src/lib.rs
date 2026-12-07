@@ -8,6 +8,7 @@
 
 pub mod atomic;
 pub mod commands;
+pub mod dock;
 pub mod field_file;
 pub mod fields;
 pub mod installer;

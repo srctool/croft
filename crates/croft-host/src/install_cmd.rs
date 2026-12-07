@@ -163,6 +163,7 @@ pub async fn install_inspect(
 #[tauri::command]
 #[specta::specta]
 pub async fn install_commit(
+    app: AppHandle,
     state: State<'_, InstallState>,
     field: String,
     path: String,
@@ -179,6 +180,7 @@ pub async fn install_commit(
         allow_downgrade: choice.downgrade,
     };
     installer::install(&state.0, &PathBuf::from(path), &digest, &field, &choice)?;
+    crate::dock_cmd::sprouts_changed(&app);
     Ok(())
 }
 

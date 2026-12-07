@@ -5,13 +5,26 @@
 
 import "@srctool/camouflage-core/define";
 import "@srctool/camouflage-skin-material/register";
-import { css, html, LitElement } from "lit";
+import { css, html, LitElement, nothing } from "lit";
 import { customElement, query, state } from "lit/decorators.js";
 import { appProjects } from "./app-projects.ts";
+import { BadgeStore } from "./badges.ts";
 import { appCommands } from "./commands.ts";
 import { type Core, type FieldDto, getCore } from "./core.ts";
+import type { CroftDock, DockAction } from "./dock/croft-dock.ts";
+import {
+  appDock,
+  type Dock,
+  type DockItem,
+  type DockPrefs,
+  type DockState,
+  emptyDock,
+} from "./dock.ts";
+import "./dock/croft-dock.ts";
+import { neighbour } from "./dock/model.ts";
 import { fakeCommands } from "./fake-core/commands.ts";
 import { demoProjects } from "./fake-core/demo.ts";
+import { createFakeDock } from "./fake-core/dock.ts";
 import { createFakeNotices } from "./fake-core/notices.ts";
 import { createFakeProjects } from "./fake-core/projects.ts";
 import type { CroftFileTree } from "./file-tree/croft-file-tree.ts";
@@ -37,7 +50,7 @@ import { noProjects, type Projects, type ProjectsState } from "./projects.ts";
 import { fontStack, schemeFor, themeFor } from "./theme/compact.ts";
 import type { CroftTitleBar } from "./title-bar/croft-title-bar.ts";
 import { registerTitleBarIcons } from "./title-bar/icons.ts";
-import { nextRegion, shortcutFor } from "./title-bar/model.ts";
+import { nextRegion, type Shortcut, shortcutFor } from "./title-bar/model.ts";
 import { type Drag, getWindowChrome, type WindowChrome } from "./window-chrome.ts";
 import "./title-bar/croft-title-bar.ts";
 import "./file-tree/croft-file-tree.ts";
@@ -51,6 +64,8 @@ registerFileIcons();
 const SIDE = { width: 240, min: 160, max: 480 };
 
 const inApp = "__TAURI_INTERNALS__" in window;
+/** The pinned dock's width (px), which the file tree and workbench don't have. */
+const DOCK_WIDTH = 52;
 /** `?first` shows a browser the first start; `?empty` a field with no sprouts. */
 const flags = new URLSearchParams(location.search);
 
@@ -86,6 +101,12 @@ export class CroftApp extends LitElement {
       flex: 1;
       min-width: 0;
     }
+    .body > croft-dock {
+      flex: none;
+    }
+    .focused {
+      text-align: center;
+    }
     main {
       flex: 1;
       height: 100%;
@@ -113,6 +134,7 @@ export class CroftApp extends LitElement {
   @state() private chrome: WindowChrome | null = null;
   @state() private field: FieldDto | null = null;
   @state() private projectsState: ProjectsState = { open: [], active: null, recent: [] };
+  /** The file tree's share of the room beside the dock; 0 until the user has resized it. */
   @state() private sideSize = 0;
   @state() private status: StatusData = emptyStatus;
   @state() private settingsPage: SettingsPage | null = null;
@@ -121,6 +143,14 @@ export class CroftApp extends LitElement {
   @state() private flow: FlowMode | null = null;
   @state() private sprouts: readonly InstalledSprout[] = [];
   @state() private dragLabel = "";
+  @state() private dock: DockState = emptyDock;
+  /** The sprout whose workbench fills the main area. */
+  @state() private focused: string | null = null;
+  @state() private uninstalling: DockItem | null = null;
+  @query("croft-dock") private dockElement!: CroftDock | null;
+  private dockPort: Dock = appDock;
+  private readonly badges = new BadgeStore();
+  private lastFocused: string | null = null;
   @query("croft-onboarding") private onboarding!: CroftOnboarding | null;
   @query("croft-toasts") private toasts!: CroftToasts;
   @query("croft-palette") private palette!: CroftPalette;
@@ -136,10 +166,15 @@ export class CroftApp extends LitElement {
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     const shortcut = shortcutFor(event, this.chrome?.mac ?? false);
+    if (shortcut && this.dockShortcut(shortcut)) {
+      event.preventDefault();
+      return;
+    }
     if (shortcut !== "nextRegion" && shortcut !== "previousRegion") return;
     const regions = new Map<string, HTMLElement>();
     const bar = this.renderRoot.querySelector("croft-status-bar");
-    for (const root of [this.renderRoot, this.titleBar.renderRoot, bar?.shadowRoot]) {
+    const dock = this.dockElement?.shadowRoot;
+    for (const root of [this.renderRoot, this.titleBar.renderRoot, bar?.shadowRoot, dock]) {
       if (!root) continue;
       for (const el of root.querySelectorAll<HTMLElement>("[data-region]")) {
         regions.set(el.dataset.region ?? "", el);
@@ -163,14 +198,20 @@ export class CroftApp extends LitElement {
       if (!flags.has("first")) {
         this.projects = await demoProjects(this.core);
         if (!flags.has("empty")) {
-          installed.software = [{ id: "acme.graft", name: "Graft", version: "0.2.0", dev: false }];
+          installed.software = ["Graft", "Pollen", "Tend"].map((name) => ({
+            id: `acme.${name.toLowerCase()}`,
+            name,
+            version: "0.2.0",
+            dev: false,
+          }));
         }
       } else this.projects = createFakeProjects();
       this.installer = createFakeInstaller(installed);
-      Object.assign(window, { croftInstaller: this.installer });
+      this.dockPort = createFakeDock(installed);
+      Object.assign(window, { croftInstaller: this.installer, croftBadges: this.badges });
     }
     this.flow = (await this.core.fieldsList()).length === 0 ? "first" : null;
-    this.sideSize = (await this.layout.sideSize()) ?? SIDE.width / window.innerWidth;
+    this.sideSize = (await this.layout.sideSize()) ?? 0;
     const chrome = await getWindowChrome();
     this.version = (await this.core.appInfo()).version;
     this.notices = inApp ? appNotices(chrome.label) : createFakeNotices();
@@ -183,6 +224,7 @@ export class CroftApp extends LitElement {
       void this.titleBar.center.refresh();
     });
     await chrome.onDrag((drag) => void this.dragged(drag));
+    await this.dockPort.watch(() => void this.refreshSprouts());
     // Smoke tests wait for this, so only say it when a Camouflage component really drew itself
     // in this webview (the open Camouflage check on WebView2 and WebKitGTK, Overview > Risks).
     if (await this.camoRendered()) await this.core.shellReady();
@@ -211,7 +253,106 @@ export class CroftApp extends LitElement {
   }
 
   private async refreshSprouts(): Promise<void> {
-    this.sprouts = this.field ? await this.installer.inField(this.field.id) : [];
+    const field = this.field?.id;
+    const sprouts = field ? await this.installer.inField(field) : [];
+    const dock = field ? await this.dockPort.state(field) : emptyDock;
+    // The window moved to another field while these were read.
+    if (field !== this.field?.id) return;
+    this.sprouts = sprouts;
+    this.dock = dock;
+    if (!dock.items.some((i) => i.id === this.focused)) this.focused = null;
+  }
+
+  private focusSprout(id: string | null | undefined): void {
+    if (!id || this.flow || !this.dock.items.some((i) => i.id === id)) return;
+    if (id !== this.focused) this.lastFocused = this.focused;
+    this.focused = id;
+    this.settingsPage = null;
+  }
+
+  /** `mod+1…9`, `mod+alt+]`, `[` and `;`, and `mod+shift+D` (Keymap). */
+  private dockShortcut(shortcut: Shortcut): boolean {
+    const ids = this.dock.items.map((i) => i.id);
+    if (!ids.length || this.flow === "first") return false;
+    if (shortcut === "showDock") void this.dockElement?.reveal();
+    else if (shortcut === "nextSprout") this.focusSprout(neighbour(ids, this.focused, 1));
+    else if (shortcut === "previousSprout") this.focusSprout(neighbour(ids, this.focused, -1));
+    else if (shortcut === "lastSprout") this.focusSprout(this.lastFocused);
+    else if (shortcut.startsWith("sprout:")) this.focusSprout(ids[Number(shortcut.slice(7)) - 1]);
+    else return false;
+    return true;
+  }
+
+  private async saveDock(prefs: DockPrefs): Promise<void> {
+    if (!this.field) return;
+    const place = (id: string): number => prefs.order.indexOf(id);
+    // Show the change at once; the core applies the same order when it is read again.
+    this.dock = {
+      prefs,
+      items: prefs.order.length
+        ? [...this.dock.items].sort((a, b) => place(a.id) - place(b.id))
+        : this.dock.items,
+    };
+    await this.dockPort.save(this.field.id, prefs);
+  }
+
+  private async dockAction(action: DockAction): Promise<void> {
+    if (action.kind === "add") await this.install(await this.installer.pick());
+    else if (action.kind === "focus") this.focusSprout(action.id);
+    else if (action.kind === "show") this.settingsPage = "sprouts";
+    else if (action.kind === "configure") {
+      await this.notices.post("info", "Configuring parts isn’t built yet.", "Sprouts");
+    } else if (action.kind === "disable") {
+      if (this.field) await this.dockPort.disable(this.field.id, action.id);
+    } else this.uninstalling = this.dock.items.find((i) => i.id === action.id) ?? null;
+  }
+
+  private async uninstall(sprout: DockItem): Promise<void> {
+    this.uninstalling = null;
+    try {
+      await this.dockPort.uninstall(sprout.id);
+    } catch (error) {
+      await this.notices.post("error", (error as { message: string }).message, "Uninstall");
+    }
+  }
+
+  private uninstallDialog() {
+    const sprout = this.uninstalling;
+    if (!sprout) return nothing;
+    const cancel = (): void => {
+      this.uninstalling = null;
+    };
+    return html`<camo-dialog
+      open
+      title=${`Uninstall ${sprout.name}?`}
+      message=${
+        sprout.dev
+          ? "Removes it from every field, with its settings, stored data and secrets. Your source folder stays."
+          : "Removes it from every field, with its files, settings, stored data and secrets. Files in your projects stay."
+      }
+      @camo-close=${cancel}
+    >
+      <camo-button slot="dismiss" appearance="ghost" text="Cancel" @click=${cancel}></camo-button>
+      <camo-button
+        slot="confirm"
+        tone="error"
+        text="Uninstall"
+        @click=${() => void this.uninstall(sprout)}
+      ></camo-button>
+    </camo-dialog>`;
+  }
+
+  /** The dock appears once the field has a sprout with a workbench (Container). */
+  private dockView() {
+    if (!this.dock.items.length || this.flow === "first") return nothing;
+    return html`<croft-dock
+      .items=${this.dock.items}
+      .prefs=${this.dock.prefs}
+      .focused=${this.flow || this.settingsPage ? null : this.focused}
+      .badges=${this.badges}
+      @croft-dock-action=${(e: CustomEvent<DockAction>) => void this.dockAction(e.detail)}
+      @croft-dock-prefs=${(e: CustomEvent<DockPrefs>) => void this.saveDock(e.detail)}
+    ></croft-dock>`;
   }
 
   /** The project switcher and tree exist to serve sprouts (Container). */
@@ -223,6 +364,8 @@ export class CroftApp extends LitElement {
     this.flow = null;
     await this.titleBar.refresh();
     await this.refreshSprouts();
+    // Onboarding ends on the first sprout, once there is a project for it to work on.
+    if (this.projectsState.active) this.focusSprout(this.focused ?? this.dock.items[0]?.id);
   }
 
   /** Starts a flow with these files, or adds them to the one on screen. */
@@ -288,6 +431,13 @@ export class CroftApp extends LitElement {
 
   /** H7: what an empty field, or one with no project open, offers. */
   private welcomeTab() {
+    const sprout = this.dock.items.find((i) => i.id === this.focused);
+    if (sprout) {
+      return html`<div class="focused">
+        <h2>${sprout.name}</h2>
+        <p>Its views open here once sprouts run (L1-12).</p>
+      </div>`;
+    }
     if (!this.field) return html`<p>Pick a field from the menu, or make one with New Field…</p>`;
     if (!this.hasSprouts) {
       return html`<div class="welcome">
@@ -357,6 +507,8 @@ export class CroftApp extends LitElement {
   private body() {
     const project = this.projectsState.open.find((p) => p.id === this.projectsState.active);
     if (!project || !this.hasSprouts || this.flow === "first") return this.workbench();
+    const pinned = this.dock.items.length > 0 && !this.dock.prefs.floating;
+    const size = this.sideSize || SIDE.width / (window.innerWidth - (pinned ? DOCK_WIDTH : 0));
     return html`<camo-split-pane
       @camo-resize=${(e: CustomEvent<{ fractions: number[] }>) => {
         this.sideSize = e.detail.fractions[0] ?? this.sideSize;
@@ -364,7 +516,7 @@ export class CroftApp extends LitElement {
       }}
     >
       <camo-pane
-        size=${this.sideSize}
+        size=${size}
         min-size=${SIDE.min}
         max-size=${SIDE.max}
         label="Resize file tree"
@@ -381,7 +533,7 @@ export class CroftApp extends LitElement {
           .project=${project}
         ></croft-file-tree>
       </camo-pane>
-      <camo-pane size=${1 - this.sideSize}>${this.workbench()}</camo-pane>
+      <camo-pane size=${1 - size}>${this.workbench()}</camo-pane>
     </camo-split-pane>`;
   }
 
@@ -410,6 +562,11 @@ export class CroftApp extends LitElement {
             this.flow = "new";
           }}
           @croft-field-changed=${(e: CustomEvent<FieldDto | null>) => {
+            if (e.detail?.id !== this.field?.id) {
+              this.focused = null;
+              this.lastFocused = null;
+              this.dock = emptyDock;
+            }
             this.field = e.detail;
             void this.refreshSprouts();
           }}
@@ -421,7 +578,8 @@ export class CroftApp extends LitElement {
             this.projectsState = e.detail;
           }}
         ></croft-title-bar>
-        <div class="body">${this.body()}</div>
+        <div class="body">${this.dockView()}${this.body()}</div>
+        ${this.uninstallDialog()}
         <croft-status-bar
           .status=${this.status}
           @croft-open-settings=${(e: CustomEvent<SettingsPage>) => {

@@ -189,3 +189,13 @@ One line per state change; `Ruling:` lines record decisions taken while building
 - Ruling: only the main window's field is restored; further windows are not reopened, and the last focused sprout waits for `lifecycle` (L1-12) — cost if wrong: save the window list.
 - Ruling: dropping a sprout on a field opens the review in the main area; the installer dialog and its states (H15) are L1-13 — cost if wrong: none.
 - Not verified: the dock lines of Done-when (L1-10), start actions from sprouts (no sprout runs yet), real drag and drop and the file picker in the app, Windows and Linux by hand.
+- 2026-12-07 — L1-10 (#17) started in `.worktree/l1-10-dock` (`feat/l1-10-dock`, cut from `origin/milestone/l1` after #92), card In Progress.
+- 2026-12-07 — L1-10 (#17) implemented: `croft-core::dock` (sprouts with a workbench, order, mode, position, icon), host `dock_state`, `dock_save`, `sprouts_disable`, `sprouts_uninstall` and the `sprouts-changed` event; shell `croft-dock` pinned and floating with auto-hide, reorder by drag or `alt+↑/↓`, badges, context menu, `mod+1…9`, `mod+alt+]`/`[`/`;`, `mod+shift+D`, F6.
+- Fixed: uninstalling now also removes the sprout's caches (added by L1-16, missed by `uninstall`); the file tree's first width is measured beside the dock.
+- Ruling: a sprout has no dock icon only when it offers companions with the parts that are on and declares no `[workbench]` — the notes don't say how the manifest marks "no workbench" — cost if wrong: one rule in `croft-core::dock`.
+- Ruling: dock order, mode, auto-hide and position are a `[dock]` table in the field's `sprouts.toml`, so Duplicate copies them; sprouts not in the order come last, by name — cost if wrong: move the table.
+- Ruling: the floating dock stays vertical and returns from the nearer side edge; auto-hide is offered only when floating — cost if wrong: add a horizontal layout.
+- Ruling: dock icons are plain buttons, not `camo-icon-button`, which can't be 40 × 30; the sprout's `icon.svg` (up to 64 KB, SVG only) is drawn in the theme's color, and without one its initial — cost if wrong: swap the element, or draw the SVG in its own colors.
+- Ruling: the focused sprout is kept per window only and the main area says its views come later; remembering it per project is `lifecycle` (L1-12). Configure parts… says it isn't built, Show in Sprouts opens the page that L1-13 fills — cost if wrong: none.
+- Ruling: onboarding focuses the first sprout only when a project is open (H7 shows the welcome tab otherwise) — cost if wrong: drop the condition.
+- Worked around: in WebKit `camo-context-menu-area` closes its menu on the button's release, and after a dialog could stay marked open; both are Camouflage bugs, not yet reported.
