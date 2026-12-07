@@ -12,7 +12,7 @@ use std::path::Path;
 use croft_core::paths::Paths;
 use croft_core::usage::{
     BUDGET_FLOOR_MB, clamp_budget_mb, clear_sprout_cache, clear_tool_cache, default_budget_mb,
-    dir_size, memory, storage_report,
+    memory, storage_report,
 };
 
 fn put(path: &Path, bytes: usize) {
@@ -80,7 +80,8 @@ fn fr11_a_link_is_not_followed_when_counting() {
     put(&dir.path().join("outside/big"), 500);
     put(&dir.path().join("in/small"), 3);
     std::os::unix::fs::symlink(dir.path().join("outside"), dir.path().join("in/link")).unwrap();
-    assert_eq!(dir_size(&dir.path().join("in")), 3);
+    // Named in full: this test, and so the use, exists only on Unix.
+    assert_eq!(croft_core::usage::dir_size(&dir.path().join("in")), 3);
 }
 
 #[test]
