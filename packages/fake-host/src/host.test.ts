@@ -207,7 +207,7 @@ test("US-7 the host sends initialize then initialized to each half, as it would 
   assert.deepEqual(await host.start("sidecar"), { capabilities: { notes: true } });
   assert.equal(side.requested[0]?.method, "initialize");
   assert.deepEqual(side.requested[0]?.params, {
-    apiVersion: "0.1.0",
+    apiVersion: "0.1.1",
     sprout: { id: "srctool.sample", version: "0.1.0" },
     field: { id: "software" },
     device: { id: "local" },
