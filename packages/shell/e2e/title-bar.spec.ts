@@ -76,9 +76,11 @@ test("FR-7 create a field, then delete it", async ({ page }) => {
   await open(page);
   await fieldButton(page).click();
   await item(page, "New Field…").click();
+  await page.locator('camo-list-item[headline="Create your own field"]').click();
   await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
   await page.keyboard.type("Music");
-  await button(page, "Create").click();
+  await button(page, "Next").click();
+  await button(page, "Skip, add sprouts later").click();
   await expect(fieldButton(page)).toHaveAttribute("text", "Music");
   await fieldButton(page).click();
   await item(page, "Delete…").click();
@@ -90,16 +92,16 @@ test("FR-7 the field menu still opens after a dialog", async ({ page }) => {
   await open(page);
   // From the menu itself, and from a shortcut pressed while the menu is open.
   for (const openDialog of [
-    () => item(page, "New Field…").click(),
-    () => page.keyboard.press("Meta+Alt+KeyN"),
+    () => item(page, "Edit…").click(),
+    () => page.keyboard.press("Meta+Shift+KeyN"),
   ]) {
     await fieldButton(page).click();
     await openDialog();
     await button(page, "Cancel").click();
     await fieldButton(page).click();
-    await expect(item(page, "New Field…")).toBeVisible();
+    await expect(item(page, "Edit…")).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(item(page, "New Field…")).toBeHidden();
+    await expect(item(page, "Edit…")).toBeHidden();
   }
 });
 

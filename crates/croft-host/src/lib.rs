@@ -8,6 +8,7 @@
 
 mod commands_cmd;
 mod fields_cmd;
+mod install_cmd;
 mod layout_cmd;
 mod notifications_cmd;
 mod projects_cmd;
@@ -111,6 +112,12 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             usage_cmd::storage_remove_previous,
             usage_cmd::memory_report,
             usage_cmd::memory_set_budget,
+            install_cmd::install_classify,
+            install_cmd::install_inspect,
+            install_cmd::install_commit,
+            install_cmd::install_pick,
+            install_cmd::sprouts_in_field,
+            install_cmd::field_file_read,
         ])
         .events(collect_events![notifications_cmd::NotificationsChanged])
 }
@@ -138,9 +145,14 @@ pub fn run() {
         })
         .setup(move |app| {
             builder.mount_events(app);
+            let mut workspace = Workspace::new(data_paths()?);
+            // A later start shows the field the main window had (Container › Startup).
+            fields_cmd::restore_main(&mut workspace, &data_paths()?);
             app.manage(fields_cmd::AppState {
-                workspace: Mutex::new(Workspace::new(data_paths()?)),
+                workspace: Mutex::new(workspace),
+                paths: data_paths()?,
             });
+            app.manage(install_cmd::InstallState(data_paths()?));
             app.manage(projects_cmd::ProjectsState::new(data_paths()?));
             app.manage(layout_cmd::LayoutState::new(data_paths()?));
             app.manage(usage_cmd::UsageState::new(data_paths()?));

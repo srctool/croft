@@ -3,6 +3,11 @@
 
 /** The window around the shell: which platform draws its buttons, and what they do. */
 
+export type Drag =
+  | { readonly type: "enter"; readonly paths: readonly string[] }
+  | { readonly type: "leave" }
+  | { readonly type: "drop"; readonly paths: readonly string[]; readonly y: number };
+
 export interface WindowChrome {
   readonly mac: boolean;
   /** This window's label, to tell "open in another window" apart from "open here". */
@@ -12,8 +17,8 @@ export interface WindowChrome {
   close(): Promise<void>;
   /** Calls `handler` now and whenever the window enters or leaves full screen. */
   watchFullscreen(handler: (fullscreen: boolean) => void): Promise<void>;
-  /** Paths dropped from the OS onto the top `height` CSS pixels of the window. */
-  onDropAtTop(height: number, handler: (paths: string[]) => void): Promise<void>;
+  /** Files and folders dragged from the OS over the window. `y` is in CSS pixels. */
+  onDrag(handler: (drag: Drag) => void): Promise<void>;
 }
 
 /**
@@ -36,7 +41,10 @@ export async function getWindowChrome(): Promise<WindowChrome> {
       minimize: nothing,
       toggleMaximize: nothing,
       close: nothing,
-      onDropAtTop: nothing,
+      // `pnpm shell:dev` and the browser tests drag by calling `croftDrag`.
+      onDrag: async (handler) => {
+        Object.assign(window, { croftDrag: handler });
+      },
       watchFullscreen: async (handler) => handler(fullscreen),
     };
   }
@@ -53,12 +61,15 @@ export async function getWindowChrome(): Promise<WindowChrome> {
       await current.onResized(() => void report());
       await report();
     },
-    onDropAtTop: async (height, handler) => {
+    onDrag: async (handler) => {
       const { getCurrentWebview } = await import("@tauri-apps/api/webview");
       await getCurrentWebview().onDragDropEvent(({ payload }) => {
-        // Positions are in physical pixels.
-        if (payload.type === "drop" && payload.position.y / window.devicePixelRatio <= height) {
-          handler(payload.paths);
+        if (payload.type === "enter") handler({ type: "enter", paths: payload.paths });
+        else if (payload.type === "leave") handler({ type: "leave" });
+        else if (payload.type === "drop") {
+          // Positions are in physical pixels.
+          const y = payload.position.y / window.devicePixelRatio;
+          handler({ type: "drop", paths: payload.paths, y });
         }
       });
     },
