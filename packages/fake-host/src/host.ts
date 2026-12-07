@@ -21,6 +21,8 @@ export interface FakeManifest {
   /** Flat permission names: `fs.read`, `fs.write`, `process`, `network`, `secrets`, `terminal`, `clipboard`. */
   permissions: string[];
   views: Array<{ id: string; entry: string }>;
+  /** `[[contributes.commands]]`: registered for the sprout, as the `commands` schema says. */
+  commands?: Array<{ id: string; title: string }>;
   /** Whether the manifest declares a sidecar. */
   sidecar: boolean;
 }
@@ -154,6 +156,12 @@ export class FakeHost {
       this.fs.write(`${this.project.id}/${path}`, textEncoder.encode(content), true);
     }
     this.#permissions = new Set(options.manifest.permissions);
+    // The sidecar runs a sprout's declared commands; without one, the view does. A half that
+    // calls `commands.register` for the same id takes it over.
+    const runner = options.manifest.sidecar ? "sidecar" : "view";
+    for (const { id, title } of options.manifest.commands ?? []) {
+      this.commands.set(id, { title, endpoint: runner });
+    }
     this.#settings = new Map(Object.entries(options.settings ?? {}));
     this.#answers = {
       quickPick: [...(options.answers?.quickPick ?? [])],

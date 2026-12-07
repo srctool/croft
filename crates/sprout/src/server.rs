@@ -27,6 +27,7 @@ type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 type MethodFn =
     Arc<dyn Fn(Context, Option<Value>) -> BoxFuture<Result<Value, RpcError>> + Send + Sync>;
 type NotificationFn = Arc<dyn Fn(Context, Option<Value>) -> BoxFuture<()> + Send + Sync>;
+type StartFn = Box<dyn FnOnce(Context) -> BoxFuture<()> + Send>;
 type Inflight = Arc<Mutex<HashMap<Id, AbortHandle>>>;
 
 /// What a handler gets besides the request's params.
@@ -77,6 +78,7 @@ pub struct Sprout {
     methods: HashMap<String, MethodFn>,
     notifications: HashMap<String, NotificationFn>,
     capabilities: Map<String, Value>,
+    on_initialized: Option<StartFn>,
 }
 
 impl Sprout {
@@ -87,6 +89,19 @@ impl Sprout {
     /// Adds an entry to the `capabilities` returned from `initialize`.
     pub fn capability(mut self, name: impl Into<String>, value: Value) -> Self {
         self.capabilities.insert(name.into(), value);
+        self
+    }
+
+    /// Runs once, when the host says it is ready (`initialized`): the place for what a sidecar
+    /// does without being asked, such as `commands.register` or `events.subscribe`. It runs
+    /// beside the loop, so it can call the host and wait for the answers; `ctx` can be kept to
+    /// call the host later. A second call replaces the first.
+    pub fn on_initialized<F, Fut>(mut self, hook: F) -> Self
+    where
+        F: FnOnce(Context) -> Fut + Send + 'static,
+        Fut: Future<Output = ()> + Send + 'static,
+    {
+        self.on_initialized = Some(Box::new(move |ctx| Box::pin(hook(ctx))));
         self
     }
 
@@ -305,7 +320,12 @@ impl State {
             } else {
                 Exit::WithoutShutdown
             }),
-            methods::INITIALIZED => None,
+            methods::INITIALIZED => {
+                if let Some(hook) = self.sprout.on_initialized.take() {
+                    tokio::spawn(hook(self.ctx.clone()));
+                }
+                None
+            }
             methods::CANCEL_REQUEST => {
                 if let Ok(CancelParams { id }) = notification.params_as() {
                     self.cancel(&id);

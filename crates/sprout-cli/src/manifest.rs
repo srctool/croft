@@ -32,6 +32,12 @@ pub struct View {
     pub entry: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Command {
+    pub id: String,
+    pub title: String,
+}
+
 /// What the fake host's `FakeManifest` (TypeScript) reads, plus the sidecar command.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DevManifest {
@@ -43,6 +49,8 @@ pub struct DevManifest {
     /// Flat names, like `fs.read`: the union over every part (`sprout dev` runs them all on).
     pub permissions: Vec<String>,
     pub views: Vec<View>,
+    /// `[[contributes.commands]]`, which a host registers for the sprout.
+    pub commands: Vec<Command>,
     pub sidecar: bool,
     /// The program and arguments that start the sidecar for this machine; not sent to the page.
     #[serde(skip)]
@@ -100,6 +108,19 @@ impl DevManifest {
                 })
             })
             .collect();
+        let commands = value
+            .get("contributes")
+            .and_then(|contributes| contributes.get("commands"))
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|command| {
+                Some(Command {
+                    id: command.get("id")?.as_str()?.to_owned(),
+                    title: command.get("title")?.as_str()?.to_owned(),
+                })
+            })
+            .collect();
         let sidecar = value.get("sidecar");
         Ok(Self {
             id: string("id"),
@@ -108,6 +129,7 @@ impl DevManifest {
             api: value.get("api").and_then(Value::as_str).map(str::to_owned),
             permissions: permissions.into_iter().collect(),
             views,
+            commands,
             sidecar: sidecar.is_some(),
             sidecar_command: sidecar
                 .and_then(|sidecar| sidecar.get("command"))
