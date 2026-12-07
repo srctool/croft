@@ -38,21 +38,21 @@ pnpm lint
 
 ## Using plugin API v0
 
-Plugin API v0 is published as the git tag `v0.1.0` (the [changelog](crates/croft-protocol/CHANGELOG.md) lists what it holds). It isn't on crates.io or npm: v0 may change between minor versions until 1.0.
+Plugin API v0 is published as the git tag `v0.1.1` (the [changelog](crates/croft-protocol/CHANGELOG.md) lists what it holds). It isn't on crates.io or npm: v0 may change between minor versions until 1.0.
 
 ```toml
 # Cargo.toml of a sidecar
-croft-protocol = { git = "https://github.com/srctool/croft", tag = "v0.1.0" }
-srctool-sprout = { git = "https://github.com/srctool/croft", tag = "v0.1.0" }
+croft-protocol = { git = "https://github.com/srctool/croft", tag = "v0.1.1" }
+srctool-sprout = { git = "https://github.com/srctool/croft", tag = "v0.1.1" }
 ```
 
 ```sh
 # The TypeScript SDK: a tarball on the GitHub release
-pnpm add https://github.com/srctool/croft/releases/download/v0.1.0/srctool-sprout-0.1.0.tgz
+pnpm add https://github.com/srctool/croft/releases/download/v0.1.1/srctool-sprout-0.1.1.tgz
 
 # The sprout command, and the assets its dev server serves (the fake host is in them)
-cargo install --git https://github.com/srctool/croft --tag v0.1.0 sprout-cli
-curl -L https://github.com/srctool/croft/releases/download/v0.1.0/sprout-dev-assets-0.1.0.tgz | tar xz -C ~/.croft-dev-assets
+cargo install --git https://github.com/srctool/croft --tag v0.1.1 sprout-cli
+curl -L https://github.com/srctool/croft/releases/download/v0.1.1/sprout-dev-assets-0.1.1.tgz | tar xz -C ~/.croft-dev-assets
 sprout dev --browser . --assets ~/.croft-dev-assets
 ```
 
