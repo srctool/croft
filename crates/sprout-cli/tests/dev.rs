@@ -361,3 +361,18 @@ async fn us7_a_sprout_without_a_sidecar_has_no_relay() {
     );
     server.stop().await;
 }
+
+#[test]
+fn us7_declared_commands_reach_the_fake_host() {
+    let manifest = sprout_cli::manifest::DevManifest::parse(
+        "id = \"srctool.sample\"\nname = \"Sample\"\nversion = \"0.1.0\"\napi = \"^0.1\"\n\
+         license = \"Apache-2.0\"\n\
+         [[contributes.commands]]\nid = \"sample.refresh\"\npart = \"main\"\ntitle = \"Refresh\"\n",
+        "sprout.toml",
+    )
+    .expect("valid");
+    assert_eq!(
+        serde_json::to_value(&manifest).expect("json")["commands"],
+        json!([{ "id": "sample.refresh", "title": "Refresh" }])
+    );
+}

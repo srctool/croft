@@ -207,7 +207,7 @@ test("US-7 the host sends initialize then initialized to each half, as it would 
   assert.deepEqual(await host.start("sidecar"), { capabilities: { notes: true } });
   assert.equal(side.requested[0]?.method, "initialize");
   assert.deepEqual(side.requested[0]?.params, {
-    apiVersion: "0.1.0",
+    apiVersion: "0.1.1",
     sprout: { id: "srctool.sample", version: "0.1.0" },
     field: { id: "software" },
     device: { id: "local" },
@@ -295,4 +295,22 @@ test("FR-40 every method a sprout may call has a handler, and an unknown one is 
   assert.equal(await code(host.call(view, "notes.count", {})), ErrorCode.MethodNotFound);
   // Methods only the host calls aren't served to a sprout.
   assert.equal(await code(host.call(view, "mcp.call", {})), ErrorCode.MethodNotFound);
+});
+
+test("US-7 manifest commands are registered and run by the sidecar, or by a view alone", async () => {
+  const commands = [{ id: "sample.refresh", title: "Refresh" }];
+  for (const sidecar of [true, false]) {
+    const host = new FakeHost({ manifest: { ...manifest([]), commands, sidecar } });
+    const halves = {
+      view: recorder({ "commands.execute": "by view" }),
+      sidecar: recorder({ "commands.execute": "by sidecar" }),
+    };
+    host.attach("view", halves.view.endpoint);
+    host.attach("sidecar", halves.sidecar.endpoint);
+    const run = () => host.call(view, "commands.execute", { id: "sample.refresh", args: [1] });
+    assert.equal(await run(), sidecar ? "by sidecar" : "by view");
+    // Registering the same id at run time takes it over.
+    await host.call({ endpoint: "view" }, "commands.register", commands[0]);
+    assert.equal(await run(), "by view");
+  }
 });
