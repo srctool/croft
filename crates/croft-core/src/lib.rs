@@ -9,6 +9,7 @@
 pub mod atomic;
 pub mod field_file;
 pub mod fields;
+pub mod notifications;
 pub mod package;
 pub mod paths;
 pub mod projects;

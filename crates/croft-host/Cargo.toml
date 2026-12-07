@@ -33,6 +33,8 @@ tauri = { version = "2.13", features = [] }
 tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
 thiserror = "2"
 tracing = "0.1"
+# Receiving the core's events (MIT).
+tokio = { workspace = true, features = ["sync"] }
 
 [features]
 # Set by `tauri build`: serve the shell from the bundled files instead of the dev server.

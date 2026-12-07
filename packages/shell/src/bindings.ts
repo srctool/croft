@@ -2,6 +2,7 @@
 
 import { invoke as __TAURI_INVOKE } from "@tauri-apps/api/core";
 import type { InvokeOptions } from "@tauri-apps/api/core";
+import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
@@ -44,6 +45,17 @@ export const commands = {
 	/**  The file tree's share of the window's width, or `None` until the user has resized it. */
 	layoutSideSize: (options?: InvokeOptions) => __TAURI_INVOKE<number | null>("layout_side_size", undefined, options),
 	layoutSetSideSize: (size: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_side_size", { size }, options),
+	notificationsList: (options?: InvokeOptions) => __TAURI_INVOKE<NoticeDto_Serialize[]>("notifications_list", undefined, options),
+	/**  A notice from Croft's own shell. Sprouts post through the `ui` API, behind the broker (L2). */
+	notificationsPost: (level: LevelDto, title: string | null, message: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("notifications_post", { level, title, message }, options),
+	notificationsDismiss: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("notifications_dismiss", { id }, options),
+	notificationsClear: (options?: InvokeOptions) => __TAURI_INVOKE<null>("notifications_clear", undefined, options),
+	notificationsMarkRead: (options?: InvokeOptions) => __TAURI_INVOKE<null>("notifications_mark_read", undefined, options),
+};
+
+/** Events */
+export const events = {
+	notificationsChanged: makeEvent<NotificationsChanged_Serialize, NotificationsChanged_Deserialize>("notifications-changed"),
 };
 
 /* Types */
@@ -98,11 +110,58 @@ export type FieldSpecDto = {
 	look: LookDto,
 };
 
+export type LevelDto = "info" | "success" | "warning" | "error";
+
 export type LookDto = {
 	skin: string,
 	density: string,
 	theme: string,
 	keymap: string,
+};
+
+export type NoticeDto = NoticeDto_Serialize | NoticeDto_Deserialize;
+
+export type NoticeDto_Deserialize = {
+	id: number,
+	/**  The sprout that posted it; `null` for Croft's own. */
+	sprout?: string | null,
+	level: LevelDto,
+	title?: string | null,
+	message: string,
+	/**  `quiet`, `toast` or `sticky`. */
+	loudness: string,
+	read: boolean,
+	/**  Milliseconds since the Unix epoch. */
+	at: number | null,
+};
+
+export type NoticeDto_Serialize = {
+	id: number,
+	/**  The sprout that posted it; `null` for Croft's own. */
+	sprout: string | null,
+	level: LevelDto,
+	title: string | null,
+	message: string,
+	/**  `quiet`, `toast` or `sticky`. */
+	loudness: string,
+	read: boolean,
+	/**  Milliseconds since the Unix epoch. */
+	at: number | null,
+};
+
+/**  The list changed; `toast` is a new notice for the window labelled `window` to show. */
+export type NotificationsChanged = NotificationsChanged_Serialize | NotificationsChanged_Deserialize;
+
+/**  The list changed; `toast` is a new notice for the window labelled `window` to show. */
+export type NotificationsChanged_Deserialize = {
+	toast?: NoticeDto_Deserialize | null,
+	window?: string | null,
+};
+
+/**  The list changed; `toast` is a new notice for the window labelled `window` to show. */
+export type NotificationsChanged_Serialize = {
+	toast: NoticeDto_Serialize | null,
+	window: string | null,
 };
 
 export type ProjectDto = {
@@ -132,3 +191,29 @@ export type TreeStateDto = {
 	selection: string[],
 	expanded: string[],
 };
+
+/* Tauri Specta runtime */
+type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;
+
+type EventEmitTo<T> = [T] extends [null] ? (target: __TAURI_EVENT.EventTarget | string) => Promise<void> : (target: __TAURI_EVENT.EventTarget | string, payload: T) => Promise<void>;
+
+function makeEvent<TListen, TEmit = TListen>(name: string, serialize?: (payload: TEmit) => unknown, deserialize?: (payload: any) => TListen) {
+    const mapEvent = (cb: __TAURI_EVENT.EventCallback<TListen>) => (event: __TAURI_EVENT.Event<any>) => cb({ ...event, payload: deserialize ? deserialize(event.payload) : event.payload });
+    const mapPayload = (payload: TEmit) => serialize ? serialize(payload) : payload;
+
+    const base = {
+        listen: (cb: __TAURI_EVENT.EventCallback<TListen>) => __TAURI_EVENT.listen(name, mapEvent(cb)),
+        once: (cb: __TAURI_EVENT.EventCallback<TListen>) => __TAURI_EVENT.once(name, mapEvent(cb)),
+        emit: ((payload: TEmit) => __TAURI_EVENT.emit(name, mapPayload(payload)) as unknown) as EventEmit<TEmit>,
+        emitTo: ((to: __TAURI_EVENT.EventTarget | string, payload: TEmit) => __TAURI_EVENT.emitTo(to, name, mapPayload(payload)) as unknown) as EventEmitTo<TEmit>
+    };
+
+    const fn = (target: import("@tauri-apps/api/webview").Webview | import("@tauri-apps/api/window").Window) => ({
+        listen: (cb: __TAURI_EVENT.EventCallback<TListen>) => target.listen(name, mapEvent(cb)),
+        once: (cb: __TAURI_EVENT.EventCallback<TListen>) => target.once(name, mapEvent(cb)),
+        emit: ((payload: TEmit) => target.emit(name, mapPayload(payload)) as unknown) as EventEmit<TEmit>,
+        emitTo: ((to: __TAURI_EVENT.EventTarget | string, payload: TEmit) => target.emitTo(to, name, mapPayload(payload)) as unknown) as EventEmitTo<TEmit>
+    });
+
+    return Object.assign(fn, base);
+}

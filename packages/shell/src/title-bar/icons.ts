@@ -15,6 +15,7 @@ import keyboard_arrow_down from "@material-symbols/svg-400/outlined/keyboard_arr
 import minimize from "@material-symbols/svg-400/outlined/minimize.svg?raw";
 import movie from "@material-symbols/svg-400/outlined/movie.svg?raw";
 import music_note from "@material-symbols/svg-400/outlined/music_note.svg?raw";
+import notifications from "@material-symbols/svg-400/outlined/notifications.svg?raw";
 import palette from "@material-symbols/svg-400/outlined/palette.svg?raw";
 import photo_camera from "@material-symbols/svg-400/outlined/photo_camera.svg?raw";
 import podcasts from "@material-symbols/svg-400/outlined/podcasts.svg?raw";
@@ -68,6 +69,7 @@ const sources: Record<string, string> = {
   minimize,
   crop_square,
   close,
+  notifications,
 };
 
 export function registerTitleBarIcons(): void {
