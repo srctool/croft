@@ -82,6 +82,10 @@ export function createFakeProjects(initial: readonly ProjectInfo[] = []): Projec
         dir,
         path: path ? `${path}/${name}` : name,
       })),
+    files: async () =>
+      Object.entries(FILES).flatMap(([folder, entries]) =>
+        entries.filter(([, dir]) => !dir).map(([name]) => (folder ? `${folder}/${name}` : name)),
+      ),
     treeState: async (id) => trees.get(id) ?? { selection: [], expanded: [] },
     saveTreeState: async (id, state) => {
       trees.set(id, state);

@@ -31,8 +31,10 @@ export class CroftFileTree extends LitElement {
       flex-direction: column;
       min-height: 0;
       overflow: auto;
+      box-sizing: border-box;
+      padding: 4px 6px 12px;
       --camo-tree-row-height: 24px;
-      --camo-tree-indent: 12px;
+      --camo-tree-indent: 14px;
       --camo-tree-icon-size: 16px;
     }
     :host([mode="hide"]) {
@@ -40,8 +42,10 @@ export class CroftFileTree extends LitElement {
     }
     h2 {
       margin: 0;
-      padding: 6px 8px;
-      font-size: 12px;
+      padding: 8px 8px 8px;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
       font-weight: 600;
       color: var(--camo-color-on-surface-variant);
     }
@@ -56,10 +60,12 @@ export class CroftFileTree extends LitElement {
   @property({ attribute: false }) decorate?: Decorate;
   @state() private loaded: Loaded | null = null;
   @state() private failed = false;
+  /** Settles when the project last asked for has been read. */
+  private ready: Promise<void> = Promise.resolve();
 
   override willUpdate(changed: PropertyValues): void {
     const before = changed.get("project") as ProjectInfo | null | undefined;
-    if (changed.has("project") && before?.id !== this.project?.id) void this.load();
+    if (changed.has("project") && before?.id !== this.project?.id) this.ready = this.load();
   }
 
   override updated(changed: PropertyValues): void {
@@ -98,6 +104,25 @@ export class CroftFileTree extends LitElement {
       console.error("croft: couldn't read the project's files", error);
       this.failed = true;
     }
+  }
+
+  /** Selects a file, opening the folders above it. */
+  async reveal(path: string): Promise<void> {
+    const id = this.project?.id;
+    if (!id) return;
+    await this.ready;
+    if (this.loaded?.id !== id) return;
+    const folders = new Map(this.loaded.folders);
+    const expanded = new Set(this.loaded.expanded);
+    const parts = path.split("/").slice(0, -1);
+    for (let depth = 1; depth <= parts.length; depth++) {
+      const folder = parts.slice(0, depth).join("/");
+      if (!folders.has(folder)) folders.set(folder, await this.projects.list(id, folder));
+      expanded.add(folder);
+    }
+    if (this.loaded?.id !== id) return;
+    this.loaded = { id, folders, expanded, selection: new Set([path]) };
+    this.save();
   }
 
   private save(): void {

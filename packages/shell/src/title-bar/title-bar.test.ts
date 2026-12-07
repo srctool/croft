@@ -46,7 +46,7 @@ test.each([
   ["mod+alt+S", key("KeyS", ["meta", "alt"]), true, "fieldSwitcher"],
   ["mod+alt+N", key("KeyN", ["ctrl", "alt"]), false, "newField"],
   ["mod+shift+N", key("KeyN", ["meta", "shift"]), true, "newWindowWithField"],
-  ["mod+shift+P is the palette's", key("KeyP", ["meta", "shift"]), true, null],
+  ["mod+shift+P", key("KeyP", ["meta", "shift"]), true, "commandPalette"],
   ["F6", key("F6"), true, "nextRegion"],
   ["shift+F6", key("F6", ["shift"]), false, "previousRegion"],
 ])("FR-2 keys: %s", (_, event, mac, shortcut) => {

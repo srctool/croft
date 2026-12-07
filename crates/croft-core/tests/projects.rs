@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use croft_core::paths::Paths;
 use croft_core::projects::{
     ProjectState, Projects, ProjectsError, RECENT_LIMIT, StateScope, StateStore, list_dir,
+    list_files,
 };
 use serde_json::json;
 use tempfile::TempDir;
@@ -286,4 +287,22 @@ fn fr6_kinds_and_submodules_are_detected() {
         projects.open("main", "software", &root.join("Cargo.toml")),
         Err(ProjectsError::NotFolder(_))
     ));
+}
+
+#[test]
+fn fr10_file_search_follows_the_tree_s_ignore_rules_and_is_bounded() {
+    let f = fixture();
+    let root = f.folder("p");
+    // An ignore file above the project must not count.
+    write(root.parent().unwrap(), ".gitignore", "*.rs\n");
+    write(&root, ".gitignore", "target/\n");
+    write(&root, "src/main.rs", "");
+    write(&root, "target/out", "");
+    write(&root, ".git/HEAD", "");
+    write(&root, ".env", "");
+    assert_eq!(
+        list_files(&root, 100).unwrap(),
+        [".env", ".gitignore", "src/main.rs"]
+    );
+    assert_eq!(list_files(&root, 2).unwrap().len(), 2);
 }

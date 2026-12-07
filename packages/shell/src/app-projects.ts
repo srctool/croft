@@ -38,6 +38,7 @@ export const appProjects: Projects = {
     await (await commands()).projectsReveal(id);
   },
   list: async (id, path) => (await commands()).projectsList(id, path),
+  files: async (id) => (await commands()).projectsFiles(id),
   treeState: async (id) => (await commands()).projectsTreeState(id),
   saveTreeState: async (id, state) => {
     await (await commands()).projectsSaveTreeState(id, {

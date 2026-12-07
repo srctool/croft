@@ -9,7 +9,9 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
 use croft_core::paths::Paths;
-use croft_core::projects::{Project, Projects, ProjectsError, StateStore, list_dir};
+use croft_core::projects::{
+    FILE_LIMIT, Project, Projects, ProjectsError, StateStore, list_dir, list_files,
+};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
@@ -249,6 +251,18 @@ pub fn projects_list(
             dir: e.dir,
         })
         .collect())
+}
+
+/// Every file of the project, for the palette. Async: walking a big folder takes a moment.
+#[tauri::command]
+#[specta::specta]
+pub async fn projects_files(
+    state: State<'_, ProjectsState>,
+    window: WebviewWindow,
+    id: String,
+) -> Result<Vec<String>, CommandError> {
+    let root = state.lock()?.get(window.label(), &id)?.root.clone();
+    Ok(list_files(&root, FILE_LIMIT)?)
 }
 
 #[tauri::command]

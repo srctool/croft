@@ -251,6 +251,40 @@ pub fn list_dir(root: &Path, relative: &str) -> Result<Vec<Entry>, ProjectsError
     Ok(entries)
 }
 
+/// How many files [`list_files`] returns at most, so a huge folder can't stall the palette.
+pub const FILE_LIMIT: usize = 20_000;
+
+/// Every file of a project as relative `/` paths, for the palette's file search: the same ignore
+/// rules as the tree, nothing outside the project, no symlinks followed, at most `limit`.
+///
+/// # Errors
+///
+/// When the root can't be read.
+pub fn list_files(root: &Path, limit: usize) -> Result<Vec<String>, ProjectsError> {
+    let root = canonical(root)?;
+    let walk = ignore::WalkBuilder::new(&root)
+        .hidden(false)
+        // Ignore files above the project or in the user's home are not read.
+        .parents(false)
+        .git_global(false)
+        .require_git(false)
+        .follow_links(false)
+        .sort_by_file_name(Ord::cmp)
+        .filter_entry(|e| e.file_name() != ".git")
+        .build();
+    Ok(walk
+        // A folder that can't be read is left out, not the whole search.
+        .filter_map(Result::ok)
+        .filter(|e| e.file_type().is_some_and(|t| t.is_file()))
+        .filter_map(|e| {
+            let relative = e.path().strip_prefix(&root).ok()?;
+            let parts: Option<Vec<&str>> = relative.iter().map(|p| p.to_str()).collect();
+            Some(parts?.join("/"))
+        })
+        .take(limit)
+        .collect())
+}
+
 /// What a field keeps on disk.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]

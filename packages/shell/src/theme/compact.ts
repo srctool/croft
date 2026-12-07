@@ -8,18 +8,53 @@
 
 import type { CamoTheme, PartialTheme, PartialThemeSet } from "@srctool/camouflage-core";
 
+/**
+ * Small items, room around them. The heights are ADR-37's (24 px rows and chips, 32 px menu items
+ * and controls); the air comes from the padding and gaps.
+ */
 export const COMPACT_COMPONENTS = {
-  button: { height: "32px" },
+  button: { height: "32px", padding: "16px" },
   iconButton: { containerSize: "28px", iconSize: "18px" },
-  textField: { height: "32px" },
-  listItem: { minHeightOneLine: "24px" },
+  textField: { height: "32px", padding: "10px", iconSize: "18px" },
+  searchField: { height: "32px", padding: "12px", iconSize: "18px" },
+  // Lists are menus and pickers here; the file tree has its own 24 px rows.
+  listItem: {
+    minHeightOneLine: "32px",
+    minHeightTwoLines: "44px",
+    contentPadding: "12px",
+    iconSize: "18px",
+  },
   tree: { rowHeight: "24px" },
   tabs: { height: "32px" },
   topBar: { height: "36px" },
-  chip: { height: "24px" },
+  chip: { height: "24px", padding: "12px", iconPadding: "8px", iconSize: "14px" },
   // Wide enough that "Open in another window" sits beside a field's name.
-  menu: { itemHeight: "32px", minWidth: "320px", maxWidth: "360px" },
-  dialog: { shape: "16px", padding: "24px" },
+  menu: {
+    itemHeight: "32px",
+    minWidth: "320px",
+    maxWidth: "360px",
+    contentPadding: "6px",
+    iconSize: "18px",
+    shape: "10px",
+  },
+  dialog: { shape: "16px", padding: "24px", maxWidth: "440px", sectionGap: "16px" },
+} as const;
+
+const text = (size: number, line: number) => ({
+  size: `${size / 16}rem`,
+  lineHeight: `${line / 16}rem`,
+});
+
+/** Desktop text sizes; Material's own are made for touch. */
+export const COMPACT_TYPOGRAPHY = {
+  bodyLarge: text(13, 18),
+  bodyMedium: text(13, 18),
+  bodySmall: text(11, 16),
+  labelLarge: text(13, 18),
+  labelMedium: text(12, 16),
+  titleSmall: text(12, 16),
+  titleMedium: text(13, 18),
+  headlineSmall: text(17, 24),
 } as const;
 
 const oneDark = {
@@ -68,7 +103,11 @@ const oneLight = {
 };
 
 const theme = (colors: typeof oneDark): PartialTheme<CamoTheme> =>
-  ({ colors, components: COMPACT_COMPONENTS }) as PartialTheme<CamoTheme>;
+  ({
+    colors,
+    components: COMPACT_COMPONENTS,
+    typography: COMPACT_TYPOGRAPHY,
+  }) as PartialTheme<CamoTheme>;
 
 export const compactTheme: PartialThemeSet = { light: theme(oneLight), dark: theme(oneDark) };
 

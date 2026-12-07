@@ -8,7 +8,7 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import type { ProjectInfo } from "../projects.ts";
 import { fitChips, mostUrgent, STATUS_LABEL } from "./model.ts";
 
-const GAP = 4;
+const GAP = 6;
 /** How far the pointer moves before a press on a chip becomes a drag. */
 const DRAG_SLOP = 5;
 
@@ -20,7 +20,7 @@ export class CroftProjectChips extends LitElement {
       flex: 1;
       min-width: 0;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
     }
     .row {
       position: relative;
