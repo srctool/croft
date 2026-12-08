@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Croft contributors
 
 import type { InstalledSprout, Installer, Review } from "../install.ts";
+import { FAKE_PARTS } from "./sprouts.ts";
 
 const stem = (path: string): string =>
   (path.split(/[/\\]/).filter(Boolean).at(-1) ?? path).replace(/\.(sprout|croft-field)$/, "");
@@ -48,29 +49,9 @@ export function createFakeInstaller(
         trust: kind === "dev" ? "dev" : name.includes("unsigned") ? "unsigned" : "new",
         key: name.includes("unsigned") ? null : "RWQsampleKey",
         size: 2 * 1024 * 1024,
-        parts: [
-          {
-            id: "main",
-            title: "Main",
-            required: true,
-            default: true,
-            needs: [],
-            supported: true,
-            permissions: ["Read files in your project"],
-            memory_mb: 40,
-          },
-          {
-            id: "sync",
-            title: "Sync",
-            required: false,
-            default: true,
-            needs: [],
-            supported: true,
-            permissions: ["Connect to: example.com"],
-            memory_mb: 10,
-          },
-        ],
+        parts: FAKE_PARTS,
         warnings: [],
+        icon: null,
         digest: path,
       };
       return review;
@@ -82,7 +63,13 @@ export function createFakeInstaller(
       const rest = (installed[field] ?? []).filter((s) => s.id !== review.id);
       installed[field] = [
         ...rest,
-        { id: review.id, name: review.name, version: review.version, dev: review.trust === "dev" },
+        {
+          id: review.id,
+          name: review.name,
+          version: review.version,
+          dev: review.trust === "dev",
+          parts: [...choice.parts],
+        },
       ];
     },
     pick: async () => [...fake.nextPick],

@@ -30,6 +30,8 @@ export interface Review {
   readonly size: number;
   readonly parts: readonly ReviewPart[];
   readonly warnings: readonly string[];
+  /** SVG source, or `null` to draw the initial. */
+  readonly icon: string | null;
   readonly digest: string;
 }
 
@@ -46,6 +48,8 @@ export interface InstalledSprout {
   readonly name: string;
   readonly version: string;
   readonly dev: boolean;
+  /** The parts on in the field. */
+  readonly parts: readonly string[];
 }
 
 export interface FieldFile {

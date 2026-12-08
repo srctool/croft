@@ -379,6 +379,8 @@ export class CroftSettings extends LitElement {
     if (this.page === "storage") return this.storagePage();
     if (this.page === "memory") return this.memoryPage();
     if (this.page === "about") return html`<p>Croft ${this.version}. Apache-2.0.</p>`;
+    // The app puts the Sprouts page here: it has its own data and actions.
+    if (this.page === "sprouts") return html`<slot name="sprouts"></slot>`;
     return html`<p>${LATER[this.page]}</p>`;
   }
 

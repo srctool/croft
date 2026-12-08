@@ -6,7 +6,9 @@
 import type { Choice, Review } from "../install.ts";
 
 /** Required parts, the wanted ones and everything they need; unsupported ones are left out. */
-export function resolveParts(review: Review, wanted: Iterable<string>): string[] {
+type Offered = Pick<Review, "parts">;
+
+export function resolveParts(review: Offered, wanted: Iterable<string>): string[] {
   const parts = new Map(review.parts.map((p) => [p.id, p]));
   const on = new Set<string>();
   const add = (id: string): void => {
@@ -20,7 +22,7 @@ export function resolveParts(review: Review, wanted: Iterable<string>): string[]
   return review.parts.filter((p) => on.has(p.id)).map((p) => p.id);
 }
 
-export function defaultParts(review: Review): string[] {
+export function defaultParts(review: Offered): string[] {
   return resolveParts(
     review,
     review.parts.filter((p) => p.default).map((p) => p.id),
@@ -28,7 +30,7 @@ export function defaultParts(review: Review): string[] {
 }
 
 /** A part another chosen part needs can't be turned off on its own. */
-export function locked(review: Review, on: readonly string[], id: string): boolean {
+export function locked(review: Offered, on: readonly string[], id: string): boolean {
   const part = review.parts.find((p) => p.id === id);
   return (
     !part?.supported ||
@@ -38,11 +40,11 @@ export function locked(review: Review, on: readonly string[], id: string): boole
 }
 
 /** What the chosen parts ask for, each line once. */
-export function permissions(review: Review, on: readonly string[]): string[] {
+export function permissions(review: Offered, on: readonly string[]): string[] {
   return [...new Set(review.parts.filter((p) => on.includes(p.id)).flatMap((p) => p.permissions))];
 }
 
-export function memoryMb(review: Review, on: readonly string[]): number | null {
+export function memoryMb(review: Offered, on: readonly string[]): number | null {
   const known = review.parts.filter((p) => on.includes(p.id) && p.memory_mb !== null);
   return known.length ? known.reduce((sum, p) => sum + (p.memory_mb ?? 0), 0) : null;
 }

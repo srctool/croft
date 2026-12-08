@@ -153,6 +153,8 @@ export class CroftOnboarding extends LitElement {
   @state() private at = 0;
   @state() private kit: FieldFile | null = null;
   @state() private error = "";
+  /** The signature of a file is being checked. */
+  @state() private verifying = false;
   @state() private done: readonly string[] = [];
   private fieldId = "";
   private started = false;
@@ -196,6 +198,7 @@ export class CroftOnboarding extends LitElement {
           this.error = "This isn’t a Croft sprout or field.";
           continue;
         }
+        this.verifying = true;
         const review = await this.installer.inspect(path);
         const listed = this.kit?.sprouts.find((s) => s.id === review.id);
         const parts = listed?.parts ? resolveParts(review, listed.parts) : defaultParts(review);
@@ -210,6 +213,8 @@ export class CroftOnboarding extends LitElement {
         }
       } catch (error) {
         this.fail(error);
+      } finally {
+        this.verifying = false;
       }
     }
   }
@@ -509,6 +514,7 @@ export class CroftOnboarding extends LitElement {
       project: () => this.project(),
     };
     return html`${steps[this.step]()}
+    ${this.verifying ? html`<p role="status">Verifying…</p>` : nothing}
     ${this.error ? html`<p role="alert">${this.error}</p>` : nothing}`;
   }
 }

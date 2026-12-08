@@ -50,14 +50,11 @@ test("FR-10 @ switches project and # switches field", async ({ page }) => {
   await expect(fieldButton(page)).toHaveAttribute("text", "Streaming");
 });
 
-test("FR-10 a command that isn't built yet says so", async ({ page }) => {
+test("FR-10 Install and Configure Sprouts opens the Sprouts page", async ({ page }) => {
   await open(page, ">install and configure");
   await expect(rows(page).first()).toContainText("Install and Configure Sprouts…");
   await page.keyboard.press("Enter");
-  await expect(page.locator("camo-snackbar")).toHaveAttribute(
-    "message",
-    "Sprouts: The sprout installer isn’t built yet.",
-  );
+  await expect(page.locator("croft-sprouts-page")).toBeVisible();
 });
 
 test("FR-10 Esc closes and returns focus", async ({ page }) => {

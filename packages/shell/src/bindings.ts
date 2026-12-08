@@ -94,6 +94,11 @@ export const commands = {
 	/**  The views are gone without being frozen: another field, or a sprout turned off. */
 	lifecycleClose: (instance: InstanceDto_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("lifecycle_close", { instance }, options),
 	lifecycleRunning: (options?: InvokeOptions) => __TAURI_INVOKE<RunningDto_Serialize[]>("lifecycle_running", undefined, options),
+	/**  Async: it reads every sprout's manifest. */
+	sproutsPage: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<SproutsPageDto_Serialize>("sprouts_page", { field }, options),
+	sproutsParts: (field: string, id: string, options?: InvokeOptions) => __TAURI_INVOKE<SproutPartsDto_Serialize>("sprouts_parts", { field, id }, options),
+	/**  Sets a field's parts, turning the sprout on in it if it wasn't; every window reads again. */
+	sproutsSetParts: (field: string, id: string, parts: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("sprouts_set_parts", { field, id, parts }, options),
 };
 
 /** Events */
@@ -256,6 +261,8 @@ export type InstalledDto = {
 	name: string,
 	version: string,
 	dev: boolean,
+	/**  The parts on in the field. */
+	parts: string[],
 };
 
 /**  One sprout's views in the calling window. */
@@ -409,6 +416,8 @@ export type ReviewDto_Deserialize = {
 	size: number,
 	parts: ReviewPartDto_Deserialize[],
 	warnings: string[],
+	/**  SVG source, or `null` to draw the initial. */
+	icon?: string | null,
 	digest: string,
 };
 
@@ -428,6 +437,8 @@ export type ReviewDto_Serialize = {
 	size: number,
 	parts: ReviewPartDto_Serialize[],
 	warnings: string[],
+	/**  SVG source, or `null` to draw the initial. */
+	icon: string | null,
 	digest: string,
 };
 
@@ -475,6 +486,50 @@ export type RunningDto_Serialize = {
 	always_live: boolean,
 };
 
+export type SproutPartsDto = SproutPartsDto_Serialize | SproutPartsDto_Deserialize;
+
+export type SproutPartsDto_Deserialize = {
+	id: string,
+	name: string,
+	parts: ReviewPartDto_Deserialize[],
+	/**  `null` when the sprout isn't on in the field. */
+	on?: string[] | null,
+};
+
+export type SproutPartsDto_Serialize = {
+	id: string,
+	name: string,
+	parts: ReviewPartDto_Serialize[],
+	/**  `null` when the sprout isn't on in the field. */
+	on: string[] | null,
+};
+
+export type SproutRowDto = SproutRowDto_Serialize | SproutRowDto_Deserialize;
+
+export type SproutRowDto_Deserialize = {
+	id: string,
+	name: string,
+	version: string,
+	dev: boolean,
+	icon?: string | null,
+	/**  The pinned signing key; `null` for an unsigned sprout or a dev folder. */
+	key?: string | null,
+	parts: string[],
+	elsewhere: string[],
+};
+
+export type SproutRowDto_Serialize = {
+	id: string,
+	name: string,
+	version: string,
+	dev: boolean,
+	icon: string | null,
+	/**  The pinned signing key; `null` for an unsigned sprout or a dev folder. */
+	key: string | null,
+	parts: string[],
+	elsewhere: string[],
+};
+
 export type SproutUsageDto = SproutUsageDto_Serialize | SproutUsageDto_Deserialize;
 
 export type SproutUsageDto_Deserialize = {
@@ -503,6 +558,18 @@ export type SproutUsageDto_Serialize = {
 
 /**  A sprout was installed, turned off or removed: every window reads its dock again. */
 export type SproutsChanged = null;
+
+export type SproutsPageDto = SproutsPageDto_Serialize | SproutsPageDto_Deserialize;
+
+export type SproutsPageDto_Deserialize = {
+	here: SproutRowDto_Deserialize[],
+	others: SproutRowDto_Deserialize[],
+};
+
+export type SproutsPageDto_Serialize = {
+	here: SproutRowDto_Serialize[],
+	others: SproutRowDto_Serialize[],
+};
 
 export type StorageDto = StorageDto_Serialize | StorageDto_Deserialize;
 

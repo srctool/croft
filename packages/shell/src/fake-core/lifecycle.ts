@@ -22,6 +22,8 @@ const MB = 50;
 export function createFakeLifecycle(
   sprouts: Record<string, FakeSprout> = {},
   budget = 600,
+  /** The parts a field has on; the part `sync` adds a view at the bottom. */
+  partsOn: (field: string, sprout: string) => readonly string[] = () => [],
 ): FakeLifecycle {
   interface Entry {
     instance: Instance;
@@ -66,6 +68,16 @@ export function createFakeLifecycle(
             area: "main",
             src: `/e2e/fixtures/view.html?sprout=${sprout}${like.hooks === false ? "&hooks=0" : ""}`,
           },
+          ...(partsOn(field, sprout).includes("sync")
+            ? [
+                {
+                  id: "sync",
+                  entry: "view.html",
+                  area: "bottom" as const,
+                  src: `/e2e/fixtures/view.html?sprout=sync`,
+                },
+              ]
+            : []),
         ],
         was,
         state: saved.get(`${field}/${key(instance)}`) ?? null,

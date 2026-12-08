@@ -381,8 +381,13 @@ export class CroftDock extends LitElement {
     const { floating, auto_hide } = this.prefs;
     const entry = (text: string, run: () => void, disabled = false) =>
       html`<camo-menu-item slot="items" text=${text} ?disabled=${disabled} @click=${run}></camo-menu-item>`;
+    // For entries that open a dialog: let the menu hear that it closed first, or WebKit leaves it
+    // marked open and it won't open again.
+    const ask = (kind: "configure" | "uninstall") => () => {
+      setTimeout(() => this.act({ kind, id: item.id }), 50);
+    };
     return [
-      entry("Configure parts…", () => this.act({ kind: "configure", id: item.id })),
+      entry("Configure parts…", ask("configure")),
       entry("Disable in this field", () => this.act({ kind: "disable", id: item.id })),
       entry("Show in Sprouts", () => this.act({ kind: "show", id: item.id })),
       entry("Check for updates", () => {}, true),
@@ -401,11 +406,7 @@ export class CroftDock extends LitElement {
         slot="items"
         text="Uninstall…"
         tone="error"
-        @click=${() => {
-          // It opens a dialog: let the menu hear that it closed first, or WebKit leaves it
-          // marked open and it won't open again.
-          setTimeout(() => this.act({ kind: "uninstall", id: item.id }), 50);
-        }}
+        @click=${ask("uninstall")}
       ></camo-menu-item>`,
     ];
   }

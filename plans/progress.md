@@ -211,3 +211,12 @@ One line per state change; `Ruling:` lines record decisions taken while building
 - Ruling: state is saved when a sprout is hidden and when a window closes; quitting from the macOS menu without closing windows may lose what the focused sprout hasn't been asked for — cost if wrong: intercept quit when the app menu is built.
 - Open: keys pressed while a sprout view has the focus stay in its frame, so `mod+1…9` and other host shortcuts don't work from inside a view; it needs native menu accelerators or key forwarding in the plugin API.
 - Not verified: sprout views in the real app (`sprout://` frames), Windows and Linux by hand; the sample sprouts with views are L1-17; NFR-3's marks are recorded but not measured against the budget.
+- 2026-12-08 — L1-13 (#20) started in `.worktree/l1-13-sprouts-page` (`feat/l1-13-sprouts-page`, cut from `origin/milestone/l1` after #94), card In Progress.
+- 2026-12-08 — L1-13 (#20) implemented: `croft-core::manage` (the Sprouts page as a field sees it, a sprout's parts, setting them), the icon in a package's review, host `sprouts_page`, `sprouts_parts`, `sprouts_set_parts`; in the shell the installer as a dialog with icon, publisher and "Verifying…", Configure parts, and Settings › Sprouts with the on switch, Configure and a dev sprout's Reload. Changing parts or version makes an open sprout's views again.
+- Fixed: the dock's Configure parts entry needed the same WebKit workaround as Uninstall, or the menu wouldn't open a second time.
+- Ruling: turning a sprout on in a field goes through the Configure dialog, so nothing is allowed there without being shown; turning it off forgets its chosen parts (as `disable` did since L1-6), so turning it on starts from the defaults — cost if wrong: keep the parts in `sprouts.toml`.
+- Ruling: the page's second list holds every installed sprout not on in this field, including ones on nowhere — cost if wrong: filter it.
+- Ruling: the publisher shown is the first part of the id; the manifest has no publisher key — cost if wrong: add one to the manifest (a contract change).
+- Ruling: Find on the website and Check for updates are drawn but off: there is no website (L8) or update check (L8-3), so the page's "couldn't check" state doesn't exist yet — cost if wrong: none.
+- Ruling: a part that is off contributes no commands, but no sprout command is registered in the host yet (L2), so only its views visibly go — cost if wrong: none.
+- Not verified: the installer, Configure parts and the Sprouts page in the real app, with real packages; Windows and Linux by hand.

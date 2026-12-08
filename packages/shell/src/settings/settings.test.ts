@@ -80,7 +80,7 @@ test("FR-11 density, accent and font change the theme", () => {
 
 test("FR-11 the pages are the settings map, and each unbuilt one says what will be there", () => {
   expect(GROUPS.map((g) => g.title)).toEqual(["This field", "Croft"]);
-  const built = ["look", "storage", "memory", "about"];
+  const built = ["look", "sprouts", "storage", "memory", "about"];
   for (const [page] of GROUPS.flatMap((g) => g.pages)) {
     expect(built.includes(page) || Boolean(LATER[page])).toBe(true);
   }

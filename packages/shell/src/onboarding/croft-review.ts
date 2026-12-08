@@ -6,6 +6,8 @@
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type { Review } from "../install.ts";
+import { publisher } from "../installer/model.ts";
+import { sproutGlyph } from "../installer/sprout-glyph.ts";
 import { formatBytes } from "../settings/model.ts";
 import { locked, memoryMb, permissions, question, resolveParts, SIGNATURE } from "./model.ts";
 
@@ -16,8 +18,24 @@ export class CroftReview extends LitElement {
       display: block;
     }
     h2 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
       margin: 0 0 4px;
       font-size: 15px;
+    }
+    .glyph,
+    .letter {
+      width: 20px;
+      height: 20px;
+    }
+    .glyph {
+      background: currentColor;
+      mask: center / contain no-repeat;
+    }
+    .letter {
+      display: grid;
+      place-items: center;
     }
     h3 {
       margin: 16px 0 6px;
@@ -66,8 +84,12 @@ export class CroftReview extends LitElement {
     const memory = memoryMb(review, this.parts);
     const asks = permissions(review, this.parts);
     const ask = question(review);
-    return html`<h2>${review.name} ${review.version}</h2>
-      <p>${review.id}${review.size ? ` · ${formatBytes(review.size)}` : nothing}</p>
+    return html`<h2>${sproutGlyph(review.name, review.icon)} ${review.name} ${review.version}</h2>
+      <p>
+        By ${publisher(review.id)} · ${review.id}${
+          review.size ? ` · ${formatBytes(review.size)}` : nothing
+        }
+      </p>
       <p class=${review.trust === "unsigned" || review.trust === "changed" ? "warn" : ""}>
         ${SIGNATURE[review.trust]}
       </p>

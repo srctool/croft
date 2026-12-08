@@ -41,6 +41,10 @@ export class Controller {
   /** Names of every instance seen, frozen ones too. */
   readonly #names = new Map<string, string>();
   #focused: string | null = null;
+  /** What the focus was last asked for, to open it again after its views were dropped. */
+  #asked: { field: string; project: string | null; sprout: string | null } | null = null;
+  /** Each sprout's version and parts, as last told. */
+  #shapes: ReadonlyMap<string, string> = new Map();
   #queue: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -66,45 +70,48 @@ export class Controller {
    * unloaded first: only the active project is live.
    */
   show(field: string, project: string | null, sprout: string | null): Promise<void> {
-    return this.#then(async () => {
-      const leaving = [...this.#open].filter(
-        ([, open]) =>
-          open.field !== field ||
-          (open.instance.project !== null && open.instance.project !== project),
-      );
-      // The focused views are among them: only a hidden instance can be frozen.
-      if (leaving.length) await this.core.blur();
-      for (const [key, open] of leaving) {
-        if (open.field !== field) await this.#drop(key);
-        else await this.#freeze(key);
+    return this.#then(() => this.#show(field, project, sprout));
+  }
+
+  async #show(field: string, project: string | null, sprout: string | null): Promise<void> {
+    this.#asked = { field, project, sprout };
+    const leaving = [...this.#open].filter(
+      ([, open]) =>
+        open.field !== field ||
+        (open.instance.project !== null && open.instance.project !== project),
+    );
+    // The focused views are among them: only a hidden instance can be frozen.
+    if (leaving.length) await this.core.blur();
+    for (const [key, open] of leaving) {
+      if (open.field !== field) await this.#drop(key);
+      else await this.#freeze(key);
+    }
+    const before = this.#focused;
+    if (sprout === null) {
+      this.#focused = null;
+      this.stage.show(null);
+      await this.core.blur();
+    } else {
+      const opening = await this.core.focus(field, project, sprout);
+      const key = keyOf(opening.instance);
+      this.#focused = key;
+      this.#names.set(key, opening.name);
+      // Before opening, so the memory is free when the new views ask for it.
+      await this.#fit();
+      if (!this.stage.has(key)) {
+        this.#open.set(key, {
+          instance: opening.instance,
+          field,
+          name: opening.name,
+          fileTree: opening.file_tree,
+        });
+        this.stage.open(key, opening, field);
       }
-      const before = this.#focused;
-      if (sprout === null) {
-        this.#focused = null;
-        this.stage.show(null);
-        await this.core.blur();
-      } else {
-        const opening = await this.core.focus(field, project, sprout);
-        const key = keyOf(opening.instance);
-        this.#focused = key;
-        this.#names.set(key, opening.name);
-        // Before opening, so the memory is free when the new views ask for it.
-        await this.#fit();
-        if (!this.stage.has(key)) {
-          this.#open.set(key, {
-            instance: opening.instance,
-            field,
-            name: opening.name,
-            fileTree: opening.file_tree,
-          });
-          this.stage.open(key, opening, field);
-        }
-        this.stage.show(key);
-      }
-      this.changed();
-      // Keeps what a hidden sprout had even if Croft stops without asking again.
-      if (before !== null && before !== this.#focused) await this.#keep(before);
-    });
+      this.stage.show(key);
+    }
+    this.changed();
+    // Keeps what a hidden sprout had even if Croft stops without asking again.
+    if (before !== null && before !== this.#focused) await this.#keep(before);
   }
 
   /** The Memory page's Freeze. */
@@ -130,16 +137,45 @@ export class Controller {
     });
   }
 
-  /** Unloads the views of sprouts that are no longer on, without asking them anything. */
-  keepOnly(sprouts: readonly string[]): Promise<void> {
+  /**
+   * Follows what the field has on, as a version and parts per sprout. Views of a sprout that is
+   * gone are unloaded without being asked; one whose version or parts changed is saved and, if
+   * focused, opened again, so a part that was turned off takes its views with it.
+   */
+  sync(shapes: ReadonlyMap<string, string>): Promise<void> {
     return this.#then(async () => {
+      const before = this.#shapes;
+      this.#shapes = new Map(shapes);
+      const changed = new Set<string>();
       for (const [key, open] of [...this.#open]) {
-        if (sprouts.includes(open.instance.sprout)) continue;
-        this.#unload(key);
-        await this.core.close(open.instance);
+        const { sprout } = open.instance;
+        if (!shapes.has(sprout)) {
+          this.#unload(key);
+          await this.core.close(open.instance);
+        } else if (before.has(sprout) && before.get(sprout) !== shapes.get(sprout)) {
+          changed.add(sprout);
+        }
       }
+      for (const sprout of changed) await this.#remake(sprout);
       this.changed();
     });
+  }
+
+  /** A dev sprout's Reload: its views are made again from the folder. */
+  reload(sprout: string): Promise<void> {
+    return this.#then(() => this.#remake(sprout));
+  }
+
+  async #remake(sprout: string): Promise<void> {
+    let focused = false;
+    for (const [key, open] of [...this.#open]) {
+      if (open.instance.sprout !== sprout) continue;
+      focused ||= key === this.#focused;
+      await this.#drop(key);
+    }
+    const asked = this.#asked;
+    if (focused && asked) await this.#show(asked.field, asked.project, asked.sprout);
+    else this.changed();
   }
 
   #then(step: () => Promise<void>): Promise<void> {

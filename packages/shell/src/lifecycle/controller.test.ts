@@ -146,8 +146,37 @@ describe("FR-27 freezing", () => {
     const { stage, focus, controller } = setup();
     await focus("a");
     await focus("b");
-    await controller.keepOnly(["b"]);
+    await controller.sync(new Map([["b", "1.0.0:main"]]));
     expect(stage.view("a")).toBeUndefined();
     expect(stage.view("b")).toBeDefined();
+  });
+});
+
+describe("FR-23 parts that change", () => {
+  it("makes the focused sprout's views again, keeping its state", async () => {
+    const { stage, focus, controller } = setup();
+    await controller.sync(new Map([["a", "1:main,sync"]]));
+    await focus("a");
+    stage.write("a", "kept");
+    await controller.sync(new Map([["a", "1:main"]]));
+    expect(stage.log).toEqual(["open a", "unload a", "open a"]);
+    expect(stage.view("a")).toEqual({ text: "kept", shown: true });
+    await controller.sync(new Map([["a", "1:main"]]));
+    expect(stage.log).toHaveLength(3);
+  });
+
+  it("drops a hidden sprout's views until it is focused again", async () => {
+    const { stage, focus, controller } = setup();
+    await controller.sync(
+      new Map([
+        ["a", "1:main"],
+        ["b", "1:main"],
+      ]),
+    );
+    await focus("a");
+    await focus("b");
+    await controller.reload("a");
+    expect(stage.view("a")).toBeUndefined();
+    expect(stage.view("b")?.shown).toBe(true);
   });
 });

@@ -14,7 +14,7 @@ use crate::paths::Paths;
 use crate::sprouts::{InstalledSprout, Sprouts, SproutsError};
 
 /// An icon is drawn at 18 px; anything larger than this is a mistake.
-const ICON_LIMIT: u64 = 64 * 1024;
+pub(crate) const ICON_LIMIT: u64 = 64 * 1024;
 
 /// How a field wants its dock.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -162,7 +162,7 @@ impl Dock {
 }
 
 /// The manifest's `icon`, if it is an SVG of reasonable size inside the sprout's own folder.
-fn icon(sprout: &InstalledSprout, manifest: &Value) -> Option<String> {
+pub(crate) fn icon(sprout: &InstalledSprout, manifest: &Value) -> Option<String> {
     let name = manifest.get("icon")?.as_str()?;
     let root = fs::canonicalize(&sprout.dir).ok()?;
     let path = fs::canonicalize(root.join(name)).ok()?;
