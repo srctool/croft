@@ -17,6 +17,8 @@ export interface WindowChrome {
   close(): Promise<void>;
   /** Calls `handler` now and whenever the window enters or leaves full screen. */
   watchFullscreen(handler: (fullscreen: boolean) => void): Promise<void>;
+  /** Waits for `handler` before the window closes. */
+  onClose(handler: () => Promise<void>): Promise<void>;
   /** Files and folders dragged from the OS over the window. `y` is in CSS pixels. */
   onDrag(handler: (drag: Drag) => void): Promise<void>;
 }
@@ -41,6 +43,9 @@ export async function getWindowChrome(): Promise<WindowChrome> {
       minimize: nothing,
       toggleMaximize: nothing,
       close: nothing,
+      onClose: async (handler) => {
+        Object.assign(window, { croftClose: handler });
+      },
       // `pnpm shell:dev` and the browser tests drag by calling `croftDrag`.
       onDrag: async (handler) => {
         Object.assign(window, { croftDrag: handler });
@@ -55,6 +60,10 @@ export async function getWindowChrome(): Promise<WindowChrome> {
     minimize: () => current.minimize(),
     toggleMaximize: () => current.toggleMaximize(),
     close: () => current.close(),
+    // Tauri destroys the window once the handler has resolved.
+    onClose: async (handler) => {
+      await current.onCloseRequested(async () => handler());
+    },
     watchFullscreen: async (handler) => {
       const report = async (): Promise<void> => handler(await current.isFullscreen());
       // Entering and leaving full screen both resize the window.

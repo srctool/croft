@@ -78,6 +78,22 @@ export const commands = {
 	sproutsDisable: (field: string, id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("sprouts_disable", { field, id }, options),
 	/**  Removes the sprout from the machine; the shell asks first. Async: it deletes folders. */
 	sproutsUninstall: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("sprouts_uninstall", { id }, options),
+	/**  Focuses a sprout. The shell then asks what to freeze, before it makes the views. */
+	lifecycleFocus: (field: string, project: string | null, sprout: string, options?: InvokeOptions) => __TAURI_INVOKE<OpeningDto_Serialize>("lifecycle_focus", { field, project, sprout }, options),
+	lifecycleBlur: (options?: InvokeOptions) => __TAURI_INVOKE<null>("lifecycle_blur", undefined, options),
+	/**  The sprout that had the focus in this project, last time. */
+	lifecycleRemembered: (field: string, project: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("lifecycle_remembered", { field, project }, options),
+	/**  Async: the memory is read to find the default budget. */
+	lifecycleNextFreeze: (options?: InvokeOptions) => __TAURI_INVOKE<InstanceDto_Serialize | null>("lifecycle_next_freeze", undefined, options),
+	/**  Keeps what `saveState` returned; `state` is JSON. */
+	lifecycleSave: (field: string, instance: InstanceDto_Deserialize, saved: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("lifecycle_save", { field, instance, saved }, options),
+	/**  The views were saved and unloaded. */
+	lifecycleFrozen: (instance: InstanceDto_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("lifecycle_frozen", { instance }, options),
+	/**  The views couldn't be saved, so they stay; `no_hooks` says they never can be. */
+	lifecycleKept: (instance: InstanceDto_Deserialize, noHooks: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("lifecycle_kept", { instance, noHooks }, options),
+	/**  The views are gone without being frozen: another field, or a sprout turned off. */
+	lifecycleClose: (instance: InstanceDto_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("lifecycle_close", { instance }, options),
+	lifecycleRunning: (options?: InvokeOptions) => __TAURI_INVOKE<RunningDto_Serialize[]>("lifecycle_running", undefined, options),
 };
 
 /** Events */
@@ -242,6 +258,23 @@ export type InstalledDto = {
 	dev: boolean,
 };
 
+/**  One sprout's views in the calling window. */
+export type InstanceDto = InstanceDto_Serialize | InstanceDto_Deserialize;
+
+/**  One sprout's views in the calling window. */
+export type InstanceDto_Deserialize = {
+	sprout: string,
+	/**  `null` for state that follows the field, or when no project is open. */
+	project?: string | null,
+};
+
+/**  One sprout's views in the calling window. */
+export type InstanceDto_Serialize = {
+	sprout: string,
+	/**  `null` for state that follows the field, or when no project is open. */
+	project: string | null,
+};
+
 export type LevelDto = "info" | "success" | "warning" | "error";
 
 export type LookDto = {
@@ -306,6 +339,34 @@ export type NotificationsChanged_Deserialize = {
 export type NotificationsChanged_Serialize = {
 	toast: NoticeDto_Serialize | null,
 	window: string | null,
+};
+
+export type OpeningDto = OpeningDto_Serialize | OpeningDto_Deserialize;
+
+export type OpeningDto_Deserialize = {
+	instance: InstanceDto_Deserialize,
+	name: string,
+	version: string,
+	/**  `show`, `hide` or `replace`. */
+	file_tree: string,
+	views: ViewDto[],
+	/**  `new`, `live` or `frozen`. */
+	was: string,
+	/**  What `saveState` returned last time, as JSON. */
+	state?: string | null,
+};
+
+export type OpeningDto_Serialize = {
+	instance: InstanceDto_Serialize,
+	name: string,
+	version: string,
+	/**  `show`, `hide` or `replace`. */
+	file_tree: string,
+	views: ViewDto[],
+	/**  `new`, `live` or `frozen`. */
+	was: string,
+	/**  What `saveState` returned last time, as JSON. */
+	state: string | null,
 };
 
 export type ProjectDto = {
@@ -394,6 +455,26 @@ export type ReviewPartDto_Serialize = {
 	memory_mb: number | null,
 };
 
+export type RunningDto = RunningDto_Serialize | RunningDto_Deserialize;
+
+export type RunningDto_Deserialize = {
+	instance: InstanceDto_Deserialize,
+	/**  `active`, `hidden` or `frozen`. */
+	state: string,
+	mb: number,
+	/**  Never frozen: no `saveState`, or `keepAlive`. */
+	always_live: boolean,
+};
+
+export type RunningDto_Serialize = {
+	instance: InstanceDto_Serialize,
+	/**  `active`, `hidden` or `frozen`. */
+	state: string,
+	mb: number,
+	/**  Never frozen: no `saveState`, or `keepAlive`. */
+	always_live: boolean,
+};
+
 export type SproutUsageDto = SproutUsageDto_Serialize | SproutUsageDto_Deserialize;
 
 export type SproutUsageDto_Deserialize = {
@@ -441,6 +522,13 @@ export type StorageDto_Serialize = {
 export type TreeStateDto = {
 	selection: string[],
 	expanded: string[],
+};
+
+export type ViewDto = {
+	id: string,
+	entry: string,
+	/**  `side`, `main` or `bottom`. */
+	area: string,
 };
 
 /* Tauri Specta runtime */

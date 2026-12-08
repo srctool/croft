@@ -351,18 +351,19 @@ export class CroftSettings extends LitElement {
               ${this.running.map(
                 (s) => html`<tr>
                   <td>${s.name}</td>
-                  <td>${s.state === "live" ? "Live" : "Frozen"}</td>
+                  <td>${s.state === "frozen" ? "Frozen" : s.alwaysLive ? "Always live" : "Live"}</td>
                   <td>${s.mb} MB</td>
                   <td>
                     <camo-button
                       appearance="ghost"
                       text="Freeze"
-                      ?disabled=${s.state === "frozen"}
+                      ?disabled=${s.state === "frozen" || s.alwaysLive === true || s.focused === true}
                       @click=${() => this.emit("croft-sprout-freeze", s.id)}
                     ></camo-button>
                     <camo-button
                       appearance="ghost"
                       text="Stop"
+                      ?disabled=${s.focused === true}
                       @click=${() => this.emit("croft-sprout-stop", s.id)}
                     ></camo-button>
                   </td>

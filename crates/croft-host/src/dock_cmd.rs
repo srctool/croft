@@ -14,6 +14,7 @@ use tauri_specta::Event as _;
 
 use crate::fields_cmd::CommandError;
 use crate::install_cmd::InstallState;
+use crate::lifecycle_cmd;
 
 /// A sprout was installed, turned off or removed: every window reads its dock again.
 #[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
@@ -126,6 +127,7 @@ pub async fn sprouts_uninstall(
     Sprouts::new(state.0.clone())
         .uninstall(&id, &NoSecrets)
         .map_err(fail)?;
+    lifecycle_cmd::forget(&app, &id);
     sprouts_changed(&app);
     Ok(())
 }

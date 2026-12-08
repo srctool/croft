@@ -633,6 +633,47 @@ impl StateStore {
         self.write(field, project, state)
     }
 
+    /// Drops what one sprout saved in a field, in every project: part of uninstalling it.
+    ///
+    /// # Errors
+    ///
+    /// When a state file can't be read or written.
+    pub fn forget_sprout(&self, field: &str, sprout: &str) -> Result<(), ProjectsError> {
+        let dir = self.paths.state_dir(field)?;
+        let entries = match fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(e) => return Err(e.into()),
+        };
+        for entry in entries {
+            let path = entry?.path();
+            let Some(name) = path.file_stem().and_then(|name| name.to_str()) else {
+                continue;
+            };
+            if path.extension().is_none_or(|ext| ext != "json") || self.file(field, name).is_err() {
+                continue;
+            }
+            if name == "_field" {
+                let mut all: BTreeMap<String, serde_json::Value> = self.read(field, name)?;
+                if all.remove(sprout).is_some() {
+                    self.write(field, name, &all)?;
+                }
+                continue;
+            }
+            let mut state = self.load(field, name)?;
+            let saved = state.sprouts.remove(sprout).is_some();
+            let focused = state.focused_sprout.as_deref() == Some(sprout);
+            if focused {
+                state.focused_sprout = None;
+            }
+            // Only rewrite files that held something of this sprout.
+            if saved || focused {
+                self.save(field, name, &state)?;
+            }
+        }
+        Ok(())
+    }
+
     /// # Errors
     ///
     /// As [`StateStore::load`].

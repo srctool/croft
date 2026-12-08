@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright (C) 2026 Croft contributors -->
+<!--
+  A stand-in sprout view for the browser tests and `pnpm shell:dev`: a note field whose text is its
+  state. It speaks the wire protocol by hand so it needs no build step inside a sandboxed frame.
+  `?hooks=0` plays a sprout without `saveState` and `restoreState`.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Sample view</title>
+    <style>
+      body {
+        font: 13px system-ui, sans-serif;
+        margin: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1 id="who">Sample</h1>
+      <label for="note">Note</label>
+      <textarea id="note"></textarea>
+      <p>Started: <span id="started">no</span>. Visible: <span id="visible">no</span>.</p>
+    </main>
+    <script>
+      const query = new URLSearchParams(location.search);
+      const hooks = query.get("hooks") !== "0";
+      const note = document.getElementById("note");
+      document.getElementById("who").textContent = query.get("sprout");
+      const answer = (id, body) => parent.postMessage({ jsonrpc: "2.0", id, ...body }, "*");
+      window.addEventListener("message", (event) => {
+        if (event.source !== parent) return;
+        const { id, method, params } = event.data;
+        if (method === "initialize") {
+          document.getElementById("started").textContent = "yes";
+          answer(id, { result: { capabilities: {} } });
+        } else if (method === "lifecycle.shown") {
+          document.getElementById("visible").textContent = "yes";
+        } else if (method === "lifecycle.hidden") {
+          document.getElementById("visible").textContent = "no";
+        } else if (hooks && method === "lifecycle.saveState") {
+          answer(id, { result: { state: { note: note.value } } });
+        } else if (hooks && method === "lifecycle.restoreState") {
+          note.value = params.state.note;
+          answer(id, { result: null });
+        } else if (id !== undefined) {
+          answer(id, { error: { code: -32601, message: "Method not found" } });
+        }
+      });
+    </script>
+  </body>
+</html>
