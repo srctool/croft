@@ -202,3 +202,36 @@ test("FR-25 theme tokens reach a frame and update on change", () => {
   expect(sync.current()["--camo-color-primary"]).toBe("#e06c75");
   expect(sync.update()).toBe(false);
 });
+
+test("FR-27 the shell's questions are answered only by the frame that was asked", async () => {
+  const bridge = new Bridge(() => null);
+  const asked = frame("acme.a");
+  const other = frame("acme.b");
+  bridge.add(asked);
+  bridge.add(other);
+  const answer = bridge.request(asked, "lifecycle.saveState", undefined, 1000);
+  const { id } = asked.posted[0] as { id: string };
+  await bridge.receive(other.source, { jsonrpc: "2.0", id, result: { state: "forged" } });
+  await bridge.receive(asked.source, { jsonrpc: "2.0", id, result: { state: "mine" } });
+  await expect(answer).resolves.toEqual({ state: "mine" });
+});
+
+test("FR-27 a failing, slow or closed view rejects the question", async () => {
+  const bridge = new Bridge(() => null);
+  const view = frame("acme.a");
+  bridge.add(view);
+  const failing = bridge.request(view, "lifecycle.saveState", undefined, 1000);
+  const { id } = view.posted[0] as { id: string };
+  await bridge.receive(view.source, {
+    jsonrpc: "2.0",
+    id,
+    error: { code: -32601, message: "Method not found" },
+  });
+  await expect(failing).rejects.toMatchObject({ code: -32601 });
+  await expect(bridge.request(view, "lifecycle.saveState", undefined, 5)).rejects.toMatchObject({
+    code: -32001,
+  });
+  const closed = bridge.request(view, "lifecycle.saveState", undefined, 1000);
+  bridge.remove(view.source);
+  await expect(closed).rejects.toMatchObject({ code: -32001 });
+});

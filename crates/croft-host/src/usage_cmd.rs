@@ -97,6 +97,22 @@ fn small(mb: u64) -> u32 {
     u32::try_from(mb).unwrap_or(u32::MAX)
 }
 
+/// The live memory budget in force: the user's, or the default for this machine.
+pub fn budget_mb(state: &UsageState) -> Result<u64, CommandError> {
+    budget_in(state, usage::memory().total_mb)
+}
+
+fn budget_in(state: &UsageState, total_mb: u64) -> Result<u64, CommandError> {
+    let set = state
+        .settings()?
+        .get(&Scope::Croft, BUDGET_KEY)
+        .map_err(settings_error)?;
+    Ok(match set {
+        Some(SettingValue::Integer(mb)) if mb > 0 => clamp_budget_mb(mb.unsigned_abs(), total_mb),
+        _ => default_budget_mb(total_mb),
+    })
+}
+
 /// Async: walking the folders takes a moment.
 #[tauri::command]
 #[specta::specta]
@@ -161,16 +177,7 @@ pub async fn storage_remove_previous(
 #[specta::specta]
 pub async fn memory_report(state: State<'_, UsageState>) -> Result<MemoryDto, CommandError> {
     let memory = usage::memory();
-    let set = state
-        .settings()?
-        .get(&Scope::Croft, BUDGET_KEY)
-        .map_err(settings_error)?;
-    let budget = match set {
-        Some(SettingValue::Integer(mb)) if mb > 0 => {
-            clamp_budget_mb(mb.unsigned_abs(), memory.total_mb)
-        }
-        _ => default_budget_mb(memory.total_mb),
-    };
+    let budget = budget_in(&state, memory.total_mb)?;
     Ok(MemoryDto {
         total_mb: small(memory.total_mb),
         croft_mb: small(memory.croft_mb),

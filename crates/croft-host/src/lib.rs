@@ -11,6 +11,7 @@ mod dock_cmd;
 mod fields_cmd;
 mod install_cmd;
 mod layout_cmd;
+mod lifecycle_cmd;
 mod notifications_cmd;
 mod projects_cmd;
 pub mod protocol;
@@ -123,6 +124,15 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             dock_cmd::dock_save,
             dock_cmd::sprouts_disable,
             dock_cmd::sprouts_uninstall,
+            lifecycle_cmd::lifecycle_focus,
+            lifecycle_cmd::lifecycle_blur,
+            lifecycle_cmd::lifecycle_remembered,
+            lifecycle_cmd::lifecycle_next_freeze,
+            lifecycle_cmd::lifecycle_save,
+            lifecycle_cmd::lifecycle_frozen,
+            lifecycle_cmd::lifecycle_kept,
+            lifecycle_cmd::lifecycle_close,
+            lifecycle_cmd::lifecycle_running,
         ])
         .events(collect_events![
             notifications_cmd::NotificationsChanged,
@@ -149,6 +159,7 @@ pub fn run() {
             if matches!(event, WindowEvent::Destroyed) {
                 fields_cmd::window_closed(window.app_handle(), window.label());
                 projects_cmd::window_closed(window.app_handle(), window.label());
+                lifecycle_cmd::window_closed(window.app_handle(), window.label());
             }
         })
         .setup(move |app| {
@@ -164,6 +175,7 @@ pub fn run() {
             app.manage(projects_cmd::ProjectsState::new(data_paths()?));
             app.manage(layout_cmd::LayoutState::new(data_paths()?));
             app.manage(usage_cmd::UsageState::new(data_paths()?));
+            app.manage(lifecycle_cmd::LifecycleState::new(data_paths()?));
             app.manage(notifications_cmd::NotificationsState::default());
             notifications_cmd::forward(app.handle());
             app.manage(commands_cmd::CommandsState(Mutex::new(

@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Croft contributors
+
+/** The shell's side of `croft-core::lifecycle`: typed commands in the app. */
+
+export interface Instance {
+  readonly sprout: string;
+  /** `null` for state that follows the field, or when no project is open. */
+  readonly project: string | null;
+}
+
+export interface ViewInfo {
+  readonly id: string;
+  readonly entry: string;
+  readonly area: "side" | "main" | "bottom";
+  /** Only the browser's fake core: where to load the view from. */
+  readonly src?: string;
+}
+
+export interface Opening {
+  readonly instance: Instance;
+  readonly name: string;
+  readonly version: string;
+  readonly file_tree: "show" | "hide" | "replace";
+  readonly views: readonly ViewInfo[];
+  readonly was: "new" | "live" | "frozen";
+  /** What `saveState` returned last time, as JSON. */
+  readonly state: string | null;
+}
+
+export interface Running {
+  readonly instance: Instance;
+  readonly state: "active" | "hidden" | "frozen";
+  readonly mb: number;
+  readonly always_live: boolean;
+}
+
+export interface Lifecycle {
+  focus(field: string, project: string | null, sprout: string): Promise<Opening>;
+  blur(): Promise<void>;
+  /** The sprout that had the focus in this project, last time. */
+  remembered(field: string, project: string): Promise<string | null>;
+  /** What to freeze now, while the live views don't fit the budget. */
+  nextFreeze(): Promise<Instance | null>;
+  save(field: string, instance: Instance, state: string): Promise<void>;
+  frozen(instance: Instance): Promise<void>;
+  kept(instance: Instance, noHooks: boolean): Promise<void>;
+  close(instance: Instance): Promise<void>;
+  running(): Promise<readonly Running[]>;
+}
+
+const commands = async () => (await import("./bindings.ts")).commands;
+
+export const appLifecycle: Lifecycle = {
+  focus: async (field, project, sprout) =>
+    (await (await commands()).lifecycleFocus(field, project, sprout)) as Opening,
+  blur: async () => {
+    await (await commands()).lifecycleBlur();
+  },
+  remembered: async (field, project) => (await commands()).lifecycleRemembered(field, project),
+  nextFreeze: async () => (await commands()).lifecycleNextFreeze(),
+  save: async (field, instance, state) => {
+    await (await commands()).lifecycleSave(field, instance, state);
+  },
+  frozen: async (instance) => {
+    await (await commands()).lifecycleFrozen(instance);
+  },
+  kept: async (instance, noHooks) => {
+    await (await commands()).lifecycleKept(instance, noHooks);
+  },
+  close: async (instance) => {
+    await (await commands()).lifecycleClose(instance);
+  },
+  running: async () => (await (await commands()).lifecycleRunning()) as Running[],
+};

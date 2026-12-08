@@ -37,6 +37,8 @@ export interface ViewSpec {
   viewId: string;
   /** The view's HTML file inside the sprout, from its manifest (`entry`). */
   entry: string;
+  /** Loads this instead: the browser dev shell has no `sprout` scheme. */
+  src?: string;
 }
 
 /** Creates view frames and keeps them wired to the bridge and the theme. */
@@ -46,14 +48,20 @@ export class FrameHost {
   readonly #platform: Platform;
   readonly #document: Document;
 
-  constructor(options: { handler: BridgeHandler; document?: Document; window?: Window }) {
+  constructor(options: {
+    handler: BridgeHandler;
+    document?: Document;
+    window?: Window;
+    /** Where the theme tokens are read; the element that draws the views. */
+    themeFrom?: Element;
+  }) {
     const doc = options.document ?? document;
     const win = options.window ?? window;
     this.#document = doc;
     this.#platform = detectPlatform(win.navigator.userAgent);
     this.bridge = new Bridge(options.handler);
     this.theme = new ThemeSync(this.bridge, () =>
-      collectTokens(win.getComputedStyle(doc.documentElement)),
+      collectTokens(win.getComputedStyle(options.themeFrom ?? doc.documentElement)),
     );
     win.addEventListener("message", (event) => {
       void this.bridge.receive(event.source, event.data);
@@ -65,13 +73,18 @@ export class FrameHost {
     });
   }
 
+  /** Where a view of a sprout loads from on this platform. */
+  url(sproutId: string, entry: string): string {
+    return viewUrl(sproutId, entry, this.#platform);
+  }
+
   /** Makes the frame for a view and adds it to `parent`. The caller starts it once it has loaded. */
-  create(spec: ViewSpec, parent: HTMLElement): HTMLIFrameElement {
+  create(spec: ViewSpec, parent: HTMLElement): { frame: HTMLIFrameElement; target: FrameTarget } {
     const frame = this.#document.createElement("iframe");
     // Scripts only: no same-origin access, no forms, no popups, no top navigation.
     frame.setAttribute("sandbox", FRAME_SANDBOX);
     frame.title = `${spec.sproutId}: ${spec.viewId}`;
-    frame.src = viewUrl(spec.sproutId, spec.entry, this.#platform);
+    frame.src = spec.src ?? this.url(spec.sproutId, spec.entry);
     parent.append(frame);
     const target: FrameTarget = {
       get source() {
@@ -82,6 +95,6 @@ export class FrameHost {
       post: (message) => frame.contentWindow?.postMessage(message, "*"),
     };
     this.bridge.add(target);
-    return frame;
+    return { frame, target };
   }
 }

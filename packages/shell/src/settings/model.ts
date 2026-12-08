@@ -62,10 +62,14 @@ export function formatBytes(bytes: number): string {
   return `${unit === 0 || value >= 10 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
 }
 
-/** A sprout that is live or frozen; `lifecycle` (L1-12) fills these in. */
+/** A sprout that is live or frozen (`lifecycle`). */
 export interface RunningSprout {
   readonly id: string;
   readonly name: string;
   readonly state: "live" | "frozen";
   readonly mb: number;
+  /** Never frozen: it has no `saveState`, or it declares `keepAlive`. */
+  readonly alwaysLive?: boolean;
+  /** Has the window's focus, so it can't be frozen or stopped. */
+  readonly focused?: boolean;
 }

@@ -30,6 +30,7 @@ use toml_edit::{Array, DocumentMut, Item, Table, value};
 use crate::atomic;
 use crate::package::{Confirmed, Package, PackageError, PartInfo, TrustStore, parts_of};
 use crate::paths::{Paths, PathsError, check_id};
+use crate::projects::StateStore;
 
 /// Where a sprout's secrets live (the OS keychain, L2). Uninstall asks it to forget them.
 pub trait SecretStore {
@@ -746,6 +747,13 @@ impl Sprouts {
                     fs::remove_dir_all(&data).map_err(io_at(&data))?;
                 }
             }
+            StateStore::new(self.paths.clone())
+                .forget_sprout(&field, id)
+                .map_err(|error| {
+                    io_at(&self.paths.fields_dir().join(&field))(io::Error::other(
+                        error.to_string(),
+                    ))
+                })?;
             secrets
                 .forget(&field, id)
                 .map_err(io_at(&self.paths.field_dir(&field)?))?;
