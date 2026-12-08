@@ -70,7 +70,13 @@ export type Shortcut =
   | "newField"
   | "newWindowWithField"
   | "nextRegion"
-  | "previousRegion";
+  | "previousRegion"
+  | "showDock"
+  | "nextSprout"
+  | "previousSprout"
+  | "lastSprout"
+  /** The nth sprout of the dock, from 1. */
+  | `sprout:${number}`;
 
 export interface KeyLike {
   readonly code: string;
@@ -97,6 +103,14 @@ export function shortcutFor(event: KeyLike, mac: boolean): Shortcut | null {
   if (code === "KeyS" && altKey && !shiftKey) return "fieldSwitcher";
   if (code === "KeyN" && altKey && !shiftKey) return "newField";
   if (code === "KeyN" && shiftKey && !altKey) return "newWindowWithField";
+  if (code === "KeyD" && shiftKey && !altKey) return "showDock";
+  if (altKey && !shiftKey) {
+    if (code === "BracketRight") return "nextSprout";
+    if (code === "BracketLeft") return "previousSprout";
+    if (code === "Semicolon") return "lastSprout";
+  }
+  const digit = /^Digit([1-9])$/.exec(code)?.[1];
+  if (digit && !altKey && !shiftKey) return `sprout:${Number(digit)}`;
   return null;
 }
 

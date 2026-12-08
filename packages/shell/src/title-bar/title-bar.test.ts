@@ -50,6 +50,13 @@ test.each([
   ["mod+,", key("Comma", ["meta"]), true, "settings"],
   ["F6", key("F6"), true, "nextRegion"],
   ["shift+F6", key("F6", ["shift"]), false, "previousRegion"],
+  ["mod+shift+D", key("KeyD", ["meta", "shift"]), true, "showDock"],
+  ["mod+1", key("Digit1", ["meta"]), true, "sprout:1"],
+  ["mod+9 elsewhere", key("Digit9", ["ctrl"]), false, "sprout:9"],
+  ["mod+0 is free", key("Digit0", ["meta"]), true, null],
+  ["mod+alt+]", key("BracketRight", ["meta", "alt"]), true, "nextSprout"],
+  ["mod+alt+[", key("BracketLeft", ["ctrl", "alt"]), false, "previousSprout"],
+  ["mod+alt+;", key("Semicolon", ["meta", "alt"]), true, "lastSprout"],
 ])("FR-2 keys: %s", (_, event, mac, shortcut) => {
   expect(shortcutFor(event, mac)).toBe(shortcut);
 });

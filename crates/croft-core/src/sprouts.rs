@@ -336,6 +336,27 @@ impl Sprouts {
         Ok(self.paths.field_dir(field)?.join("sprouts.toml"))
     }
 
+    /// The field's `sprouts.toml` as written, for what else lives there (the dock).
+    pub(crate) fn field_doc(&self, field: &str) -> Result<DocumentMut, SproutsError> {
+        read_doc(&self.field_file(field)?)
+    }
+
+    pub(crate) fn write_field_doc(
+        &self,
+        field: &str,
+        doc: &DocumentMut,
+    ) -> Result<(), SproutsError> {
+        write_doc(&self.field_file(field)?, doc)
+    }
+
+    /// The parsed `sprout.toml` of an installed or dev-mode sprout.
+    pub(crate) fn manifest(&self, sprout: &InstalledSprout) -> Result<Value, SproutsError> {
+        let path = sprout.dir.join("sprout.toml");
+        let text = fs::read_to_string(&path).map_err(io_at(&path))?;
+        let (_, parsed) = manifest::validate_toml(&text);
+        Ok(parsed.unwrap_or(Value::Null))
+    }
+
     /// Turns a sprout on in a field with the parts it asks to be on by default (required parts,
     /// `default = true` parts, and what they need).
     pub fn enable(&self, field: &str, id: &str) -> Result<FieldSprout, SproutsError> {
@@ -717,9 +738,13 @@ impl Sprouts {
             if settings.exists() {
                 fs::remove_dir_all(&settings).map_err(io_at(&settings))?;
             }
-            let data = self.paths.storage_dir(&field, id)?;
-            if data.exists() {
-                fs::remove_dir_all(&data).map_err(io_at(&data))?;
+            for data in [
+                self.paths.storage_dir(&field, id)?,
+                self.paths.sprout_cache_dir(&field, id)?,
+            ] {
+                if data.exists() {
+                    fs::remove_dir_all(&data).map_err(io_at(&data))?;
+                }
             }
             secrets
                 .forget(&field, id)

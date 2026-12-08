@@ -82,9 +82,11 @@ test("FR-6 closing the last project removes the tree", async ({ page }) => {
   await expect(page.getByText("No project open.")).toBeVisible();
 });
 
-test("NFR-8 F6 reaches the file tree between the title bar and the workbench", async ({ page }) => {
+test("NFR-8 F6 reaches the file tree between the dock and the workbench", async ({ page }) => {
   await open(page);
   await page.keyboard.press("F6");
+  await page.keyboard.press("F6");
+  await expect(page.locator('croft-dock button[aria-label="Graft"]')).toBeFocused();
   await page.keyboard.press("F6");
   await expect(tree(page)).toBeFocused();
   await page.keyboard.press("F6");
@@ -124,7 +126,9 @@ test("FR-4 the file tree's width is dragged, within limits, and kept", async ({ 
     if (!box) throw new Error("no divider");
     await page.mouse.move(box.x + box.width / 2, box.y + 100);
     await page.mouse.down();
-    await page.mouse.move(x, box.y + 100, { steps: 5 });
+    // `x` is the width wanted; the tree starts after the dock.
+    const left = (await tree(page).boundingBox())?.x ?? 0;
+    await page.mouse.move(left + x, box.y + 100, { steps: 5 });
     await page.mouse.up();
   };
   await drag(340);
@@ -152,7 +156,8 @@ test("FR-4 a hidden tree leaves the whole width to the workbench", async ({ page
   await tree(page).evaluate((el) => el.setAttribute("mode", "hide"));
   await expect(divider(page)).toBeHidden();
   const main = async () => (await page.locator("main").boundingBox())?.width;
-  await expect.poll(main).toBe(page.viewportSize()?.width);
+  // Everything beside the 52 px dock.
+  await expect.poll(main).toBe((page.viewportSize()?.width ?? 0) - 52);
   await tree(page).evaluate((el) => el.setAttribute("mode", "show"));
   await expect.poll(async () => Math.abs((await width(page)) - 240)).toBeLessThan(3);
 });

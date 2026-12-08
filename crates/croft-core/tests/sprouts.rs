@@ -398,6 +398,12 @@ fn fr23_uninstall_removes_files_settings_data_and_secrets_and_leaves_project_dat
             .expect("storage");
         fs::create_dir_all(&data).expect("mkdir");
         fs::write(data.join("cache.db"), "x").expect("data");
+        let cache = setup
+            .paths
+            .sprout_cache_dir(field, "acme.code")
+            .expect("cache");
+        fs::create_dir_all(&cache).expect("mkdir");
+        fs::write(cache.join("thumb"), "x").expect("cached");
     }
     // What a sprout wrote into a project belongs to the project.
     let project = tempfile::tempdir().expect("project");
@@ -431,6 +437,14 @@ fn fr23_uninstall_removes_files_settings_data_and_secrets_and_leaves_project_dat
                 .expect("storage")
                 .exists(),
             "private data"
+        );
+        assert!(
+            !setup
+                .paths
+                .sprout_cache_dir(field, "acme.code")
+                .expect("cache")
+                .exists(),
+            "cache"
         );
         assert!(setup.sprouts.enabled_in(field).expect("enabled").is_empty());
     }

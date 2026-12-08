@@ -7,6 +7,7 @@
 //! `tauri-specta` generates their TypeScript types so the two sides cannot drift.
 
 mod commands_cmd;
+mod dock_cmd;
 mod fields_cmd;
 mod install_cmd;
 mod layout_cmd;
@@ -118,8 +119,15 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             install_cmd::install_pick,
             install_cmd::sprouts_in_field,
             install_cmd::field_file_read,
+            dock_cmd::dock_state,
+            dock_cmd::dock_save,
+            dock_cmd::sprouts_disable,
+            dock_cmd::sprouts_uninstall,
         ])
-        .events(collect_events![notifications_cmd::NotificationsChanged])
+        .events(collect_events![
+            notifications_cmd::NotificationsChanged,
+            dock_cmd::SproutsChanged
+        ])
 }
 
 /// Starts the app. Returns when the last window closes.

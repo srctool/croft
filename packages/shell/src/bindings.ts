@@ -72,11 +72,18 @@ export const commands = {
 	sproutsInField: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<InstalledDto[]>("sprouts_in_field", { field }, options),
 	/**  Reads a `.croft-field` file for review; nothing is fetched or written. */
 	fieldFileRead: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<FieldFileDto_Serialize>("field_file_read", { path }, options),
+	dockState: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<DockDto_Serialize>("dock_state", { field }, options),
+	dockSave: (field: string, prefs: DockPrefsDto_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("dock_save", { field, prefs }, options),
+	/**  "Disable in this field": settings and data stay. */
+	sproutsDisable: (field: string, id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("sprouts_disable", { field, id }, options),
+	/**  Removes the sprout from the machine; the shell asks first. Async: it deletes folders. */
+	sproutsUninstall: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("sprouts_uninstall", { id }, options),
 };
 
 /** Events */
 export const events = {
 	notificationsChanged: makeEvent<NotificationsChanged_Serialize, NotificationsChanged_Deserialize>("notifications-changed"),
+	sproutsChanged: makeEvent<SproutsChanged, SproutsChanged>("sprouts-changed"),
 };
 
 /* Types */
@@ -104,6 +111,56 @@ export type CommandDto = {
 export type CommandError = {
 	code: string,
 	message: string,
+};
+
+export type DockDto = DockDto_Serialize | DockDto_Deserialize;
+
+export type DockDto_Deserialize = {
+	prefs: DockPrefsDto_Deserialize,
+	items: DockItemDto_Deserialize[],
+};
+
+export type DockDto_Serialize = {
+	prefs: DockPrefsDto_Serialize,
+	items: DockItemDto_Serialize[],
+};
+
+export type DockItemDto = DockItemDto_Serialize | DockItemDto_Deserialize;
+
+export type DockItemDto_Deserialize = {
+	id: string,
+	name: string,
+	dev: boolean,
+	/**  SVG source, or `null` to draw the initial. */
+	icon?: string | null,
+};
+
+export type DockItemDto_Serialize = {
+	id: string,
+	name: string,
+	dev: boolean,
+	/**  SVG source, or `null` to draw the initial. */
+	icon: string | null,
+};
+
+export type DockPrefsDto = DockPrefsDto_Serialize | DockPrefsDto_Deserialize;
+
+export type DockPrefsDto_Deserialize = {
+	floating: boolean,
+	auto_hide: boolean,
+	order: string[],
+	/**  The floating bar's place as fractions of the window; `null` until it was moved. */
+	x?: number | null,
+	y?: number | null,
+};
+
+export type DockPrefsDto_Serialize = {
+	floating: boolean,
+	auto_hide: boolean,
+	order: string[],
+	/**  The floating bar's place as fractions of the window; `null` until it was moved. */
+	x: number | null,
+	y: number | null,
 };
 
 export type EntryDto = {
@@ -362,6 +419,9 @@ export type SproutUsageDto_Serialize = {
 	cache: number | null,
 	dev: boolean,
 };
+
+/**  A sprout was installed, turned off or removed: every window reads its dock again. */
+export type SproutsChanged = null;
 
 export type StorageDto = StorageDto_Serialize | StorageDto_Deserialize;
 
