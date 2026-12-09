@@ -27,6 +27,7 @@ import { demoProjects } from "./fake-core/demo.ts";
 import { createFakeDock } from "./fake-core/dock.ts";
 import { createFakeNotices } from "./fake-core/notices.ts";
 import { createFakeProjects } from "./fake-core/projects.ts";
+import { createFakeSprouts } from "./fake-core/sprouts.ts";
 import type { CroftFileTree } from "./file-tree/croft-file-tree.ts";
 import type { CroftPalette, PaletteChoice } from "./palette/croft-palette.ts";
 import "./palette/croft-palette.ts";
@@ -34,7 +35,11 @@ import { createFakeInstaller } from "./fake-core/install.ts";
 import { createFakeLifecycle } from "./fake-core/lifecycle.ts";
 import { createFakeUsage } from "./fake-core/usage.ts";
 import { appInstaller, type InstalledSprout, type Installer } from "./install.ts";
+import type { SproutsAction } from "./installer/croft-sprouts-page.ts";
+import "./installer/croft-configure.ts";
+import "./installer/croft-sprouts-page.ts";
 import type { CroftOnboarding, FlowMode } from "./onboarding/croft-onboarding.ts";
+import { appSprouts, type Sprouts } from "./sprouts.ts";
 import "./onboarding/croft-drop-overlay.ts";
 import "./onboarding/croft-onboarding.ts";
 import type { RunningSprout, SettingsPage } from "./settings/model.ts";
@@ -131,6 +136,12 @@ export class CroftApp extends LitElement {
       place-content: stretch;
       grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     }
+    /* The dialog has its own padding, and a long review scrolls inside it. */
+    camo-dialog croft-onboarding {
+      width: min(440px, 80vw);
+      max-height: 70vh;
+      padding: 0;
+    }
     main:has(croft-onboarding) {
       place-content: center;
       justify-items: center;
@@ -164,9 +175,16 @@ export class CroftApp extends LitElement {
   @state() private running: readonly RunningSprout[] = [];
   @query("croft-stage") private stage!: CroftStage;
   private lifecycle: Lifecycle = appLifecycle;
+  private sproutsPort: Sprouts = appSprouts;
+  /** The sprout whose parts are being configured. */
+  @state() private configuring: string | null = null;
+  /** Bumped when sprouts change, for the Sprouts page. */
+  @state() private revision = 0;
   private controller!: Controller;
   /** The field and project the stage was last asked for. */
   private stageAt = { field: "", project: null as string | null, sprout: null as string | null };
+  /** Each dock sprout's version and parts, so the stage can tell when its views are stale. */
+  private shapes: ReadonlyMap<string, string> = new Map();
   /** The field whose dock has been read. */
   private dockField = "";
   @query("croft-dock") private dockElement!: CroftDock | null;
@@ -225,15 +243,19 @@ export class CroftApp extends LitElement {
             name,
             version: "0.2.0",
             dev: false,
+            parts: ["main"],
           }));
         }
       } else this.projects = createFakeProjects();
       this.installer = createFakeInstaller(installed);
-      this.lifecycle = createFakeLifecycle({
-        "acme.tend": { hooks: false },
-        "acme.pollen": { fileTree: "hide" },
-      });
-      this.dockPort = createFakeDock(installed);
+      this.lifecycle = createFakeLifecycle(
+        { "acme.tend": { hooks: false }, "acme.pollen": { fileTree: "hide" } },
+        600,
+        (field, sprout) => installed[field]?.find((s) => s.id === sprout)?.parts ?? [],
+      );
+      const fakeDock = createFakeDock(installed);
+      this.dockPort = fakeDock;
+      this.sproutsPort = createFakeSprouts(installed, () => fakeDock.changed());
       Object.assign(window, {
         croftInstaller: this.installer,
         croftBadges: this.badges,
@@ -299,13 +321,22 @@ export class CroftApp extends LitElement {
     this.dockField = field ?? "";
     this.dock = dock;
     if (!dock.items.some((i) => i.id === this.focused)) this.focused = null;
-    await this.controller?.keepOnly(dock.items.map((i) => i.id));
+    this.revision += 1;
+    this.shapes = new Map(
+      sprouts
+        .filter((s) => dock.items.some((i) => i.id === s.id))
+        .map((s) => [s.id, `${s.version}:${s.parts.join(",")}`]),
+    );
+    await this.controller?.sync(this.shapes);
   }
 
   /** Makes the frames follow the field, the project and the focused sprout. */
   private async syncStage(): Promise<void> {
     if (!this.stage) return;
-    this.controller ??= new Controller(this.lifecycle, this.stage, () => void this.stageChanged());
+    if (!this.controller) {
+      this.controller = new Controller(this.lifecycle, this.stage, () => void this.stageChanged());
+      void this.controller.sync(this.shapes);
+    }
     const field = this.field?.id ?? "";
     const project = this.projectsState.active;
     const before = this.stageAt;
@@ -324,6 +355,12 @@ export class CroftApp extends LitElement {
       }
     }
     await this.controller.show(field, project, this.focused);
+  }
+
+  private get liveMemory(): ReadonlyMap<string, number> {
+    return new Map(
+      this.running.filter((r) => r.state === "live").map((r) => [r.id.split("\n")[0] ?? "", r.mb]),
+    );
   }
 
   private async stageChanged(): Promise<void> {
@@ -386,11 +423,53 @@ export class CroftApp extends LitElement {
     if (action.kind === "add") await this.install(await this.installer.pick());
     else if (action.kind === "focus") this.focusSprout(action.id);
     else if (action.kind === "show") this.settingsPage = "sprouts";
-    else if (action.kind === "configure") {
-      await this.notices.post("info", "Configuring parts isn’t built yet.", "Sprouts");
-    } else if (action.kind === "disable") {
+    else if (action.kind === "configure") this.configuring = action.id;
+    else if (action.kind === "disable") {
       if (this.field) await this.dockPort.disable(this.field.id, action.id);
     } else this.uninstalling = this.dock.items.find((i) => i.id === action.id) ?? null;
+  }
+
+  private async sproutsAction(action: SproutsAction): Promise<void> {
+    if (action.kind === "install") await this.install(await this.installer.pick());
+    else if (action.kind === "configure") this.configuring = action.id;
+    else if (action.kind === "reload") await this.controller?.reload(action.id);
+    else if (this.field) await this.dockPort.disable(this.field.id, action.id);
+  }
+
+  private configureDialog() {
+    if (!this.configuring || !this.field) return nothing;
+    return html`<croft-configure
+      .sprouts=${this.sproutsPort}
+      field=${this.field.id}
+      sprout=${this.configuring}
+      @croft-configure-close=${() => {
+        this.configuring = null;
+      }}
+    ></croft-configure>`;
+  }
+
+  /** H15: installing into the field on screen is a dialog over it, not a page. */
+  private installDialog() {
+    if (this.flow !== "install") return nothing;
+    return html`<camo-dialog open aria-label="Install a sprout" @camo-close=${() => void this.finishFlow()}>
+      ${this.onboardingFlow()}
+    </camo-dialog>`;
+  }
+
+  private onboardingFlow() {
+    return html`<croft-onboarding
+      .core=${this.core}
+      .installer=${this.installer}
+      .projects=${this.projects}
+      .mode=${this.flow}
+      .field=${this.field}
+      @croft-onboarding-done=${() => void this.finishFlow()}
+    ></croft-onboarding>`;
+  }
+
+  /** A flow that takes the whole workbench: onboarding or a new field. */
+  private get takeover(): boolean {
+    return this.flow !== null && this.flow !== "install";
   }
 
   private async uninstall(sprout: DockItem): Promise<void> {
@@ -434,7 +513,7 @@ export class CroftApp extends LitElement {
     return html`<croft-dock
       .items=${this.dock.items}
       .prefs=${this.dock.prefs}
-      .focused=${this.flow || this.settingsPage ? null : this.focused}
+      .focused=${this.takeover || this.settingsPage ? null : this.focused}
       .badges=${this.badges}
       @croft-dock-action=${(e: CustomEvent<DockAction>) => void this.dockAction(e.detail)}
       @croft-dock-prefs=${(e: CustomEvent<DockPrefs>) => void this.saveDock(e.detail)}
@@ -451,7 +530,9 @@ export class CroftApp extends LitElement {
     await this.titleBar.refresh();
     await this.refreshSprouts();
     // Onboarding ends on the first sprout, once there is a project for it to work on.
-    if (this.projectsState.active) this.focusSprout(this.focused ?? this.dock.items[0]?.id);
+    if (this.projectsState.active && !this.settingsPage) {
+      this.focusSprout(this.focused ?? this.dock.items[0]?.id);
+    }
   }
 
   /** Starts a flow with these files, or adds them to the one on screen. */
@@ -462,7 +543,6 @@ export class CroftApp extends LitElement {
         await this.notices.post("info", "Make or pick a field first, then install into it.");
         return;
       }
-      this.settingsPage = null;
       this.flow = "install";
     }
     await this.updateComplete;
@@ -511,7 +591,7 @@ export class CroftApp extends LitElement {
       if (choice.id === "croft.settings.memory") this.settingsPage = "memory";
       else if (choice.id === "croft.settings.open") this.settingsPage = "look";
       else if (choice.id === "croft.sprout.add") await this.install(await this.installer.pick());
-      else await this.notices.post("info", "The sprout installer isn’t built yet.", "Sprouts");
+      else if (choice.id === "croft.sprout.manage") this.settingsPage = "sprouts";
     }
   }
 
@@ -548,7 +628,7 @@ export class CroftApp extends LitElement {
 
   /** Whether the focused sprout's views are what the main area shows. */
   private get showingSprout(): boolean {
-    return this.focused !== null && !this.flow && !this.settingsPage;
+    return this.focused !== null && !this.takeover && !this.settingsPage;
   }
 
   /**
@@ -564,15 +644,8 @@ export class CroftApp extends LitElement {
     >
       <croft-stage ?hidden=${!this.showingSprout}></croft-stage>
       ${
-        this.flow
-          ? html`<croft-onboarding
-              .core=${this.core}
-              .installer=${this.installer}
-              .projects=${this.projects}
-              .mode=${this.flow}
-              .field=${this.field}
-              @croft-onboarding-done=${() => void this.finishFlow()}
-            ></croft-onboarding>`
+        this.takeover
+          ? this.onboardingFlow()
           : this.settingsPage
             ? html`<croft-settings
                 .core=${this.core}
@@ -592,7 +665,21 @@ export class CroftApp extends LitElement {
                   this.settingsPage = null;
                 }}
                 @croft-look-changed=${() => void this.titleBar.refresh()}
-              ></croft-settings>`
+              >
+                ${
+                  this.settingsPage === "sprouts"
+                    ? html`<croft-sprouts-page
+                        slot="sprouts"
+                        .sprouts=${this.sproutsPort}
+                        field=${this.field?.id ?? ""}
+                        revision=${this.revision}
+                        .memory=${this.liveMemory}
+                        @croft-sprouts-action=${(e: CustomEvent<SproutsAction>) =>
+                          void this.sproutsAction(e.detail)}
+                      ></croft-sprouts-page>`
+                    : nothing
+                }
+              </croft-settings>`
             : this.showingSprout
               ? nothing
               : this.welcomeTab()
@@ -685,7 +772,7 @@ export class CroftApp extends LitElement {
           }}
         ></croft-title-bar>
         <div class="body">${this.dockView()}${this.body()}</div>
-        ${this.uninstallDialog()}
+        ${this.uninstallDialog()} ${this.installDialog()} ${this.configureDialog()}
         <croft-status-bar
           .status=${this.status}
           @croft-open-settings=${(e: CustomEvent<SettingsPage>) => {

@@ -5,13 +5,16 @@ import { type Dock, type DockPrefs, emptyDock } from "../dock.ts";
 import type { InstalledSprout } from "../install.ts";
 
 /** The dock over the fake installer's list, with the core's ordering rule. */
-export function createFakeDock(installed: Record<string, InstalledSprout[]>): Dock {
+export function createFakeDock(
+  installed: Record<string, InstalledSprout[]>,
+): Dock & { changed(): void } {
   const prefs = new Map<string, DockPrefs>();
   const watchers = new Set<() => void>();
   const changed = (): void => {
     for (const watcher of watchers) watcher();
   };
   return {
+    changed,
     state: async (field) => {
       const kept = prefs.get(field) ?? emptyDock.prefs;
       const place = (id: string): number => {

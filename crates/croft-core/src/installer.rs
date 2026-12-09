@@ -13,6 +13,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
+use crate::dock;
 use crate::package::{Confirmed, Limits, Package, PackageError, PartInfo, Trust, TrustStore};
 use crate::paths::Paths;
 use crate::sprouts::{Sprouts, SproutsError, current_os};
@@ -171,7 +172,7 @@ pub struct ReviewPart {
     pub memory_mb: Option<u32>,
 }
 
-fn review_part(part: PartInfo) -> ReviewPart {
+pub(crate) fn review_part(part: PartInfo) -> ReviewPart {
     let memory = part.memory.as_ref().map(|m| {
         ["views", "sidecar"]
             .iter()
@@ -215,6 +216,8 @@ pub struct Review {
     pub size: u64,
     pub parts: Vec<ReviewPart>,
     pub warnings: Vec<String>,
+    /// The sprout's SVG, or `None` to draw its initial.
+    pub icon: Option<String>,
     /// Identifies the bytes that were reviewed; [`install`] refuses others.
     pub digest: String,
     pub dev: bool,
@@ -276,6 +279,7 @@ pub fn inspect(paths: &Paths, path: &Path) -> Result<Review, InstallerError> {
                 size: package.download_size() as u64,
                 parts: package.parts.iter().cloned().map(review_part).collect(),
                 warnings: package.warnings.iter().map(ToString::to_string).collect(),
+                icon: package.icon(),
                 digest,
                 dev: false,
                 id: package.id,
@@ -286,12 +290,17 @@ pub fn inspect(paths: &Paths, path: &Path) -> Result<Review, InstallerError> {
         Dropped::DevFolder => {
             let manifest = read_file(&path.join("sprout.toml"))?;
             let found = sprouts.read_dev(path)?;
+            let icon = sprouts
+                .manifest(&found)
+                .ok()
+                .and_then(|parsed| dock::icon(&found, &parsed));
             Ok(Review {
                 change: change(&sprouts, &found.id, &found.version)?,
                 trust: None,
                 size: 0,
                 parts: found.parts.into_iter().map(review_part).collect(),
                 warnings: Vec::new(),
+                icon,
                 digest: digest(&manifest),
                 dev: true,
                 id: found.id,

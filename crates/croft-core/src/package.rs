@@ -24,6 +24,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Read};
 use std::path::{Component, Path, PathBuf};
+use std::str::FromStr;
 
 use croft_protocol::manifest::{self, Diagnostic};
 use serde_json::Value;
@@ -397,6 +398,22 @@ impl Package {
             bytes,
             limits: limits.clone(),
         })
+    }
+
+    /// The manifest's `icon`, if it is an SVG of reasonable size in the package.
+    #[must_use]
+    pub fn icon(&self) -> Option<String> {
+        let name = toml_edit::DocumentMut::from_str(&self.manifest_toml)
+            .ok()?
+            .get("icon")?
+            .as_str()?
+            .to_owned();
+        if !name.ends_with(".svg") {
+            return None;
+        }
+        let mut archive = zip::ZipArchive::new(Cursor::new(&self.bytes[..])).ok()?;
+        let bytes = read_entry(&mut archive, &name, crate::dock::ICON_LIMIT).ok()??;
+        String::from_utf8(bytes).ok()
     }
 
     /// The size of the `.sprout` as downloaded.

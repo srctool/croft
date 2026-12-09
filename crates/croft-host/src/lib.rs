@@ -12,6 +12,7 @@ mod fields_cmd;
 mod install_cmd;
 mod layout_cmd;
 mod lifecycle_cmd;
+mod manage_cmd;
 mod notifications_cmd;
 mod projects_cmd;
 pub mod protocol;
@@ -133,6 +134,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             lifecycle_cmd::lifecycle_kept,
             lifecycle_cmd::lifecycle_close,
             lifecycle_cmd::lifecycle_running,
+            manage_cmd::sprouts_page,
+            manage_cmd::sprouts_parts,
+            manage_cmd::sprouts_set_parts,
         ])
         .events(collect_events![
             notifications_cmd::NotificationsChanged,

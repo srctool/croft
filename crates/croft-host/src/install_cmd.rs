@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 
 use croft_core::field_file;
-use croft_core::installer::{self, Change, Choice, Dropped, InstallerError, Review};
+use croft_core::installer::{self, Change, Choice, Dropped, InstallerError, Review, ReviewPart};
 use croft_core::package::{Confirmed, Trust};
 use croft_core::paths::Paths;
 use croft_core::sprouts::Sprouts;
@@ -58,7 +58,24 @@ pub struct ReviewDto {
     pub size: u32,
     pub parts: Vec<ReviewPartDto>,
     pub warnings: Vec<String>,
+    /// SVG source, or `null` to draw the initial.
+    pub icon: Option<String>,
     pub digest: String,
+}
+
+impl From<ReviewPart> for ReviewPartDto {
+    fn from(p: ReviewPart) -> Self {
+        Self {
+            id: p.id,
+            title: p.title,
+            required: p.required,
+            default: p.default,
+            needs: p.needs,
+            supported: p.supported,
+            permissions: p.permissions,
+            memory_mb: p.memory_mb,
+        }
+    }
 }
 
 fn review_dto(path: String, r: Review) -> ReviewDto {
@@ -85,21 +102,9 @@ fn review_dto(path: String, r: Review) -> ReviewDto {
         trust: trust.into(),
         key,
         size: u32::try_from(r.size).unwrap_or(u32::MAX),
-        parts: r
-            .parts
-            .into_iter()
-            .map(|p| ReviewPartDto {
-                id: p.id,
-                title: p.title,
-                required: p.required,
-                default: p.default,
-                needs: p.needs,
-                supported: p.supported,
-                permissions: p.permissions,
-                memory_mb: p.memory_mb,
-            })
-            .collect(),
+        parts: r.parts.into_iter().map(ReviewPartDto::from).collect(),
         warnings: r.warnings,
+        icon: r.icon,
         digest: r.digest,
     }
 }
@@ -119,6 +124,8 @@ pub struct InstalledDto {
     pub name: String,
     pub version: String,
     pub dev: bool,
+    /// The parts on in the field.
+    pub parts: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -217,12 +224,15 @@ pub fn sprouts_in_field(
     let installed = sprouts.list().map_err(InstallerError::from)?;
     Ok(installed
         .into_iter()
-        .filter(|s| on.iter().any(|o| o.id == s.id))
-        .map(|s| InstalledDto {
-            id: s.id,
-            name: s.name,
-            version: s.version,
-            dev: s.dev,
+        .filter_map(|s| {
+            let parts = on.iter().find(|o| o.id == s.id)?.parts.clone();
+            Some(InstalledDto {
+                id: s.id,
+                name: s.name,
+                version: s.version,
+                dev: s.dev,
+                parts,
+            })
         })
         .collect())
 }

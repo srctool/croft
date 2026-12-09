@@ -13,6 +13,7 @@ pub mod field_file;
 pub mod fields;
 pub mod installer;
 pub mod lifecycle;
+pub mod manage;
 pub mod notifications;
 pub mod package;
 pub mod paths;
