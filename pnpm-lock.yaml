@@ -68,7 +68,11 @@ importers:
         specifier: ^16.0.0
         version: 16.0.0
 
-  sprouts/sample-clock: {}
+  sprouts/sample-clock:
+    devDependencies:
+      '@srctool/sprout':
+        specifier: workspace:*
+        version: link:../../packages/sprout
 
   sprouts/sample-notes:
     dependencies:

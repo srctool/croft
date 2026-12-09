@@ -99,6 +99,8 @@ export const commands = {
 	sproutsParts: (field: string, id: string, options?: InvokeOptions) => __TAURI_INVOKE<SproutPartsDto_Serialize>("sprouts_parts", { field, id }, options),
 	/**  Sets a field's parts, turning the sprout on in it if it wasn't; every window reads again. */
 	sproutsSetParts: (field: string, id: string, parts: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("sprouts_set_parts", { field, id, parts }, options),
+	/**  Async: it reads and writes files. */
+	sproutCall: (field: string, project: string | null, sprout: string, method: string, params: string, options?: InvokeOptions) => __TAURI_INVOKE<CallReplyDto_Serialize>("sprout_call", { field, project, sprout, method, params }, options),
 };
 
 /** Events */
@@ -112,6 +114,29 @@ export const events = {
 export type AppInfo = {
 	name: string,
 	version: string,
+};
+
+export type CallErrorDto = {
+	/**  The JSON-RPC error code. */
+	code: number,
+	message: string,
+	/**  Croft's stable `module-layer-function-type` code. */
+	detail: string,
+};
+
+/**  What the view gets: a result as JSON, or an error. */
+export type CallReplyDto = CallReplyDto_Serialize | CallReplyDto_Deserialize;
+
+/**  What the view gets: a result as JSON, or an error. */
+export type CallReplyDto_Deserialize = {
+	result?: string | null,
+	error?: CallErrorDto | null,
+};
+
+/**  What the view gets: a result as JSON, or an error. */
+export type CallReplyDto_Serialize = {
+	result: string | null,
+	error: CallErrorDto | null,
 };
 
 export type ChoiceDto = {

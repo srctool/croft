@@ -35,6 +35,11 @@ impl ProjectsState {
     fn lock(&self) -> Result<MutexGuard<'_, Projects>, CommandError> {
         self.projects.lock().map_err(|_| CommandError::state())
     }
+
+    /// A project open in this window, or `None`.
+    pub fn open_project(&self, window: &str, id: &str) -> Result<Option<Project>, CommandError> {
+        Ok(self.lock()?.get(window, id).ok().cloned())
+    }
 }
 
 impl From<ProjectsError> for CommandError {

@@ -23,6 +23,8 @@ export interface BridgedMessage {
   sproutId: string;
   /** Which of the sprout's views sent it. */
   viewId: string;
+  /** The frame itself, to tell two sets of the same views apart. */
+  frame: FrameTarget;
   message: Record<string, unknown>;
 }
 
@@ -169,6 +171,7 @@ export class Bridge {
       const result = await this.#handler({
         sproutId: frame.sproutId,
         viewId: frame.viewId,
+        frame,
         message,
       });
       if (isRequest)

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Croft contributors
 
-import type { Instance, Lifecycle, Opening, Running } from "../lifecycle.ts";
+import type { Instance, Lifecycle, Opening, Running, ViewInfo } from "../lifecycle.ts";
 
 /** What a fake sprout is like; sprouts not listed save their state and follow the project. */
 export interface FakeSprout {
@@ -9,6 +9,8 @@ export interface FakeSprout {
   readonly hooks?: boolean;
   readonly fileTree?: Opening["file_tree"];
   readonly scope?: "project" | "field";
+  /** A real sprout's folder under `sprouts/`, whose views are loaded instead of the stand-in. */
+  readonly folder?: string;
 }
 
 export interface FakeLifecycle extends Lifecycle {
@@ -17,6 +19,21 @@ export interface FakeLifecycle extends Lifecycle {
 }
 
 const MB = 50;
+
+/** The sample sprouts' views, as their manifests list them; the browser test serves the files. */
+function samples(folder: string, parts: readonly string[]): ViewInfo[] {
+  const view = (id: string, file: string, area: ViewInfo["area"]): ViewInfo => ({
+    id,
+    entry: `views/${file}`,
+    area,
+    src: `/sprouts/${folder}/views/${file}`,
+  });
+  if (folder === "sample-clock") return [view("clock", "index.html", "main")];
+  return [
+    view("list", "index.html", "main"),
+    ...(parts.includes("preview") ? [view("preview", "preview.html", "bottom")] : []),
+  ];
+}
 
 /** The core's focus and freeze policy in memory, over one small view per sprout. */
 export function createFakeLifecycle(
@@ -61,24 +78,26 @@ export function createFakeLifecycle(
         name: name.charAt(0).toUpperCase() + name.slice(1),
         version: "0.2.0",
         file_tree: like.fileTree ?? "show",
-        views: [
-          {
-            id: "main",
-            entry: "view.html",
-            area: "main",
-            src: `/e2e/fixtures/view.html?sprout=${sprout}${like.hooks === false ? "&hooks=0" : ""}`,
-          },
-          ...(partsOn(field, sprout).includes("sync")
-            ? [
-                {
-                  id: "sync",
-                  entry: "view.html",
-                  area: "bottom" as const,
-                  src: `/e2e/fixtures/view.html?sprout=sync`,
-                },
-              ]
-            : []),
-        ],
+        views: like.folder
+          ? samples(like.folder, partsOn(field, sprout))
+          : [
+              {
+                id: "main",
+                entry: "view.html",
+                area: "main",
+                src: `/e2e/fixtures/view.html?sprout=${sprout}${like.hooks === false ? "&hooks=0" : ""}`,
+              },
+              ...(partsOn(field, sprout).includes("sync")
+                ? [
+                    {
+                      id: "sync",
+                      entry: "view.html",
+                      area: "bottom" as const,
+                      src: "/e2e/fixtures/view.html?sprout=sync",
+                    },
+                  ]
+                : []),
+            ],
         was,
         state: saved.get(`${field}/${key(instance)}`) ?? null,
       };

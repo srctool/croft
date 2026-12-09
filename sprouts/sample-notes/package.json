@@ -5,7 +5,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "build": "echo 'sample-notes: plain HTML, nothing to build'",
+    "build": "node ../copy-sdk.mjs",
     "dev": "cargo run -p sprout-cli -- dev --browser ."
   },
   "dependencies": {

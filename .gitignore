@@ -12,6 +12,8 @@ dist/
 
 # Built sprouts
 *.sprout
+# The view SDK copied into the samples by `pnpm build`
+sprouts/*/views/sdk/
 
 # IDEs and OS
 .idea/

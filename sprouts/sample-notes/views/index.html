@@ -7,10 +7,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Notes</title>
     <style>
-      :root { color-scheme: light dark; font: 14px system-ui, sans-serif; }
+      :root {
+        color-scheme: light dark;
+        font: 13px system-ui, sans-serif;
+        color: var(--camo-color-on-surface, CanvasText);
+        background: var(--camo-color-surface, Canvas);
+      }
       body { margin: 0; display: grid; grid-template-columns: 220px 1fr; height: 100vh; }
       nav { border-right: 1px solid #8884; padding: 8px; overflow: auto; }
       nav ul { list-style: none; margin: 0; padding: 0; }
+      nav input { min-width: 0; flex: 1; }
       nav button.note { display: block; width: 100%; text-align: left; margin: 2px 0; }
       nav button.note[aria-current="true"] { font-weight: 600; }
       section { padding: 8px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
@@ -23,6 +29,7 @@
   <body>
     <nav>
       <div class="row">
+        <input id="name" aria-label="Name of the new note" placeholder="Name" />
         <button type="button" id="new">New note</button>
       </div>
       <p id="count" aria-live="polite">Counting…</p>

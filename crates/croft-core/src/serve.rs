@@ -23,11 +23,19 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-/// The Content Security Policy on every response. Views reach the outside only through
-/// `postMessage` to the host (Security › Enforcement).
+/// The Content Security Policy every response is made from ([`policy`]). Views reach the outside
+/// only through `postMessage` to the host (Security › Enforcement).
 pub const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
 img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'none'; \
 frame-src 'none'; object-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'";
+
+/// [`CSP`] for one sprout: its own origin is named beside `'self'`. A view is sandboxed, so its
+/// origin is opaque, and WebKit then matches nothing on `sprout:` with `'self'` alone: no script
+/// or stylesheet of the view would load. `id` has been checked by [`parse_url`].
+#[must_use]
+pub fn policy(id: &str) -> String {
+    CSP.replace("'self'", &format!("'self' sprout://{id}"))
+}
 
 /// The host name WebView2 gives custom schemes on Windows.
 pub const WINDOWS_HOST: &str = "sprout.localhost";
@@ -142,7 +150,17 @@ impl Served {
 }
 
 /// Answers `GET path` from the sprout folder `root`. `if_none_match` is the request's `ETag` check.
-pub fn serve(root: &Path, path: &str, if_none_match: Option<&str>) -> Served {
+pub fn serve(id: &str, root: &Path, path: &str, if_none_match: Option<&str>) -> Served {
+    let mut response = file_response(root, path, if_none_match);
+    for (name, value) in &mut response.headers {
+        if *name == "Content-Security-Policy" {
+            *value = policy(id);
+        }
+    }
+    response
+}
+
+fn file_response(root: &Path, path: &str, if_none_match: Option<&str>) -> Served {
     let Some(file) = resolve(root, path) else {
         return Served::not_found();
     };
@@ -307,7 +325,7 @@ mod tests {
     #[test]
     fn fr25_a_view_is_served_with_its_type_and_the_csp() {
         let dir = sprout();
-        let page = serve(dir.path(), "views/editor/index.html", None);
+        let page = serve("acme.notes", dir.path(), "views/editor/index.html", None);
         assert_eq!(page.status, 200);
         assert_eq!(page.body, b"<p>editor</p>");
         assert_eq!(
@@ -315,17 +333,20 @@ mod tests {
             Some("text/html; charset=utf-8")
         );
         assert_eq!(
-            serve(dir.path(), "views/app.js", None).header("content-type"),
+            serve("acme.notes", dir.path(), "views/app.js", None).header("content-type"),
             Some("text/javascript; charset=utf-8")
         );
         assert_eq!(
-            serve(dir.path(), "views/style.css", None).header("content-type"),
+            serve("acme.notes", dir.path(), "views/style.css", None).header("content-type"),
             Some("text/css; charset=utf-8")
         );
         // The folder's root and a trailing slash mean index.html.
-        assert_eq!(serve(dir.path(), "", None).body, b"<!doctype html>");
         assert_eq!(
-            serve(dir.path(), "views/editor/", None).body,
+            serve("acme.notes", dir.path(), "", None).body,
+            b"<!doctype html>"
+        );
+        assert_eq!(
+            serve("acme.notes", dir.path(), "views/editor/", None).body,
             b"<p>editor</p>"
         );
     }
@@ -333,15 +354,23 @@ mod tests {
     #[test]
     fn fr25_every_response_carries_the_csp_and_the_security_headers() {
         let dir = sprout();
-        for response in [
-            serve(dir.path(), "views/app.js", None),
-            serve(dir.path(), "nope.js", None),
-            serve(dir.path(), "../x", None),
-            Served::forbidden(),
+        let own = policy("acme.notes");
+        for (response, expected) in [
+            (
+                serve("acme.notes", dir.path(), "views/app.js", None),
+                own.as_str(),
+            ),
+            (
+                serve("acme.notes", dir.path(), "nope.js", None),
+                own.as_str(),
+            ),
+            (serve("acme.notes", dir.path(), "../x", None), own.as_str()),
+            // A refusal belongs to no sprout.
+            (Served::forbidden(), CSP),
         ] {
             assert_eq!(
                 response.header("content-security-policy"),
-                Some(CSP),
+                Some(expected),
                 "{}",
                 response.status
             );
@@ -379,7 +408,7 @@ mod tests {
             "views",
             "views/missing.js",
         ] {
-            let response = serve(dir.path(), path, None);
+            let response = serve("acme.notes", dir.path(), path, None);
             assert_eq!(response.status, 404, "{path:?}");
             assert_eq!(response.body, b"Not found");
         }
@@ -395,12 +424,19 @@ mod tests {
             "sidecar/aarch64-apple-darwin/bin",
             "sidecar/",
         ] {
-            assert_eq!(serve(dir.path(), path, None).status, 404, "{path}");
+            assert_eq!(
+                serve("acme.notes", dir.path(), path, None).status,
+                404,
+                "{path}"
+            );
         }
         // The same names deeper in the tree are the sprout's own files.
         let nested = dir.path().join("views/sprout.toml");
         fs::write(&nested, "x").expect("write");
-        assert_eq!(serve(dir.path(), "views/sprout.toml", None).status, 200);
+        assert_eq!(
+            serve("acme.notes", dir.path(), "views/sprout.toml", None).status,
+            200
+        );
     }
 
     #[cfg(unix)]
@@ -415,20 +451,32 @@ mod tests {
         )
         .expect("link");
         std::os::unix::fs::symlink(outside.path(), dir.path().join("views/dir")).expect("link");
-        assert_eq!(serve(dir.path(), "views/link.txt", None).status, 404);
-        assert_eq!(serve(dir.path(), "views/dir/secret.txt", None).status, 404);
+        assert_eq!(
+            serve("acme.notes", dir.path(), "views/link.txt", None).status,
+            404
+        );
+        assert_eq!(
+            serve("acme.notes", dir.path(), "views/dir/secret.txt", None).status,
+            404
+        );
     }
 
     #[test]
     fn fr25_a_matching_etag_is_a_304_with_no_body() {
         let dir = sprout();
-        let first = serve(dir.path(), "views/app.js", None);
+        let first = serve("acme.notes", dir.path(), "views/app.js", None);
         let etag = first.header("etag").expect("etag").to_owned();
-        let again = serve(dir.path(), "views/app.js", Some(&etag));
+        let again = serve("acme.notes", dir.path(), "views/app.js", Some(&etag));
         assert_eq!((again.status, again.body.len()), (304, 0));
         assert_eq!(again.header("etag"), Some(etag.as_str()));
         assert_eq!(
-            serve(dir.path(), "views/app.js", Some("W/\"other\"")).status,
+            serve(
+                "acme.notes",
+                dir.path(),
+                "views/app.js",
+                Some("W/\"other\"")
+            )
+            .status,
             200
         );
     }
@@ -450,5 +498,18 @@ mod tests {
         assert!(referer_allows("a.b", None));
         assert!(referer_allows("a.b", Some("tauri://localhost/")));
         assert!(referer_allows("a.b", Some("http://tauri.localhost/")));
+    }
+
+    #[test]
+    fn nfr5_the_policy_names_only_the_sprouts_own_origin_beside_self() {
+        let dir = sprout();
+        let served = serve("acme.notes", dir.path(), "views/index.html", None);
+        let csp = served.header("Content-Security-Policy").expect("csp");
+        assert_eq!(csp, policy("acme.notes"));
+        assert!(csp.contains("script-src 'self' sprout://acme.notes;"));
+        assert!(csp.contains("style-src 'self' sprout://acme.notes 'unsafe-inline'"));
+        assert!(csp.contains("default-src 'none'") && csp.contains("connect-src 'none'"));
+        // Never the whole scheme, which would let a view load every sprout's files.
+        assert!(!csp.contains("sprout: ") && !csp.contains("sprout:;"));
     }
 }

@@ -1,0 +1,29 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Copyright (C) 2026 Croft contributors */
+
+/* The host sends its theme tokens; the fallbacks serve a view opened on its own. */
+:root {
+  color-scheme: light dark;
+  font:
+    13px system-ui,
+    sans-serif;
+  color: var(--camo-color-on-surface, CanvasText);
+  background: var(--camo-color-surface, Canvas);
+}
+
+body {
+  margin: 16px;
+}
+
+output {
+  display: block;
+  font:
+    32px ui-monospace,
+    monospace;
+  margin: 8px 0;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+}

@@ -1,10 +1,23 @@
-# A sample sprout for L1: proves the container before any real sprout exists.
+# A sample sprout for L1: a second dock icon whose state is kept across focus. Plain HTML and
+# JavaScript, with the view SDK copied in by `pnpm build`. Its Rust sidecar comes in L2-2.
 id = "srctool.sample-clock"
 name = "Clock"
 version = "0.0.0"
 api = "^0.1"
 license = "Apache-2.0"
+icon = "icon.svg"
+
+# One stopwatch whatever project is open.
+[scope]
+state = "field"
 
 [[parts]]
 id = "clock"
+title = "Clock"
 required = true
+memory = { views = "10MB" }
+
+[[contributes.views]]
+id = "clock"
+part = "clock"
+entry = "views/index.html"

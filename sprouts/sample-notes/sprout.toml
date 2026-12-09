@@ -5,6 +5,7 @@ name = "Notes"
 version = "0.0.0"
 api = "^0.1"
 license = "Apache-2.0"
+icon = "icon.svg"
 
 # What each part asks the user for. `sprout dev` enforces these in the fake host.
 [[parts]]
@@ -12,12 +13,15 @@ id = "list"
 title = "Notes list"
 required = true
 permissions = { fs = { read = ["project"], write = ["project"] } }
+memory = { views = "20MB" }
 
 [[parts]]
 id = "preview"
 title = "Preview"
 default = true
+memory = { views = "10MB" }
 
+# Croft runs sidecars from L2-2; until then only `sprout dev` starts it.
 # The sidecar counts the notes and tells the view through an event.
 [sidecar]
 command = "node sidecar.mjs"
@@ -26,3 +30,9 @@ command = "node sidecar.mjs"
 id = "list"
 part = "list"
 entry = "views/index.html"
+
+[[contributes.views]]
+id = "preview"
+part = "preview"
+area = "bottom"
+entry = "views/preview.html"
