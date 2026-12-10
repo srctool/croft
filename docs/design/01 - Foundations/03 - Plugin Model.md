@@ -188,7 +188,7 @@ The manifest is **TOML**, like settings, `.croft-field` files and website listin
 
 ## Ready for other devices
 
-Nothing in the plugin API assumes a sprout's sidecar or files are on the same machine as its views (ADR-58): views ask the host for files and streams instead of reading OS paths, resources are addressed by URI (which can name a device), and every call is async and cancellable. That lets a later Croft run a sidecar on a VPS or serve a phone ([Devices and Remote](17%20-%20Devices%20and%20Remote.md)).
+Nothing in the plugin API assumes a sprout's sidecar or files are on the same machine as its views (ADR-58): views ask the host for files and streams instead of reading OS paths, resources are addressed by URI (which can name a device), and every call is async and cancellable. A sidecar with `fs.direct` may resolve a project URI to a path on its own device with `fs.localPath` (ADR-64); views never can. That lets a later Croft run a sidecar on a VPS or serve a phone ([Devices and Remote](17%20-%20Devices%20and%20Remote.md)).
 
 ## Contribution points
 

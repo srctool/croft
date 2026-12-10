@@ -34,18 +34,19 @@ The host refuses a sprout whose `api` range it can't serve.
 | `commands` | `register(id, title)`, `execute(id, args)` | commands declared in the manifest are registered for you |
 | `projects` | `list()`, `active()`, `roots(projectId)`, `selection()`, `setSelection()`, `addKind()` | read-mostly; host owns projects |
 | `events` | `subscribe(topic)`, `unsubscribe()`, `publish(topic, payload)` | topics namespaced by sprout id, schemas in manifest |
-| `fs` | `read`, `write`, `list`, `stat`, `delete` (to trash), `rename`, `watch`, `streamUrl(path)` | URIs, scoped by permissions; `streamUrl` supports ranges |
+| `fs` | `read`, `write`, `list`, `stat`, `delete` (to trash), `rename`, `watch`, `streamUrl(uri)`, `localPath(uri)` | URIs, scoped by permissions; `streamUrl` returns a URL on the sprout's own origin with ranges (ADR-65); `localPath` is for sidecars only, needs `fs.direct` and returns a path on the sidecar's own device (ADR-64) |
 | `process` | `spawn({ command, args, cwd, env })`, `write`, `kill`, events `output`, `exit` | named executables only; cleaned environment |
 | `terminal` | `open({ cwd, shell?, name? })`, `write`, `resize`, `close`, events `data`, `exit` | PTY; needs `terminal` |
 | `http` | `request({ method, url, headers, body, timeoutMs, … })`, `cancel` | per-host approval (`user-approved`) or named hosts |
 | `secrets` | `get(name)`, `set(name, value)`, `delete(name)` | per sprout and field |
-| `ui` | `notify`, `quickPick`, `input`, `confirm`, `progress`, `badge`, `statusItem` | rendered by the shell in Croft's look |
+| `ui` | `notify`, `quickPick`, `input`, `confirm`, `progress`, `badge`, `statusItem`, `setFullScreen({ on })`, event `fullScreenChanged` | rendered by the shell in Croft's look; full screen only for the focused, visible view, and the host keeps the way out |
+| `clipboard` | `write({ items: [{ type, data }] })`, `read({ types })` → `{ items }` | needs `clipboard` write or read; `text/plain` first, other types `-32004`; runs in the shell, on the device the user is at; logged without content |
 | `settings` | `get(key)`, `onChange` | the sprout's own schema |
 | `storage` | `path()`, `cachePath()`, `usage()` | private folders |
 | `lifecycle` | events `hidden`, `shown`, `saveState` (request), `restoreState` | freeze and restore |
 | `tools` | `ensure(toolId, version)` → `{ path }` | on-demand tools in the tool cache |
 | `jobs` | `start(title)` → token, `update`, `finish`, event `cancel` | shown in the status bar |
-| `streams` | `open(kind)` → `streamId`, `write`, `close` | binary data between sidecar and view |
+| `streams` | `open(kind)` → `streamId`, `write`, `close`, `url(streamId)` → `{ url }` | binary data from sidecar to view; the view reads the URL's body as it arrives; the host's buffer per stream is bounded and `write` waits when it's full (ADR-65) |
 | `openers` | `open(uri, { preferSprout? })` | resources and openers |
 | `providers` | `call(interface, method, params)`, `available(interface)` | calls another sprout through an interface |
 | `menus`, `switchers` | `setItems(switcherId, items)`, `setCurrent(switcherId, itemId)` | items for switchers (ADR-50) |

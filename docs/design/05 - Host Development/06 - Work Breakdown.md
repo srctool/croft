@@ -52,7 +52,7 @@ The host's milestones from the [Roadmap](../03%20-%20Project/01%20-%20Roadmap.md
 | L2-1 | Core and shell split enforced; device in resource addresses; no local paths in views | FR-80 |
 | L2-2 | `sidecars`: spawn, framing, routing, idle stop, `keepAlive`, crash and backoff, recovery panel | FR-26, FR-12 |
 | L2-3 | `broker`: checks, grants, run-time prompts H18, project trust, audit log | FR-41, FR-42 |
-| L2-4 | API namespaces: commands, projects, events, fs (+ watch, stream URLs), process, terminal (PTY), http (+ per-host approval, cookies), secrets, ui, settings, storage, lifecycle, tools, jobs, streams | FR-40, FR-49 |
+| L2-4 | First a spike: video Range playback through `sprout://…/.croft/stream/` on WKWebView, WebView2 and WebKitGTK (ADR-65; if it fails, a new decision, never loopback). Then API namespaces: commands, projects, events, fs (+ watch, stream URLs, `localPath`), process, terminal (PTY), http (+ per-host approval, cookies), secrets, ui (+ full screen), clipboard, settings, storage, lifecycle, tools, jobs, streams (+ `url`) | FR-40, FR-49 |
 | L2-5 | `resources` and openers; defaults | FR-43 |
 | L2-6 | `providers`: interface registry, versioned, calls between sprouts | FR-44 |
 | L2-7 | `mcp`: `croft mcp` shim, socket and token, tool registry, allowed agents, activity log, Agents page H22 | FR-45 |

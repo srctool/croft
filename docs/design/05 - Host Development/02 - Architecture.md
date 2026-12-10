@@ -37,7 +37,7 @@ flowchart TB
 |---|---|
 | `crates/croft-protocol` | plugin API types, JSON Schemas, JSON-RPC codec with LSP framing, error codes; shared with sidecars |
 | `crates/croft-core` | everything below "Core modules"; no Tauri dependency, so it runs headless (`croft serve`, R1) and in tests |
-| `crates/croft-host` | the Tauri app: windows, menus, custom protocol `sprout://`, tauri-specta commands wiring `croft-core` to the shell |
+| `crates/croft-host` | the Tauri app: windows, menus, custom protocol `sprout://`, the clipboard and a view's full screen (both run where the user is; the broker in `croft-core` checks first), tauri-specta commands wiring `croft-core` to the shell |
 | `crates/croft-cli` | `croft` binary: `mcp`, `action`, `serve` (R1), `open` |
 | `crates/sprout` | Rust SDK for sidecars (`srctool-sprout`) |
 | `crates/sprout-cli` | `sprout`: new, dev, validate, pack, keygen, sign; includes the fake host |
@@ -56,7 +56,7 @@ flowchart TB
 | `projects` | open projects per window, active project, roots and kinds, selection, per-project state store | L1 |
 | `sprouts` | installed sprouts, manifests, versions side by side, enable per field, dev mode, uninstall | L1 |
 | `package` | `.sprout` reading, minisign verification, key pinning, unpacking only the current target | L1 |
-| `serve` | the `sprout://` protocol: files, CSP headers, theme token injection | L1 |
+| `serve` | the `sprout://` protocol: files, CSP headers, theme token injection; from L2 the stream route `/.croft/stream/<token>` with Range requests (ADR-65) | L1 |
 | `lifecycle` | activation, hidden and shown, freeze and restore, the live memory budget, crash and backoff | L1 |
 | `sidecars` | spawn with a cleaned environment, framing, request routing, idle stop, `keepAlive` | L2 |
 | `broker` | permission checks for every call, grants, prompts, project trust, audit log | L2 |
@@ -64,12 +64,12 @@ flowchart TB
 | `events` | typed topics, subscriptions per sprout, schema checks | L2 |
 | `resources` | URI parsing, openers ranking and defaults | L2 |
 | `providers` | interface registry: who provides what version, calls between sprouts through the host | L2 |
-| `fs` | reads, writes, watches (`notify`, debounced), streaming URLs with ranges | L2 |
+| `fs` | reads, writes, watches (`notify`, debounced), streaming URLs with ranges, `localPath` for sidecars with `fs.direct` (ADR-64) | L2 |
 | `process`, `pty` | allowed executables (`tokio::process`), PTYs (`portable-pty`) | L2 |
 | `http` | requests for sprouts (`reqwest`), per-host approval, cookie jars | L2 |
 | `secrets` | OS keychain (`keyring`), names namespaced per sprout and field | L2 |
 | `jobs` | background work with progress and cancel, shown in the status bar | L2 |
-| `streams` | binary streams between sidecars and views | L2 |
+| `streams` | binary streams from sidecars to views: stream tokens, a bounded buffer per stream, `write` waits when it's full (ADR-65) | L2 |
 | `mcp` | the MCP router: tool registry from manifests, allowed agents per field, activity log, socket server for `croft mcp` | L2 |
 | `keymap`, `menus` | bindings per field, switchers, menu model rebuilt on focus | L2 |
 | `companions`, `integrations` | companion rail state, integration availability | L2 |
