@@ -15,7 +15,7 @@ Source: Performance › Budgets, Where the cost is; Requirements NFR-1 to NFR-4;
 
 ## Results
 
-macOS 15 on the author's machine (Apple silicon, release build, other apps running):
+macOS on one Apple-silicon machine (release build, other apps running):
 
 | Budget | Measured | Budget | |
 |---|---|---|---|
