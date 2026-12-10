@@ -4252,6 +4252,7 @@ name = "sprout-cli"
 version = "0.1.1"
 dependencies = [
  "axum",
+ "base64 0.22.1",
  "clap",
  "croft-protocol",
  "futures-util",

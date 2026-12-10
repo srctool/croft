@@ -20,6 +20,8 @@ export interface ShellConfig {
   manifest: FakeManifest;
   /** Seed files of the demo project (text), from the sprout's `dev/project/` folder. */
   files: Record<string, string>;
+  /** Seed binary files (images, video) as base64, from the same folder. */
+  binaryFiles?: Record<string, string>;
   storagePath: string;
   cachePath: string;
   /** Where the view is served, for example `/sprout/views/index.html`. */
@@ -90,6 +92,7 @@ export async function startShell(root: HTMLElement, config: ShellConfig): Promis
   const host = new FakeHost({
     manifest: config.manifest,
     files: config.files,
+    ...(config.binaryFiles ? { binaryFiles: config.binaryFiles } : {}),
     storagePath: config.storagePath,
     cachePath: config.cachePath,
     locale: navigator.language,

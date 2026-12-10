@@ -51,6 +51,8 @@ export interface FakeHostOptions {
   project?: { id: string; name: string };
   /** Seeds the project: path inside the project to text content. */
   files?: Record<string, string>;
+  /** Seeds binary files (images, video): path inside the project to base64. */
+  binaryFiles?: Record<string, string>;
   settings?: Record<string, unknown>;
   locale?: string;
   theme?: Record<string, string>;
@@ -110,8 +112,8 @@ function unavailable(what: string): RpcError {
 /**
  * An in-memory plugin API (ADR-44, FR-40): enough of every namespace for a sprout author to
  * build and test views and sidecars without Croft, with the manifest's permissions
- * enforced. It models nothing the OS does: `process`, `terminal`, `http`, `tools` and
- * `streams` answer `-32004` once permission is granted.
+ * enforced. It models nothing the OS does: `process`, `terminal`, `http` and `tools` answer
+ * `-32004` once permission is granted.
  */
 export class FakeHost {
   readonly manifest: FakeManifest;
@@ -127,6 +129,7 @@ export class FakeHost {
     { title: string; fraction?: number; message?: string; done: boolean; error?: string }
   >();
   readonly progress = new Map<string, Record<string, unknown>>();
+  readonly streams = new Map<string, { kind: string; chunks: Uint8Array[]; closed: boolean }>();
   readonly switchers = new Map<string, { items: unknown[]; current?: string }>();
   readonly companions = new Set<string>();
   badge: { count?: number; dot?: boolean } = {};
@@ -155,6 +158,9 @@ export class FakeHost {
     for (const [path, content] of Object.entries(options.files ?? {})) {
       this.fs.write(`${this.project.id}/${path}`, textEncoder.encode(content), true);
     }
+    for (const [path, content] of Object.entries(options.binaryFiles ?? {})) {
+      this.fs.write(`${this.project.id}/${path}`, fromBase64(content), true);
+    }
     this.#permissions = new Set(options.manifest.permissions);
     // The sidecar runs a sprout's declared commands; without one, the view does. A half that
     // calls `commands.register` for the same id takes it over.
@@ -169,6 +175,25 @@ export class FakeHost {
       confirm: [...(options.answers?.confirm ?? [])],
     };
     this.#handlers = this.#buildHandlers();
+  }
+
+  /** The bytes written to a stream so far, or `undefined` for an unknown id. */
+  streamBytes(streamId: string): Uint8Array | undefined {
+    const stream = this.streams.get(streamId);
+    if (!stream) return undefined;
+    const bytes = new Uint8Array(stream.chunks.reduce((sum, chunk) => sum + chunk.length, 0));
+    let offset = 0;
+    for (const chunk of stream.chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.length;
+    }
+    return bytes;
+  }
+
+  #openStream(params: Record<string, unknown>) {
+    const stream = this.streams.get(str(params, "streamId"));
+    if (!stream || stream.closed) throw invalid("`streamId` is not an open stream");
+    return stream;
   }
 
   /** Connects one half of the sprout; `name` is "view" or "sidecar". */
@@ -566,14 +591,27 @@ export class FakeHost {
         return null;
       },
 
-      "streams.open": () => {
-        throw unavailable("binary streams");
+      // The schema defines how a sidecar fills a stream, not how a view reads it, so the fake
+      // host only keeps the bytes; tests read them through `streams` and `streamBytes`.
+      "streams.open": (_context, params) => {
+        const streamId = `st${this.#nextId++}`;
+        this.streams.set(streamId, { kind: str(params, "kind"), chunks: [], closed: false });
+        return { streamId };
       },
-      "streams.write": () => {
-        throw unavailable("binary streams");
+      "streams.write": (_context, params) => {
+        const stream = this.#openStream(params);
+        let chunk: Uint8Array;
+        try {
+          chunk = fromBase64(str(params, "data"));
+        } catch {
+          throw invalid("`data` must be base64");
+        }
+        stream.chunks.push(chunk);
+        return null;
       },
-      "streams.close": () => {
-        throw unavailable("binary streams");
+      "streams.close": (_context, params) => {
+        this.#openStream(params).closed = true;
+        return null;
       },
 
       "openers.open": () => ({ opened: false }),

@@ -38,9 +38,9 @@ runs = "background"               # background | window
 | `runs` | Means |
 |---|---|
 | **background** | Croft runs the command without showing a window (starting in the background if it isn't running), as a job; a system notification says when it's done or failed, with **Show** to open the result |
-| **window** | Croft comes to the front, in the right field, and the sprout opens the files (Open in Bale, Open in Bloom) |
+| **window** | Croft comes to the front, in the right field, and the sprout opens the files (Open in Bale, Open in Bloom), through its opener: the host hands them over with `openers.handle` (`reason: "systemAction"`), the same path as the file tree and **Open With › Croft** (ADR-67) |
 
-The command gets the selected paths as its argument. Paths outside any open project are fine: the action works on them directly, with the same permission rules as dropping files on the window (Bale may write only where it extracts or saves).
+The command gets the selected paths as its argument. Paths outside any open project are fine: the action works on them directly, with the same permission rules as dropping files on the window (Bale may write only where it extracts or saves): a hand-off grants the sprout exactly those files for the session, read or, if its opener edits, write (ADR-67).
 
 ## Per platform
 

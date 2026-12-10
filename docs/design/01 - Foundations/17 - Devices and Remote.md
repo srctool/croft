@@ -36,7 +36,7 @@ Cheap now, and breaking for every sprout if added later:
 |---|---|
 | **Core and shell** | the host is split internally into a **core** (permission broker, projects, sidecars, PTYs, file access, MCP) and a **shell** (windows, views, menus). In 1.0 both run in one process; later the shell can talk to a core on another device. |
 | **Addresses name a device** | a resource is `croft://<device>/<project>/<path>`; the local device is implied, so 1.0 sprouts never see the difference |
-| **No local assumptions in the plugin API** | a view never gets an OS path it reads by itself; it asks the host. A sidecar's paths are paths on its own device. Byte streams (files, media, terminals) go through host streams, not shared memory. |
+| **No local assumptions in the plugin API** | a view never gets an OS path it reads by itself; it asks the host. A sidecar's paths are paths on its own device: `fs.localPath` refuses a URI on another device with `-32004` (ADR-64). Byte streams (files, media, terminals) go through host streams, not shared memory; their URLs stay on the sprout's own origin and the host proxies the bytes from the other device (ADR-65). |
 | **Latency-tolerant calls** | every host call is async and cancellable; views show loading states (they already must, [Host Screens](13%20-%20Host%20Screens.md)) |
 | **Device in the permission broker** | grants are recorded per device, so "run `git` in this project" on the VPS is separate from the laptop |
 

@@ -59,7 +59,7 @@ flowchart TB
 | Need | Pick | Why |
 |---|---|---|
 | Typed calls | **`tauri-specta`** | generates TypeScript types for Rust commands and events, so the two sides can't drift |
-| Serving sprout files | a Tauri custom protocol, `sprout://<sprout-id>/…` | each sprout gets its own origin; the host sets the CSP on every response |
+| Serving sprout files | a Tauri custom protocol, `sprout://<sprout-id>/…` | each sprout gets its own origin; the host sets the CSP on every response; file and stream URLs are served on the same origin under `/.croft/stream/<token>` with Range requests, so the CSP needs no network source (ADR-65) |
 | Window chrome | Tauri's overlay title bar on macOS; custom title bar on Windows and Linux | for the project switcher ([Container](07%20-%20Container.md)) |
 
 ## Shell (TypeScript)
