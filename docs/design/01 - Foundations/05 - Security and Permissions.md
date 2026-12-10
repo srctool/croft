@@ -19,6 +19,10 @@ Anyone can publish a sprout, so a sprout is **untrusted code** by default. The h
 | `secrets` | named keys in the OS keychain, private to the sprout and to the field | `github-token` |
 | `clipboard` | read, write | Bloom's Copy Path; calls run in the shell and are logged without their content |
 | `terminal` | open an interactive terminal | a terminal sprout |
+| `system.open` | open a resource in the OS's default app (`openers.open` with `target: "system"`, ADR-67) | Bloom's Open in default app for a video it can't play; flagged as wide, asks at run time, and executable or script types always ask again |
+
+- **Host-drawn UI is consent.** Reveal, Open With and the default app chosen from the host's resource menu or picker need no permission, because the user picked them in UI the sprout can't draw or fake (ADR-67).
+- **A hand-off grants access.** A resource handed to its opener (`openers.handle`: the file tree, Open With, a drop, Finder) gives that sprout access to exactly those URIs for the session: read, plus write when the opener declares `access = "edit"` (ADR-67).
 
 - **How long a grant lasts.** Prompts at run time (a new host, an agent's `act` tool, a process outside the declared list) offer **Allow once**, **Allow for this session** and **Always allow**. Install-time permissions are "always" until the sprout is updated or uninstalled (ADR-31).
 - **Install shows the list.** The user sees every permission before installing, in plain words ("Run git, ssh and gh in this project").

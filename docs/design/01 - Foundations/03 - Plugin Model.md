@@ -196,13 +196,13 @@ Every contribution names the part it belongs to.
 
 | Point | A sprout adds | Example |
 |---|---|---|
-| **Workbench** | the layout shown when the sprout is focused, and whether the file tree shows, hides, or is replaced by the sprout's own side view | Tend: tree, editor, terminal; Graft: Changes in the tree's place |
+| **Workbench** | the layout shown when the sprout is focused, and whether the file tree shows, hides, or is replaced by the sprout's own side view; several named **layouts** if it has them, which the host turns into a switcher with keys, menu items and restore (ADR-68) | Tend: tree, editor, terminal; Graft: Changes in the tree's place; Bloom: Grid and Carousel |
 | **Dock icon** | the icon and badge in the sprout dock | Graft: count of changed files |
 | **File tree decorations** | badges and context actions on the host's file tree | Graft marks changed files |
 | **Commands** | an id, title, optional keybinding and `when` condition | `graft.commit` |
 | **Views** | a web view in an area: side, main, bottom | Graft's Changes, the editor's file tab |
 | **View types** | a main-area tab type that opens a kind of resource | `diff`, `http-request`, `test-run` |
-| **Openers** | "I can open files matching this", ranked | the editor opens `*.kt`, Pollen opens `*.http` |
+| **Openers** | "I can open files matching this", ranked, with the view that receives the file and whether it reads or edits it; the host hands the file over with `openers.handle` (ADR-67) | the editor opens `*.kt`, Pollen opens `*.http`, Bloom's `viewer` opens images |
 | **System actions** | items in Finder's and File Explorer's right-click menu, under one Croft submenu shown by the host; off until the user turns it on ([System Integration](16%20-%20System%20Integration.md), ADR-57) | Bale's Extract Here, Bloom's Open in Bloom |
 | **Integrations** | settings for working with another sprout through an interface; shown only when that sprout is installed and on in the field ([ADR-53](../03%20-%20Project/02%20-%20Decisions.md)) | Greenhouse › Integrations › Tend: devices as run targets |
 | **Companion views** | a view that sits beside other sprouts, opened from the companion rail at the right edge or popped out; a sprout may have only companions and no workbench (ADR-54) ([Container](07%20-%20Container.md), ADR-52) | Greenhouse's device mirror |

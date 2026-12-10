@@ -51,15 +51,16 @@ The host's milestones from the [Roadmap](../03%20-%20Project/01%20-%20Roadmap.md
 |---|---|---|
 | L2-1 | Core and shell split enforced; device in resource addresses; no local paths in views | FR-80 |
 | L2-2 | `sidecars`: spawn, framing, routing, idle stop, `keepAlive`, crash and backoff, recovery panel | FR-26, FR-12 |
-| L2-3 | `broker`: checks, grants, run-time prompts H18, project trust, audit log | FR-41, FR-42 |
-| L2-4 | First a spike: video Range playback through `sprout://…/.croft/stream/` on WKWebView, WebView2 and WebKitGTK (ADR-65; if it fails, a new decision, never loopback). Then API namespaces: commands, projects, events, fs (+ watch, stream URLs, `localPath`), process, terminal (PTY), http (+ per-host approval, cookies), secrets, ui (+ full screen), clipboard, settings, storage, lifecycle, tools, jobs, streams (+ `url`) | FR-40, FR-49 |
-| L2-5 | `resources` and openers; defaults | FR-43 |
+| L2-3 | `broker`: checks, grants, run-time prompts H18, project trust, audit log; `system.open` with the extra confirmation for executable types (ADR-67) | FR-41, FR-42 |
+| L2-4 | First a spike: video Range playback through `sprout://…/.croft/stream/` on WKWebView, WebView2 and WebKitGTK (ADR-65; if it fails, a new decision, never loopback). Then API namespaces: commands, projects, events, fs (+ watch, stream URLs, `localPath`), process, terminal (PTY), http (+ per-host approval, cookies), secrets, ui (+ full screen, resource menu, ADR-67), fs `reveal`, clipboard, settings, storage, lifecycle, tools, jobs, streams (+ `url`) | FR-40, FR-49 |
+| L2-5 | `resources` and openers; defaults; `openers.open` targets `system` and `ask` (Open With picker); `openers.handle` to the opener's view, held until `initialized`, with the grant on hand-off; opener keys `view` and `access` (ADR-67) | FR-43 |
 | L2-6 | `providers`: interface registry, versioned, calls between sprouts | FR-44 |
 | L2-7 | `mcp`: `croft mcp` shim, socket and token, tool registry, allowed agents, activity log, Agents page H22 | FR-45 |
 | L2-8 | `keymap` with switchers, Keymap page H25 | FR-46 |
 | L2-9 | `menus`: native menu on macOS, ≡ and Alt on Windows and Linux | FR-47 |
 | L2-10 | `companions` and `integrations`: rail, area, pop-out window, integrations settings | FR-48 |
 | L2-11 | Extensions of sprout interfaces; version mismatch | FR-28 |
+| L2-12 | Views and workbench layouts: `[[contributes.workbench.layouts]]`, `workbench.setLayout`, `current`, `layoutChanged`; layouts as a switcher with keys, menu items and restore per project (ADR-68) | FR-5, FR-46, FR-47 |
 
 **Done when:** a sprout is denied a permission it didn't declare; a sample sprout opens a file in the other; the fake host and the real host pass the same API contract suite.
 
