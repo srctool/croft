@@ -9,6 +9,7 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, query, state } from "lit/decorators.js";
 import { appProjects } from "./app-projects.ts";
 import { BadgeStore } from "./badges.ts";
+import { appCalls, type Calls } from "./calls.ts";
 import { appCommands } from "./commands.ts";
 import { type Core, type FieldDto, getCore } from "./core.ts";
 import type { CroftDock, DockAction } from "./dock/croft-dock.ts";
@@ -22,6 +23,7 @@ import {
 } from "./dock.ts";
 import "./dock/croft-dock.ts";
 import { neighbour } from "./dock/model.ts";
+import { createFakeCalls } from "./fake-core/calls.ts";
 import { fakeCommands } from "./fake-core/commands.ts";
 import { demoProjects } from "./fake-core/demo.ts";
 import { createFakeDock } from "./fake-core/dock.ts";
@@ -176,6 +178,7 @@ export class CroftApp extends LitElement {
   @query("croft-stage") private stage!: CroftStage;
   private lifecycle: Lifecycle = appLifecycle;
   private sproutsPort: Sprouts = appSprouts;
+  private calls: Calls = appCalls;
   /** The sprout whose parts are being configured. */
   @state() private configuring: string | null = null;
   /** Bumped when sprouts change, for the Sprouts page. */
@@ -237,7 +240,18 @@ export class CroftApp extends LitElement {
       const installed: Record<string, InstalledSprout[]> = {};
       if (!flags.has("first")) {
         this.projects = await demoProjects(this.core);
-        if (!flags.has("empty")) {
+        if (flags.has("samples")) {
+          installed.software = [
+            ["srctool.sample-notes", "Notes", "list", "preview"],
+            ["srctool.sample-clock", "Clock", "clock"],
+          ].map(([id = "", name = "", ...parts]) => ({
+            id,
+            name,
+            version: "0.0.0",
+            dev: false,
+            parts,
+          }));
+        } else if (!flags.has("empty")) {
           installed.software = ["Graft", "Pollen", "Tend"].map((name) => ({
             id: `acme.${name.toLowerCase()}`,
             name,
@@ -249,13 +263,19 @@ export class CroftApp extends LitElement {
       } else this.projects = createFakeProjects();
       this.installer = createFakeInstaller(installed);
       this.lifecycle = createFakeLifecycle(
-        { "acme.tend": { hooks: false }, "acme.pollen": { fileTree: "hide" } },
+        {
+          "acme.tend": { hooks: false },
+          "acme.pollen": { fileTree: "hide" },
+          "srctool.sample-notes": { folder: "sample-notes" },
+          "srctool.sample-clock": { folder: "sample-clock", scope: "field" },
+        },
         600,
         (field, sprout) => installed[field]?.find((s) => s.id === sprout)?.parts ?? [],
       );
       const fakeDock = createFakeDock(installed);
       this.dockPort = fakeDock;
       this.sproutsPort = createFakeSprouts(installed, () => fakeDock.changed());
+      this.calls = createFakeCalls();
       Object.assign(window, {
         croftInstaller: this.installer,
         croftBadges: this.badges,
@@ -642,7 +662,11 @@ export class CroftApp extends LitElement {
       aria-label="Workbench"
       ?data-sprout=${this.showingSprout}
     >
-      <croft-stage ?hidden=${!this.showingSprout}></croft-stage>
+      <croft-stage
+        ?hidden=${!this.showingSprout}
+        .calls=${this.calls}
+        .activeProject=${this.projectsState.active}
+      ></croft-stage>
       ${
         this.takeover
           ? this.onboardingFlow()

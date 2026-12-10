@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright (C) 2026 Croft contributors -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clock</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Clock</h1>
+      <p>Now <time id="now"></time></p>
+      <output id="elapsed" aria-label="Stopwatch">00:00.0</output>
+      <div class="row">
+        <button type="button" id="start">Start</button>
+        <button type="button" id="lap">Lap</button>
+        <button type="button" id="reset">Reset</button>
+      </div>
+      <ol id="laps" aria-label="Laps"></ol>
+    </main>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

@@ -9,7 +9,8 @@
 
 import { css, html, LitElement } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import type { FrameTarget } from "../frames/bridge.ts";
+import type { Calls } from "../calls.ts";
+import type { BridgedMessage, FrameTarget } from "../frames/bridge.ts";
 import { FrameHost } from "../frames/host.ts";
 import type { Opening, ViewInfo } from "../lifecycle.ts";
 import type { Saved, Stage } from "./controller.ts";
@@ -31,7 +32,12 @@ interface Frame {
 interface Mounted {
   readonly box: HTMLElement;
   readonly sprout: string;
+  readonly field: string;
+  /** The instance's project; `null` for state that follows the field. */
+  readonly project: string | null;
   readonly frames: Frame[];
+  /** The topics each view listens to. */
+  readonly topics: Map<FrameTarget, Set<string>>;
   /** The state it was opened with, so a view that never started keeps it. */
   readonly state: Record<string, unknown>;
   shown: boolean;
@@ -117,8 +123,13 @@ export class CroftStage extends LitElement implements Stage {
     }
   `;
 
-  /** The field's id, for `initialize`; kept per instance when its views are made. */
   @property({ attribute: false }) device = "local";
+  /** The project on screen, for views whose state follows the field. */
+  @property({ attribute: false }) activeProject: string | null = null;
+  /** Answers what views ask of the host. */
+  @property({ attribute: false }) calls: Calls = async () => {
+    throw { code: METHOD_NOT_FOUND, message: "Not available yet" };
+  };
 
   private readonly mounted = new Map<string, Mounted>();
   private host_: FrameHost | null = null;
@@ -126,12 +137,40 @@ export class CroftStage extends LitElement implements Stage {
   private get frameHost(): FrameHost {
     this.host_ ??= new FrameHost({
       themeFrom: this,
-      // The plugin API is served from L2; a view that asks is told so.
-      handler: () => {
-        throw { code: METHOD_NOT_FOUND, message: "Not available yet" };
-      },
+      handler: (call) => this.answer(call),
     });
     return this.host_;
+  }
+
+  /**
+   * A view's call. Events travel only between the views of one sprout instance until the host
+   * serves them (L2); everything else goes to the core.
+   */
+  private answer({ frame, sproutId, message }: BridgedMessage): unknown {
+    const mounted = [...this.mounted.values()].find((m) =>
+      m.frames.some((f) => f.target === frame),
+    );
+    if (!mounted) throw { code: METHOD_NOT_FOUND, message: "Not available yet" };
+    const { method, params } = message as { method: string; params?: unknown };
+    const { topic, payload } = (params ?? {}) as { topic?: string; payload?: unknown };
+    if (method === "events.subscribe" && topic) {
+      const topics = mounted.topics.get(frame) ?? new Set<string>();
+      mounted.topics.set(frame, topics.add(topic));
+      return null;
+    }
+    if (method === "events.publish" && topic?.startsWith(`${sproutId}.`)) {
+      for (const [target, topics] of mounted.topics) {
+        if (target !== frame && topics.has(topic)) {
+          target.post({ jsonrpc: "2.0", method: "events.event", params: { topic, payload } });
+        }
+      }
+      return null;
+    }
+    return this.calls(
+      { field: mounted.field, project: mounted.project ?? this.activeProject, sprout: sproutId },
+      method,
+      params,
+    );
   }
 
   /** Tells the views the field's look changed. */
@@ -169,7 +208,20 @@ export class CroftStage extends LitElement implements Stage {
 
     const state = parseState(opening.state);
     const started = performance.now();
-    const frames = opening.views.map((view): Frame => {
+    const frames: Frame[] = [];
+    // Listed before its frames start, so a view's first call finds it.
+    const mounted: Mounted = {
+      box,
+      sprout,
+      field,
+      project: opening.instance.project,
+      frames,
+      topics: new Map(),
+      state,
+      shown: false,
+    };
+    this.mounted.set(key, mounted);
+    for (const view of opening.views) {
       const { frame, target } = this.frameHost.create(
         {
           sproutId: sprout,
@@ -179,15 +231,13 @@ export class CroftStage extends LitElement implements Stage {
         },
         areas[view.area],
       );
-      return {
+      frames.push({
         view,
         target,
         element: frame,
         ready: this.start(frame, target, opening, field, state[view.id]),
-      };
-    });
-    const mounted: Mounted = { box, sprout, frames, state, shown: false };
-    this.mounted.set(key, mounted);
+      });
+    }
     box.append(note);
     if (!frames.length) return;
     void Promise.all(frames.map((frame) => frame.ready)).then(() => {

@@ -33,7 +33,7 @@ pub fn respond(
     let Ok(sprout) = Sprouts::new(paths.clone()).get(&target.id) else {
         return Served::not_found();
     };
-    serve::serve(&sprout.dir, &target.path, if_none_match)
+    serve::serve(&target.id, &sprout.dir, &target.path, if_none_match)
 }
 
 /// The Tauri handler: `register_uri_scheme_protocol("sprout", ...)`.

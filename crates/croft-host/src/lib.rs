@@ -6,6 +6,7 @@
 //! The shell talks to the core only through the commands and events collected here (ADR-58), and
 //! `tauri-specta` generates their TypeScript types so the two sides cannot drift.
 
+mod calls_cmd;
 mod commands_cmd;
 mod dock_cmd;
 mod fields_cmd;
@@ -137,6 +138,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             manage_cmd::sprouts_page,
             manage_cmd::sprouts_parts,
             manage_cmd::sprouts_set_parts,
+            calls_cmd::sprout_call,
         ])
         .events(collect_events![
             notifications_cmd::NotificationsChanged,

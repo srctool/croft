@@ -54,6 +54,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @srctool/croft-shell exec playwright install --with-deps chromium webkit
+      # The browser tests run the sample sprouts, which carry a built copy of the view SDK.
+      - run: pnpm --filter @srctool/sprout --filter "./sprouts/*" build
       - run: pnpm --filter @srctool/croft-shell e2e
 
   # NFR-9: the app starts on all three OSes. Launches the debug build with --smoke; it exits 0

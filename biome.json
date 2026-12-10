@@ -8,6 +8,7 @@
       "!**/dist",
       "!**/node_modules",
       "!**/gen",
+      "!sprouts/*/views/sdk",
       "!**/test-results",
       "!**/playwright-report",
       "!packages/shell/src/bindings.ts",
