@@ -126,7 +126,7 @@ fn fr1_a_folder_with_a_manifest_installs_in_dev_mode() {
     fs::create_dir_all(folder.join("views")).unwrap();
     fs::write(
         folder.join("sprout.toml"),
-        manifest("acme.mine", "0.1.0", "^0.1", false),
+        manifest("acme.mine", "0.1.0", "^0.2", false),
     )
     .unwrap();
     fs::write(folder.join("views/index.html"), "<!doctype html>").unwrap();

@@ -111,6 +111,17 @@ pub fn plain_permissions(permissions: &Value) -> Vec<String> {
             words.push(format!("{verb} {}", place(&scope)));
         }
     }
+    if !list(permissions.get("fs").and_then(|fs| fs.get("direct"))).is_empty() {
+        words.push("Its helper reads this project's files directly".to_string());
+    }
+    if permissions
+        .get("system")
+        .and_then(|system| system.get("open"))
+        .and_then(Value::as_bool)
+        == Some(true)
+    {
+        words.push("Open files in your computer's default apps".to_string());
+    }
     let programs = list(permissions.get("process"));
     if !programs.is_empty() {
         words.push(format!("Run these programs: {}", programs.join(", ")));

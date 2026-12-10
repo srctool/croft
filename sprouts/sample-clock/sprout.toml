@@ -3,7 +3,7 @@
 id = "srctool.sample-clock"
 name = "Clock"
 version = "0.0.0"
-api = "^0.1"
+api = "^0.2"
 license = "Apache-2.0"
 icon = "icon.svg"
 

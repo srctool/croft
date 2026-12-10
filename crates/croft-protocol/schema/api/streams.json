@@ -2,11 +2,12 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://croft.srctool.dev/schema/api/v0/streams.json",
   "title": "streams",
-  "description": "Binary data between a sidecar and a view. In v0 chunks are base64 text; a binary side channel for video rates (FR-49) comes with L2-4.",
+  "description": "Binary data from a sidecar to a view. A sidecar opens a stream and writes base64 chunks; the view reads the body of the URL from streams.url as it arrives. The host keeps a bounded buffer per stream (for example 1 MiB) and the reply to streams.write waits while it is full, so a fast sidecar slows down instead of filling memory (ADR-65). A binary side channel for video rates (FR-49) comes with L2-4 or L7.",
   "x-methods": {
     "streams.open": { "kind": "request", "direction": "sprout-to-host", "params": "StreamsOpenParams", "result": "StreamsOpenResult" },
     "streams.write": { "kind": "request", "direction": "sprout-to-host", "params": "StreamsWriteParams", "result": "Null" },
-    "streams.close": { "kind": "request", "direction": "sprout-to-host", "params": "StreamsIdParams", "result": "Null" }
+    "streams.close": { "kind": "request", "direction": "sprout-to-host", "params": "StreamsIdParams", "result": "Null" },
+    "streams.url": { "kind": "request", "direction": "sprout-to-host", "params": "StreamsIdParams", "result": "StreamsUrlResult" }
   },
   "definitions": {
     "StreamsIdParams": {
@@ -23,6 +24,11 @@
       "type": "object",
       "required": ["streamId"],
       "properties": { "streamId": { "type": "string", "minLength": 1 } }
+    },
+    "StreamsUrlResult": {
+      "type": "object",
+      "required": ["url"],
+      "properties": { "url": { "description": "A URL on the sprout's own origin (sprout://<id>/.croft/stream/<token>) whose body is the stream's bytes as they arrive. The token is unguessable, tied to the sprout and expires.", "type": "string" } }
     },
     "StreamsWriteParams": {
       "type": "object",

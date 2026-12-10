@@ -44,7 +44,7 @@ impl World {
         fs::write(
             folder.join("sprout.toml"),
             format!(
-                "id = \"{id}\"\nname = \"{name}\"\nversion = \"1.0.0\"\napi = \"^0.1\"\n\
+                "id = \"{id}\"\nname = \"{name}\"\nversion = \"1.0.0\"\napi = \"^0.2\"\n\
                  license = \"Apache-2.0\"\n{extra}"
             ),
         )

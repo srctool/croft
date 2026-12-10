@@ -86,6 +86,52 @@ encoding: Encoding
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "ClipboardItem".
+ */
+export interface ClipboardItem {
+/**
+ * The content: text for text types.
+ */
+data: string
+/**
+ * A MIME type; text/plain at first.
+ */
+type: string
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "ClipboardReadParams".
+ */
+export interface ClipboardReadParams {
+/**
+ * The MIME types wanted, in order of preference.
+ * 
+ * @minItems 1
+ */
+types: [string, ...(string)[]]
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "ClipboardReadResult".
+ */
+export interface ClipboardReadResult {
+/**
+ * The content for the wanted types that the clipboard holds; empty when none.
+ */
+items: ClipboardItem[]
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "ClipboardWriteParams".
+ */
+export interface ClipboardWriteParams {
+/**
+ * @minItems 1
+ */
+items: [ClipboardItem, ...(ClipboardItem)[]]
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "CommandsExecuteParams".
  */
 export interface CommandsExecuteParams {
@@ -203,6 +249,18 @@ export interface FsListResult {
 entries: FsEntry[]
 }
 /**
+ * For sidecars only: a view that calls fs.localPath gets -32000. Needs the fs.direct permission. The path is on the sidecar's own device; a URI that names another device gets -32004 (ADR-64).
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "FsLocalPathResult".
+ */
+export interface FsLocalPathResult {
+/**
+ * An OS path on the sidecar's own device.
+ */
+path: string
+}
+/**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "FsReadParams".
  */
@@ -266,7 +324,7 @@ size: number
  */
 export interface FsStreamUrlResult {
 /**
- * An http(s) URL the view can use in a media element; supports Range requests.
+ * A URL on the sprout's own origin (sprout://<id>/.croft/stream/<token>) for a media element or fetch; supports Range requests. The token is unguessable, tied to the sprout and expires.
  */
 url: string
 }
@@ -445,11 +503,50 @@ isError?: boolean
 output: Json
 }
 /**
+ * The host asks the sprout chosen as opener to show these resources. It activates and focuses the sprout, applies the layout, holds the request until the sprout's initialized, and sends it to the view the opener names (ADR-67).
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "OpenersHandleParams".
+ */
+export interface OpenersHandleParams {
+/**
+ * The workbench layout to apply first (ADR-68).
+ */
+layoutId?: string
+/**
+ * The id of the opener the manifest declares.
+ */
+openerId: string
+reason: ("open" | "systemAction" | "drop")
+/**
+ * @minItems 1
+ */
+uris: [Uri, ...(Uri)[]]
+/**
+ * The view that receives it, from the opener's view key.
+ */
+viewId?: string
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "OpenersHandleResult".
+ */
+export interface OpenersHandleResult {
+/**
+ * false makes the host try the next opener and show a notice.
+ */
+handled: boolean
+}
+/**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "OpenersOpenParams".
  */
 export interface OpenersOpenParams {
 preferSprout?: SproutId
+/**
+ * sprout (the default): the sprout that is the opener. system: the OS's default app; needs the system.open permission, and executable and script types always ask again. ask: the host's Open With picker.
+ */
+target?: ("sprout" | "system" | "ask")
 uri: Uri
 }
 /**
@@ -734,6 +831,17 @@ value: Json
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "SidecarCallParams".
+ */
+export interface SidecarCallParams {
+/**
+ * The sidecar method, a name the sprout chooses.
+ */
+method: string
+params?: Json
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "StoragePathResult".
  */
 export interface StoragePathResult {
@@ -770,6 +878,16 @@ kind: string
  */
 export interface StreamsOpenResult {
 streamId: string
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "StreamsUrlResult".
+ */
+export interface StreamsUrlResult {
+/**
+ * A URL on the sprout's own origin (sprout://<id>/.croft/stream/<token>) whose body is the stream's bytes as they arrive. The token is unguessable, tied to the sprout and expires.
+ */
+url: string
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
@@ -906,6 +1024,15 @@ export interface UiConfirmResult {
 confirmed: boolean
 }
 /**
+ * The host tells the view that full screen began or ended, including when the user left it with Esc.
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "UiFullScreenChangedParams".
+ */
+export interface UiFullScreenChangedParams {
+on: boolean
+}
+/**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "UiInputParams".
  */
@@ -980,6 +1107,57 @@ ids: (string[] | null)
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "UiResourceMenuItem".
+ */
+export interface UiResourceMenuItem {
+disabled?: boolean
+id: string
+label: string
+}
+/**
+ * Opens the host's resource menu at a point: the sprout's own items, then one standard section the same in every sprout (Reveal, Open With, Copy Path), which runs in the host. A click in host-drawn UI is the user's consent, so the standard items need no extra permission (ADR-67).
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "UiResourceMenuParams".
+ */
+export interface UiResourceMenuParams {
+/**
+ * Where to open the menu, in CSS pixels of the view.
+ */
+at: {
+x: number
+y: number
+}
+/**
+ * The sprout's own items, shown above the standard section.
+ */
+items: UiResourceMenuItem[]
+/**
+ * @minItems 1
+ */
+uris: [Uri, ...(Uri)[]]
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "UiResourceMenuResult".
+ */
+export interface UiResourceMenuResult {
+/**
+ * The id of the sprout's own item the user chose; left out when the user chose a standard item or dismissed the menu.
+ */
+chosen?: string
+}
+/**
+ * Asks the host to enter or leave full screen for this view. Only the focused, visible view may call it; otherwise -32000. The host decides what full screen means on each platform (the window on desktop, hiding the bottom bar on a phone) and draws the way out (Esc and an 'Esc to exit' hint). No permission is needed.
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "UiSetFullScreenParams".
+ */
+export interface UiSetFullScreenParams {
+on: boolean
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "UiStatusItemParams".
  */
 export interface UiStatusItemParams {
@@ -991,6 +1169,29 @@ hidden?: boolean
 id: string
 text?: string
 tooltip?: string
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "WorkbenchCurrentResult".
+ */
+export interface WorkbenchCurrentResult {
+layoutId: string
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "WorkbenchLayoutChangedParams".
+ */
+export interface WorkbenchLayoutChangedParams {
+layoutId: string
+params?: Json
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "WorkbenchSetLayoutParams".
+ */
+export interface WorkbenchSetLayoutParams {
+layoutId: string
+params?: Json
 }
 
 /** Whether a method expects an answer. */
@@ -1013,6 +1214,8 @@ export interface MethodInfo {
 export const METHODS = {
   "$/cancelRequest": { kind: "notification", direction: "both", params: "ProtocolCancelParams" },
   "$/progress": { kind: "notification", direction: "both", params: "ProtocolProgressParams" },
+  "clipboard.read": { kind: "request", direction: "sproutToHost", params: "ClipboardReadParams", result: "ClipboardReadResult" },
+  "clipboard.write": { kind: "request", direction: "sproutToHost", params: "ClipboardWriteParams", result: "Null" },
   "commands.execute": { kind: "request", direction: "both", params: "CommandsExecuteParams", result: "Json" },
   "commands.register": { kind: "request", direction: "sproutToHost", params: "CommandsRegisterParams", result: "Null" },
   "companions.hide": { kind: "request", direction: "sproutToHost", params: "CompanionsViewParams", result: "Null" },
@@ -1025,9 +1228,11 @@ export const METHODS = {
   "fs.changed": { kind: "notification", direction: "hostToSprout", params: "FsChangedParams" },
   "fs.delete": { kind: "request", direction: "sproutToHost", params: "FsUriParams", result: "Null" },
   "fs.list": { kind: "request", direction: "sproutToHost", params: "FsUriParams", result: "FsListResult" },
+  "fs.localPath": { kind: "request", direction: "sproutToHost", params: "FsUriParams", result: "FsLocalPathResult" },
   "fs.read": { kind: "request", direction: "sproutToHost", params: "FsReadParams", result: "FsReadResult" },
   "fs.rename": { kind: "request", direction: "sproutToHost", params: "FsRenameParams", result: "Null" },
   "fs.rescan": { kind: "notification", direction: "hostToSprout", params: "FsRescanParams" },
+  "fs.reveal": { kind: "request", direction: "sproutToHost", params: "FsUriParams", result: "Null" },
   "fs.stat": { kind: "request", direction: "sproutToHost", params: "FsUriParams", result: "FsStat" },
   "fs.streamUrl": { kind: "request", direction: "sproutToHost", params: "FsUriParams", result: "FsStreamUrlResult" },
   "fs.unwatch": { kind: "request", direction: "sproutToHost", params: "FsUnwatchParams", result: "Null" },
@@ -1048,6 +1253,7 @@ export const METHODS = {
   "lifecycle.saveState": { kind: "request", direction: "hostToSprout", result: "LifecycleSaveStateResult" },
   "lifecycle.shown": { kind: "notification", direction: "hostToSprout" },
   "mcp.call": { kind: "request", direction: "hostToSprout", params: "McpCallParams", result: "McpCallResult" },
+  "openers.handle": { kind: "request", direction: "hostToSprout", params: "OpenersHandleParams", result: "OpenersHandleResult" },
   "openers.open": { kind: "request", direction: "sproutToHost", params: "OpenersOpenParams", result: "OpenersOpenResult" },
   "process.exit": { kind: "notification", direction: "hostToSprout", params: "ProcessExitParams" },
   "process.kill": { kind: "request", direction: "sproutToHost", params: "ProcessKillParams", result: "Null" },
@@ -1068,11 +1274,13 @@ export const METHODS = {
   "settings.changed": { kind: "notification", direction: "hostToSprout", params: "SettingsChangedParams" },
   "settings.get": { kind: "request", direction: "sproutToHost", params: "SettingsGetParams", result: "SettingsGetResult" },
   "shutdown": { kind: "request", direction: "hostToSprout", result: "Null" },
+  "sidecar.call": { kind: "request", direction: "sproutToHost", params: "SidecarCallParams", result: "Json" },
   "storage.cachePath": { kind: "request", direction: "sproutToHost", result: "StoragePathResult" },
   "storage.path": { kind: "request", direction: "sproutToHost", result: "StoragePathResult" },
   "storage.usage": { kind: "request", direction: "sproutToHost", result: "StorageUsageResult" },
   "streams.close": { kind: "request", direction: "sproutToHost", params: "StreamsIdParams", result: "Null" },
   "streams.open": { kind: "request", direction: "sproutToHost", params: "StreamsOpenParams", result: "StreamsOpenResult" },
+  "streams.url": { kind: "request", direction: "sproutToHost", params: "StreamsIdParams", result: "StreamsUrlResult" },
   "streams.write": { kind: "request", direction: "sproutToHost", params: "StreamsWriteParams", result: "Null" },
   "switchers.selected": { kind: "notification", direction: "hostToSprout", params: "SwitchersSetCurrentParams" },
   "switchers.setCurrent": { kind: "request", direction: "sproutToHost", params: "SwitchersSetCurrentParams", result: "Null" },
@@ -1086,11 +1294,17 @@ export const METHODS = {
   "tools.ensure": { kind: "request", direction: "sproutToHost", params: "ToolsEnsureParams", result: "ToolsEnsureResult" },
   "ui.badge": { kind: "request", direction: "sproutToHost", params: "UiBadgeParams", result: "Null" },
   "ui.confirm": { kind: "request", direction: "sproutToHost", params: "UiConfirmParams", result: "UiConfirmResult" },
+  "ui.fullScreenChanged": { kind: "notification", direction: "hostToSprout", params: "UiFullScreenChangedParams" },
   "ui.input": { kind: "request", direction: "sproutToHost", params: "UiInputParams", result: "UiInputResult" },
   "ui.notify": { kind: "request", direction: "sproutToHost", params: "UiNotifyParams", result: "Null" },
   "ui.progress": { kind: "request", direction: "sproutToHost", params: "UiProgressParams", result: "Null" },
   "ui.quickPick": { kind: "request", direction: "sproutToHost", params: "UiQuickPickParams", result: "UiQuickPickResult" },
+  "ui.resourceMenu": { kind: "request", direction: "sproutToHost", params: "UiResourceMenuParams", result: "UiResourceMenuResult" },
+  "ui.setFullScreen": { kind: "request", direction: "sproutToHost", params: "UiSetFullScreenParams", result: "Null" },
   "ui.statusItem": { kind: "request", direction: "sproutToHost", params: "UiStatusItemParams", result: "Null" },
+  "workbench.current": { kind: "request", direction: "sproutToHost", result: "WorkbenchCurrentResult" },
+  "workbench.layoutChanged": { kind: "notification", direction: "hostToSprout", params: "WorkbenchLayoutChangedParams" },
+  "workbench.setLayout": { kind: "request", direction: "sproutToHost", params: "WorkbenchSetLayoutParams", result: "Null" },
 } as const satisfies Record<string, MethodInfo>;
 
 /** The name of any method of the plugin API. */
@@ -1100,6 +1314,8 @@ export type MethodName = keyof typeof METHODS;
 export interface MethodTypes {
   "$/cancelRequest": { params: ProtocolCancelParams; result: undefined };
   "$/progress": { params: ProtocolProgressParams; result: undefined };
+  "clipboard.read": { params: ClipboardReadParams; result: ClipboardReadResult };
+  "clipboard.write": { params: ClipboardWriteParams; result: Null };
   "commands.execute": { params: CommandsExecuteParams; result: Json };
   "commands.register": { params: CommandsRegisterParams; result: Null };
   "companions.hide": { params: CompanionsViewParams; result: Null };
@@ -1112,9 +1328,11 @@ export interface MethodTypes {
   "fs.changed": { params: FsChangedParams; result: undefined };
   "fs.delete": { params: FsUriParams; result: Null };
   "fs.list": { params: FsUriParams; result: FsListResult };
+  "fs.localPath": { params: FsUriParams; result: FsLocalPathResult };
   "fs.read": { params: FsReadParams; result: FsReadResult };
   "fs.rename": { params: FsRenameParams; result: Null };
   "fs.rescan": { params: FsRescanParams; result: undefined };
+  "fs.reveal": { params: FsUriParams; result: Null };
   "fs.stat": { params: FsUriParams; result: FsStat };
   "fs.streamUrl": { params: FsUriParams; result: FsStreamUrlResult };
   "fs.unwatch": { params: FsUnwatchParams; result: Null };
@@ -1135,6 +1353,7 @@ export interface MethodTypes {
   "lifecycle.saveState": { params: undefined; result: LifecycleSaveStateResult };
   "lifecycle.shown": { params: undefined; result: undefined };
   "mcp.call": { params: McpCallParams; result: McpCallResult };
+  "openers.handle": { params: OpenersHandleParams; result: OpenersHandleResult };
   "openers.open": { params: OpenersOpenParams; result: OpenersOpenResult };
   "process.exit": { params: ProcessExitParams; result: undefined };
   "process.kill": { params: ProcessKillParams; result: Null };
@@ -1155,11 +1374,13 @@ export interface MethodTypes {
   "settings.changed": { params: SettingsChangedParams; result: undefined };
   "settings.get": { params: SettingsGetParams; result: SettingsGetResult };
   "shutdown": { params: undefined; result: Null };
+  "sidecar.call": { params: SidecarCallParams; result: Json };
   "storage.cachePath": { params: undefined; result: StoragePathResult };
   "storage.path": { params: undefined; result: StoragePathResult };
   "storage.usage": { params: undefined; result: StorageUsageResult };
   "streams.close": { params: StreamsIdParams; result: Null };
   "streams.open": { params: StreamsOpenParams; result: StreamsOpenResult };
+  "streams.url": { params: StreamsIdParams; result: StreamsUrlResult };
   "streams.write": { params: StreamsWriteParams; result: Null };
   "switchers.selected": { params: SwitchersSetCurrentParams; result: undefined };
   "switchers.setCurrent": { params: SwitchersSetCurrentParams; result: Null };
@@ -1173,11 +1394,17 @@ export interface MethodTypes {
   "tools.ensure": { params: ToolsEnsureParams; result: ToolsEnsureResult };
   "ui.badge": { params: UiBadgeParams; result: Null };
   "ui.confirm": { params: UiConfirmParams; result: UiConfirmResult };
+  "ui.fullScreenChanged": { params: UiFullScreenChangedParams; result: undefined };
   "ui.input": { params: UiInputParams; result: UiInputResult };
   "ui.notify": { params: UiNotifyParams; result: Null };
   "ui.progress": { params: UiProgressParams; result: Null };
   "ui.quickPick": { params: UiQuickPickParams; result: UiQuickPickResult };
+  "ui.resourceMenu": { params: UiResourceMenuParams; result: UiResourceMenuResult };
+  "ui.setFullScreen": { params: UiSetFullScreenParams; result: Null };
   "ui.statusItem": { params: UiStatusItemParams; result: Null };
+  "workbench.current": { params: undefined; result: WorkbenchCurrentResult };
+  "workbench.layoutChanged": { params: WorkbenchLayoutChangedParams; result: undefined };
+  "workbench.setLayout": { params: WorkbenchSetLayoutParams; result: Null };
 }
 
 /** The host's own event topics and their payload types. */

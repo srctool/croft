@@ -16,7 +16,7 @@ import type { Opening, ViewInfo } from "../lifecycle.ts";
 import type { Saved, Stage } from "./controller.ts";
 
 /** The plugin API the shell speaks (`croft-protocol`). */
-const API_VERSION = "0.1.0";
+const API_VERSION = "0.2.0";
 const START_TIMEOUT_MS = 5000;
 const SAVE_TIMEOUT_MS = 2000;
 const METHOD_NOT_FOUND = -32601;
