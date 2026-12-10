@@ -64,14 +64,19 @@ function macFootprint(pid) {
   }
 }
 
-/** Linux: proportional set size, so a page shared by two processes counts half in each. */
-function linuxPss(pid) {
+/**
+ * Linux: the private part of a process (Private_Clean + Private_Dirty, "USS"), which is what
+ * macOS's footprint and Windows' private bytes also count. PSS would add a share of every
+ * shared library page (WebKitGTK's are large), so it measures something else; it's kept
+ * as `pssMb` so a log shows both.
+ */
+function linuxMemory(pid) {
   try {
     const text = readFileSync(`/proc/${pid}/smaps_rollup`, "utf8");
-    const kb = /^Pss:\s+(\d+) kB/m.exec(text);
-    return kb ? Number(kb[1]) / 1024 : 0;
+    const kb = (key) => Number(new RegExp(`^${key}:\\s+(\\d+) kB`, "m").exec(text)?.[1] ?? 0);
+    return { mb: (kb("Private_Clean") + kb("Private_Dirty")) / 1024, pssMb: kb("Pss") / 1024 };
   } catch {
-    return 0;
+    return { mb: 0, pssMb: 0 };
   }
 }
 
@@ -115,11 +120,14 @@ export function privateMemory(appPid, before = new Set()) {
       if (WEBKIT_SERVICE.test(command) && !before.has(pid)) tree.add(pid);
     }
   }
-  const measure = os === "darwin" ? macFootprint : linuxPss;
-  const processes = [...tree].map((pid) => ({
-    pid,
-    name: (rows.find(([p]) => p === pid)?.[2] ?? "").split(/\s/)[0].split("/").pop(),
-    mb: round(measure(pid)),
-  }));
+  const processes = [...tree].map((pid) => {
+    const linux = os === "darwin" ? undefined : linuxMemory(pid);
+    return {
+      pid,
+      name: (rows.find(([p]) => p === pid)?.[2] ?? "").split(/\s/)[0].split("/").pop(),
+      mb: round(linux ? linux.mb : macFootprint(pid)),
+      ...(linux ? { pssMb: round(linux.pssMb) } : {}),
+    };
+  });
   return { totalMb: round(processes.reduce((sum, p) => sum + p.mb, 0)), processes };
 }

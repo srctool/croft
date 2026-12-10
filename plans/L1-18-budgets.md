@@ -11,7 +11,7 @@ Source: Performance › Budgets, Where the cost is; Requirements NFR-1 to NFR-4;
 | NFR-1 installer under 20 MB | size of the installer a person downloads from `pnpm tauri build`: `.dmg` (macOS), the NSIS `-setup.exe` (Windows), `.deb` (Linux). Other formats are listed as informational |
 | NFR-2 cold start under 1 s | wall clock from spawning the release binary (fresh `CROFT_HOME`, so the welcome flow) to the line `croft: shell-ready`, which the shell prints once it has rendered and reached the core. 7 launches: the first is reported on its own, the budget is judged on the median of the rest |
 | NFR-3 focus, restore, project | in the shell, from the pointer-down of the click to the first frame after the sprout is shown and its views have started (focus, restore) or the project's tree is loaded (project). Real sandboxed frames of the two samples, 9 rounds, median. Run in Chromium and WebKit |
-| NFR-4 memory with no sprouts under 150 MB | **private memory** of the app and everything it runs, 5 s after the shell is ready: macOS `footprint` (phys_footprint) over the app and the WebKit services that started after it; Linux PSS from `/proc/<pid>/smaps_rollup` over the process tree; Windows `PrivateMemorySize64` over the process tree |
+| NFR-4 memory with no sprouts under 150 MB | **private memory** of the app and everything it runs, 5 s after the shell is ready: macOS `footprint` (phys_footprint) over the app and the WebKit services that started after it; Linux private memory (Private_Clean + Private_Dirty, PSS logged beside it) from `/proc/<pid>/smaps_rollup` over the process tree; Windows `PrivateMemorySize64` over the process tree |
 
 ## Results
 
