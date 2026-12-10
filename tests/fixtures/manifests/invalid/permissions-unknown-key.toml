@@ -1,9 +1,9 @@
-# expect-error: parts[0].permissions.fs.exec | unknown key `exec`. Known keys: `read`, `write`
+# expect-error: parts[0].permissions.fs.exec | unknown key `exec`. Known keys: `direct`, `read`, `write`
 # expect-error: parts[0].permissions.proces | unknown key `proces`. Did you mean `process`?
 id = "acme.bad"
 name = "Bad"
 version = "0.1.0"
-api = "^0.1"
+api = "^0.2"
 license = "MIT"
 
 [[parts]]

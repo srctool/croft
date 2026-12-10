@@ -10,6 +10,8 @@
 export type Permission =
   | "fs.read"
   | "fs.write"
+  | "fs.direct"
+  | "system.open"
   | "process"
   | "network"
   | "secrets"
@@ -23,6 +25,8 @@ const METHOD_PERMISSION: Record<string, Permission> = {
   "fs.watch": "fs.read",
   "fs.unwatch": "fs.read",
   "fs.streamUrl": "fs.read",
+  "fs.reveal": "fs.read",
+  "fs.localPath": "fs.direct",
   "fs.write": "fs.write",
   "fs.delete": "fs.write",
   "fs.rename": "fs.write",

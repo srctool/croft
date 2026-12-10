@@ -39,7 +39,9 @@
   "fs.rename": { "params": { "from": "croft://local/p1/a.txt", "to": "croft://local/p1/b.txt", "overwrite": false }, "result": null },
   "fs.watch": { "params": { "uri": "croft://local/p1/", "recursive": true }, "result": { "watchId": "w1" } },
   "fs.unwatch": { "params": { "watchId": "w1" }, "result": null },
-  "fs.streamUrl": { "params": { "uri": "croft://local/p1/clip.mp4" }, "result": { "url": "http://127.0.0.1:5100/s/abc/clip.mp4" } },
+  "fs.streamUrl": { "params": { "uri": "croft://local/p1/clip.mp4" }, "result": { "url": "sprout://srctool.bloom/.croft/stream/k3Jx9Wq2" } },
+  "fs.localPath": { "params": { "uri": "croft://local/p1/photos/a.jpg" }, "result": { "path": "/Users/a/Pictures/photos/a.jpg" } },
+  "fs.reveal": { "params": { "uri": "croft://local/p1/photos/a.jpg" }, "result": null },
   "fs.changed": { "params": { "watchId": "w1", "root": "croft://local/p1/", "paths": ["croft://local/p1/a.txt"], "kind": "modified" } },
   "fs.rescan": { "params": { "watchId": "w1", "root": "croft://local/p1/" } },
 
@@ -72,6 +74,9 @@
   "ui.confirm": { "params": { "title": "Delete", "message": "Delete 3 files?", "confirmLabel": "Delete", "destructive": true }, "result": { "confirmed": true } },
   "ui.progress": { "params": { "id": "scan", "title": "Scanning", "fraction": 0.5 }, "result": null },
   "ui.badge": { "params": { "count": 3 }, "result": null },
+  "ui.setFullScreen": { "params": { "on": true }, "result": null },
+  "ui.fullScreenChanged": { "params": { "on": false } },
+  "ui.resourceMenu": { "params": { "uris": ["croft://local/p1/a.png"], "at": { "x": 120, "y": 80 }, "items": [{ "id": "rate", "label": "Rate", "disabled": false }] }, "result": { "chosen": "rate" } },
   "ui.statusItem": { "params": { "id": "branch", "text": "main", "tooltip": "Current branch", "command": "graft.switchBranch" }, "result": null },
 
   "settings.get": { "params": { "key": "thumbnails.size" }, "result": { "value": 128 } },
@@ -93,11 +98,22 @@
   "jobs.finish": { "params": { "token": "j1" }, "result": null },
   "jobs.cancel": { "params": { "token": "j1" } },
 
+  "clipboard.write": { "params": { "items": [{ "type": "text/plain", "data": "/Users/a/Pictures/a.jpg" }] }, "result": null },
+  "clipboard.read": { "params": { "types": ["text/plain"] }, "result": { "items": [{ "type": "text/plain", "data": "hello" }] } },
+
+  "sidecar.call": { "params": { "method": "thumbnails.render", "params": { "uri": "croft://local/p1/a.jpg", "size": 256 } }, "result": { "streamId": "s1" } },
+
+  "workbench.setLayout": { "params": { "layoutId": "carousel", "params": { "selected": "croft://local/p1/a.jpg" } }, "result": null },
+  "workbench.current": { "result": { "layoutId": "grid" } },
+  "workbench.layoutChanged": { "params": { "layoutId": "grid" } },
+
   "streams.open": { "params": { "kind": "thumbnail" }, "result": { "streamId": "s1" } },
   "streams.write": { "params": { "streamId": "s1", "data": "AAEC" }, "result": null },
   "streams.close": { "params": { "streamId": "s1" }, "result": null },
+  "streams.url": { "params": { "streamId": "s1" }, "result": { "url": "sprout://srctool.bloom/.croft/stream/q8Zr4Lm1" } },
 
-  "openers.open": { "params": { "uri": "croft://local/p1/a.png", "preferSprout": "srctool.bloom" }, "result": { "opened": true, "sproutId": "srctool.bloom" } },
+  "openers.open": { "params": { "uri": "croft://local/p1/a.png", "target": "sprout", "preferSprout": "srctool.bloom" }, "result": { "opened": true, "sproutId": "srctool.bloom" } },
+  "openers.handle": { "params": { "uris": ["croft://local/p1/a.png"], "openerId": "image", "viewId": "viewer", "layoutId": "carousel", "reason": "open" }, "result": { "handled": true } },
 
   "providers.call": { "params": { "interface": "archive", "method": "list", "params": { "uri": "croft://local/p1/a.zip" } }, "result": { "entries": [] } },
   "providers.available": { "params": { "interface": "archive" }, "result": { "available": true, "version": "1.0.0" } },

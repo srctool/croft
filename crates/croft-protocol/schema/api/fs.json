@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://croft.srctool.dev/schema/api/v0/fs.json",
   "title": "fs",
-  "description": "Files by URI, scoped by permissions. delete moves to the trash. watch reports through the fs.changed and fs.rescan notifications. streamUrl supports ranges.",
+  "description": "Files by URI, scoped by permissions. delete moves to the trash. watch reports through the fs.changed and fs.rescan notifications. streamUrl returns a URL on the sprout's own origin and supports ranges (ADR-65). localPath gives a sidecar an OS path (ADR-64); reveal shows a file in Finder or File Explorer (ADR-67).",
   "x-methods": {
     "fs.read": { "kind": "request", "direction": "sprout-to-host", "params": "FsReadParams", "result": "FsReadResult" },
     "fs.write": { "kind": "request", "direction": "sprout-to-host", "params": "FsWriteParams", "result": "Null" },
@@ -13,6 +13,8 @@
     "fs.watch": { "kind": "request", "direction": "sprout-to-host", "params": "FsWatchParams", "result": "FsWatchResult" },
     "fs.unwatch": { "kind": "request", "direction": "sprout-to-host", "params": "FsUnwatchParams", "result": "Null" },
     "fs.streamUrl": { "kind": "request", "direction": "sprout-to-host", "params": "FsUriParams", "result": "FsStreamUrlResult" },
+    "fs.localPath": { "kind": "request", "direction": "sprout-to-host", "params": "FsUriParams", "result": "FsLocalPathResult" },
+    "fs.reveal": { "kind": "request", "direction": "sprout-to-host", "params": "FsUriParams", "result": "Null" },
     "fs.changed": { "kind": "notification", "direction": "host-to-sprout", "params": "FsChangedParams" },
     "fs.rescan": { "kind": "notification", "direction": "host-to-sprout", "params": "FsRescanParams" }
   },
@@ -105,7 +107,13 @@
     "FsStreamUrlResult": {
       "type": "object",
       "required": ["url"],
-      "properties": { "url": { "description": "An http(s) URL the view can use in a media element; supports Range requests.", "type": "string" } }
+      "properties": { "url": { "description": "A URL on the sprout's own origin (sprout://<id>/.croft/stream/<token>) for a media element or fetch; supports Range requests. The token is unguessable, tied to the sprout and expires.", "type": "string" } }
+    },
+    "FsLocalPathResult": {
+      "description": "For sidecars only: a view that calls fs.localPath gets -32000. Needs the fs.direct permission. The path is on the sidecar's own device; a URI that names another device gets -32004 (ADR-64).",
+      "type": "object",
+      "required": ["path"],
+      "properties": { "path": { "description": "An OS path on the sidecar's own device.", "type": "string", "minLength": 1 } }
     },
     "FsChangedParams": {
       "type": "object",

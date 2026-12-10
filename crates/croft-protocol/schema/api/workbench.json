@@ -1,0 +1,34 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/workbench.json",
+  "title": "workbench",
+  "description": "A sprout's own workbench layouts, declared in the manifest under contributes.workbench.layouts and switched by the host (ADR-68). The host shows them as a switcher (picker, next and previous, a command each, checked menu items) and remembers the current layout per project. A sprout may only change its own layouts; no permission is needed.",
+  "x-methods": {
+    "workbench.setLayout": { "kind": "request", "direction": "sprout-to-host", "params": "WorkbenchSetLayoutParams", "result": "Null" },
+    "workbench.current": { "kind": "request", "direction": "sprout-to-host", "result": "WorkbenchCurrentResult" },
+    "workbench.layoutChanged": { "kind": "notification", "direction": "host-to-sprout", "params": "WorkbenchLayoutChangedParams" }
+  },
+  "definitions": {
+    "WorkbenchSetLayoutParams": {
+      "type": "object",
+      "required": ["layoutId"],
+      "properties": {
+        "layoutId": { "type": "string", "minLength": 1 },
+        "params": { "$ref": "common.json#/definitions/Json" }
+      }
+    },
+    "WorkbenchCurrentResult": {
+      "type": "object",
+      "required": ["layoutId"],
+      "properties": { "layoutId": { "type": "string", "minLength": 1 } }
+    },
+    "WorkbenchLayoutChangedParams": {
+      "type": "object",
+      "required": ["layoutId"],
+      "properties": {
+        "layoutId": { "type": "string", "minLength": 1 },
+        "params": { "$ref": "common.json#/definitions/Json" }
+      }
+    }
+  }
+}

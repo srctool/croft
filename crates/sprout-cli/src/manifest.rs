@@ -138,7 +138,7 @@ impl DevManifest {
     }
 }
 
-/// `fs = { read = [...], write = [...] }` gives `fs.read` and `fs.write`; `process`, `network`,
+/// `fs = { read = [...], write = [...], direct = [...] }` gives `fs.read`, `fs.write` and `fs.direct`; `system = { open = true }` gives `system.open`; `process`, `network`,
 /// `secrets`, `clipboard` and `terminal` give their own names. Empty lists and `false`
 /// declare nothing.
 fn collect_permissions(declared: &Value, out: &mut BTreeSet<String>) {
@@ -149,10 +149,15 @@ fn collect_permissions(declared: &Value, out: &mut BTreeSet<String>) {
         match value {
             Value::Bool(false) => {}
             Value::Array(scopes) if scopes.is_empty() => {}
-            Value::Object(scopes) if name == "fs" => {
+            Value::Object(scopes) if name == "fs" || name == "system" => {
                 for (access, scope) in scopes {
-                    if scope.as_array().is_some_and(|list| !list.is_empty()) {
-                        out.insert(format!("fs.{access}"));
+                    let declared = match scope {
+                        Value::Array(list) => !list.is_empty(),
+                        Value::Bool(on) => *on,
+                        _ => false,
+                    };
+                    if declared {
+                        out.insert(format!("{name}.{access}"));
                     }
                 }
             }
@@ -195,7 +200,7 @@ mod tests {
 id = "srctool.sample-notes"
 name = "Notes"
 version = "0.0.0"
-api = "^0.1"
+api = "^0.2"
 license = "MIT"
 
 [sidecar]
@@ -215,7 +220,7 @@ entry = "views/index.html"
     fn us7_the_dev_manifest_reads_id_views_sidecar_and_permissions() {
         let manifest = DevManifest::parse(SAMPLE, "sprout.toml").expect("parses");
         assert_eq!(manifest.id, "srctool.sample-notes");
-        assert_eq!(manifest.api.as_deref(), Some("^0.1"));
+        assert_eq!(manifest.api.as_deref(), Some("^0.2"));
         assert_eq!(manifest.permissions, ["fs.read", "fs.write", "terminal"]);
         assert_eq!(
             manifest.views,
@@ -233,7 +238,7 @@ entry = "views/index.html"
 
     #[test]
     fn us7_permissions_are_the_union_over_the_parts() {
-        let text = "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.1\"\nlicense = \"MIT\"\n[[parts]]\nid = \"x\"\npermissions = { secrets = [\"token\"] }\n[[parts]]\nid = \"y\"\npermissions = { fs = { write = [\"project\"] } }\n";
+        let text = "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.2\"\nlicense = \"MIT\"\n[[parts]]\nid = \"x\"\npermissions = { secrets = [\"token\"] }\n[[parts]]\nid = \"y\"\npermissions = { fs = { write = [\"project\"] } }\n";
         assert_eq!(
             DevManifest::parse(text, "m").expect("parses").permissions,
             ["fs.write", "secrets"]
@@ -243,7 +248,7 @@ entry = "views/index.html"
     #[test]
     fn us7_a_sidecar_command_can_be_a_table_per_target() {
         let text = format!(
-            "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.1\"\nlicense = \"MIT\"\n[sidecar.command]\n\"{}\" = \"bin/side --flag\"\n",
+            "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.2\"\nlicense = \"MIT\"\n[sidecar.command]\n\"{}\" = \"bin/side --flag\"\n",
             current_target()
         );
         let manifest = DevManifest::parse(&text, "m").expect("parses");
@@ -269,7 +274,7 @@ entry = "views/index.html"
     #[test]
     fn us7_a_view_only_sprout_has_no_sidecar() {
         let text =
-            "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.1\"\nlicense = \"MIT\"\n";
+            "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.2\"\nlicense = \"MIT\"\n";
         let manifest = DevManifest::parse(text, "m").expect("parses");
         assert!(!manifest.sidecar);
         assert_eq!(manifest.sidecar_command, None);

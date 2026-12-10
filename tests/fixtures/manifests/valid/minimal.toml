@@ -2,7 +2,7 @@
 id = "acme.hello"
 name = "Hello"
 version = "0.1.0"
-api = "^0.1"
+api = "^0.2"
 license = "Apache-2.0"
 
 [[contributes.views]]
