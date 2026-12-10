@@ -99,7 +99,7 @@ macOS adds Start Dictation and Emoji & Symbols itself.
 | Appearance ▸ | | One Dark, One Light, Follow the System; Density ▸ Compact, Comfortable (for this field) |
 | Zoom In, Zoom Out, Actual Size | `⌘=`, `⌘-`, `⌘0` | the whole window |
 | ― | | |
-| Enter Full Screen | `⌃⌘F` | |
+| Enter Full Screen | `⌃⌘F` | the window; a sprout's own full screen (Bloom's `F`) goes through `ui.setFullScreen`, and `Esc` leaves it |
 
 ### Go
 
