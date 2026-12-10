@@ -269,7 +269,6 @@ test("FR-40 what the fake host can't model answers -32004, after the permission 
     "terminal.open",
     "http.request",
     "tools.ensure",
-    "streams.open",
     "providers.call",
   ]) {
     assert.equal(
@@ -281,6 +280,64 @@ test("FR-40 what the fake host can't model answers -32004, after the permission 
   assert.deepEqual(await host.call(view, "providers.available", { interface: "scm" }), {
     available: false,
   });
+});
+
+test("FR-40 binary seed files read back byte for byte, and fs.streamUrl serves them", async () => {
+  const host = new FakeHost({
+    manifest: manifest(["fs.read"]),
+    binaryFiles: { "img/pixel.png": "iVBORwD/" },
+  });
+  const stat = (await host.call(view, "fs.stat", { uri: `${root}img/pixel.png` })) as {
+    size: number;
+  };
+  assert.equal(stat.size, 6);
+  const { url } = (await host.call(view, "fs.streamUrl", { uri: `${root}img/pixel.png` })) as {
+    url: string;
+  };
+  assert.match(url, /^blob:/);
+});
+
+test("FR-40 streams: open, write base64 chunks, close, and the host keeps the bytes", async () => {
+  const host = new FakeHost({ manifest: manifest([]) });
+  const { streamId } = (await host.call(sidecar, "streams.open", { kind: "thumbnail" })) as {
+    streamId: string;
+  };
+  assert.ok(streamId);
+  assert.equal(await host.call(sidecar, "streams.write", { streamId, data: "AAEC" }), null);
+  assert.equal(await host.call(sidecar, "streams.write", { streamId, data: "Aw==" }), null);
+  assert.equal(host.streams.get(streamId)?.closed, false);
+  assert.equal(await host.call(sidecar, "streams.close", { streamId }), null);
+  const stream = host.streams.get(streamId);
+  assert.equal(stream?.kind, "thumbnail");
+  assert.equal(stream?.closed, true);
+  assert.deepEqual([...(host.streamBytes(streamId) ?? [])], [0, 1, 2, 3]);
+});
+
+test("FR-40 streams: ids are distinct, and a bad id, a closed stream or bad base64 is -32602", async () => {
+  const host = new FakeHost({ manifest: manifest([]) });
+  const open = async () =>
+    ((await host.call(sidecar, "streams.open", { kind: "video" })) as { streamId: string })
+      .streamId;
+  const first = await open();
+  assert.notEqual(first, await open());
+  assert.equal(
+    await code(host.call(sidecar, "streams.write", { streamId: "nope", data: "AAEC" })),
+    ErrorCode.InvalidParams,
+  );
+  assert.equal(
+    await code(host.call(sidecar, "streams.write", { streamId: first, data: "***" })),
+    ErrorCode.InvalidParams,
+  );
+  assert.equal(await code(host.call(sidecar, "streams.open", {})), ErrorCode.InvalidParams);
+  await host.call(sidecar, "streams.close", { streamId: first });
+  assert.equal(
+    await code(host.call(sidecar, "streams.write", { streamId: first, data: "AAEC" })),
+    ErrorCode.InvalidParams,
+  );
+  assert.equal(
+    await code(host.call(sidecar, "streams.close", { streamId: first })),
+    ErrorCode.InvalidParams,
+  );
 });
 
 test("FR-40 every method a sprout may call has a handler, and an unknown one is -32601", async () => {
