@@ -65,18 +65,17 @@ function macFootprint(pid) {
 }
 
 /**
- * Linux: proportional set size (PSS) from smaps_rollup, as ruled for #107: a page shared by two
- * processes counts half in each, so the app plus its WebKitGTK children sum to what they
- * really use between them. The private part (`privateMb`, Private_Clean + Private_Dirty) is
- * logged beside it, because macOS and Windows report private memory only.
+ * Linux: the private part of a process (Private_Clean + Private_Dirty) from smaps_rollup, the
+ * same basis as macOS's footprint and Windows' private bytes (user ruling on #107). PSS, which
+ * adds a share of every shared library page, is logged beside it as `pssMb` and not judged.
  */
 function linuxMemory(pid) {
   try {
     const text = readFileSync(`/proc/${pid}/smaps_rollup`, "utf8");
     const kb = (key) => Number(new RegExp(`^${key}:\\s+(\\d+) kB`, "m").exec(text)?.[1] ?? 0);
-    return { mb: kb("Pss") / 1024, privateMb: (kb("Private_Clean") + kb("Private_Dirty")) / 1024 };
+    return { mb: (kb("Private_Clean") + kb("Private_Dirty")) / 1024, pssMb: kb("Pss") / 1024 };
   } catch {
-    return { mb: 0, privateMb: 0 };
+    return { mb: 0, pssMb: 0 };
   }
 }
 
@@ -126,7 +125,7 @@ export function privateMemory(appPid, before = new Set()) {
       pid,
       name: (rows.find(([p]) => p === pid)?.[2] ?? "").split(/\s/)[0].split("/").pop(),
       mb: round(linux ? linux.mb : macFootprint(pid)),
-      ...(linux ? { privateMb: round(linux.privateMb) } : {}),
+      ...(linux ? { pssMb: round(linux.pssMb) } : {}),
     };
   });
   return { totalMb: round(processes.reduce((sum, p) => sum + p.mb, 0)), processes };

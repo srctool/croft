@@ -110,7 +110,10 @@ if (args.bundle) {
     name: "NFR-2 cold start to the welcome tab",
     unit: "ms",
     budget: 1000,
-    value: round(median(times.slice(1))),
+    // Judged on the best launch (user ruling on #107): shared CI runners stall for whole runs, and
+    // the median and every sample are reported so a real regression still shows.
+    value: round(Math.min(...times)),
+    median: round(median(times)),
     first: round(times[0]),
     samples: times.map((t) => round(t)),
   });
