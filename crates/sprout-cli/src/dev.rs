@@ -21,6 +21,8 @@ use axum::extract::{Path as UrlPath, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use croft_protocol::codec::MessageCodec;
 use croft_protocol::{Message, Transport};
 use futures_util::{SinkExt, StreamExt};
@@ -34,6 +36,10 @@ use crate::manifest::{DevManifest, ManifestError};
 
 const SHELL_HTML: &str = include_str!("../assets/shell.html");
 const MAX_FIXTURE_BYTES: u64 = 1024 * 1024;
+/// Images and short clips are bigger than notes, but they travel base64 inside the config page,
+/// so a single file and the whole set are capped.
+const MAX_BINARY_FIXTURE_BYTES: u64 = 8 * 1024 * 1024;
+const MAX_BINARY_TOTAL_BYTES: u64 = 32 * 1024 * 1024;
 const MAX_FIXTURE_FILES: usize = 500;
 
 #[derive(Debug, thiserror::Error)]
@@ -139,9 +145,11 @@ pub async fn start(mut options: DevOptions) -> Result<DevServer, DevError> {
             crate::manifest::current_target()
         );
     }
+    let fixtures = read_fixtures(&options.sprout_dir.join("dev/project"));
     let config = json!({
         "manifest": manifest,
-        "files": read_fixtures(&options.sprout_dir.join("dev/project")),
+        "files": fixtures.text,
+        "binaryFiles": fixtures.binary,
         "storagePath": data_dir.display().to_string(),
         "cachePath": cache_dir.display().to_string(),
         "viewUrl": format!("/sprout/{}", view.entry.trim_start_matches('/')),
@@ -231,36 +239,62 @@ fn open_browser(url: &str) {
     }
 }
 
-/// The text files under `dev/project`, as `path inside the project` to content.
-fn read_fixtures(dir: &Path) -> serde_json::Map<String, Value> {
-    fn walk(root: &Path, dir: &Path, out: &mut serde_json::Map<String, Value>) {
+/// What `dev/project` seeds: text files as they are, anything else as base64.
+struct Fixtures {
+    text: serde_json::Map<String, Value>,
+    binary: serde_json::Map<String, Value>,
+}
+
+/// The files under `dev/project`, as `path inside the project` to content. A file that is valid
+/// UTF-8 is text; any other (an image, a video) is kept as base64 so a media sprout can be tried.
+fn read_fixtures(dir: &Path) -> Fixtures {
+    fn walk(root: &Path, dir: &Path, out: &mut Fixtures, binary_bytes: &mut u64) {
         let Ok(entries) = std::fs::read_dir(dir) else {
             return;
         };
         let mut entries: Vec<_> = entries.filter_map(Result::ok).collect();
         entries.sort_by_key(|entry| entry.file_name());
         for entry in entries {
-            if out.len() >= MAX_FIXTURE_FILES {
+            if out.text.len() + out.binary.len() >= MAX_FIXTURE_FILES {
                 return;
             }
             let path = entry.path();
             let Ok(meta) = entry.metadata() else { continue };
             if meta.is_dir() {
-                walk(root, &path, out);
-            } else if meta.len() <= MAX_FIXTURE_BYTES
-                && let Ok(text) = std::fs::read_to_string(&path)
-                && let Ok(relative) = path.strip_prefix(root)
-            {
-                let name: Vec<_> = relative
-                    .components()
-                    .map(|part| part.as_os_str().to_string_lossy().into_owned())
-                    .collect();
-                out.insert(name.join("/"), Value::String(text));
+                walk(root, &path, out, binary_bytes);
+                continue;
+            }
+            if meta.len() > MAX_BINARY_FIXTURE_BYTES {
+                continue;
+            }
+            let (Ok(bytes), Ok(relative)) = (std::fs::read(&path), path.strip_prefix(root)) else {
+                continue;
+            };
+            let name: Vec<_> = relative
+                .components()
+                .map(|part| part.as_os_str().to_string_lossy().into_owned())
+                .collect();
+            let name = name.join("/");
+            match String::from_utf8(bytes) {
+                Ok(text) if meta.len() <= MAX_FIXTURE_BYTES => {
+                    out.text.insert(name, Value::String(text));
+                }
+                Ok(_) => {}
+                Err(error) => {
+                    let bytes = error.into_bytes();
+                    if *binary_bytes + meta.len() <= MAX_BINARY_TOTAL_BYTES {
+                        *binary_bytes += meta.len();
+                        out.binary.insert(name, Value::String(BASE64.encode(bytes)));
+                    }
+                }
             }
         }
     }
-    let mut out = serde_json::Map::new();
-    walk(dir, dir, &mut out);
+    let mut out = Fixtures {
+        text: serde_json::Map::new(),
+        binary: serde_json::Map::new(),
+    };
+    walk(dir, dir, &mut out, &mut 0);
     out
 }
 
