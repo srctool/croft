@@ -31,9 +31,13 @@ fn fake_assets() -> TempDir {
 }
 
 fn write(root: &Path, path: &str, text: &str) {
+    write_bytes(root, path, text.as_bytes());
+}
+
+fn write_bytes(root: &Path, path: &str, bytes: &[u8]) {
     let path = root.join(path);
     std::fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
-    std::fs::write(path, text).expect("write");
+    std::fs::write(path, bytes).expect("write");
 }
 
 const VIEW: &str = "<!doctype html>\n<html><head><title>Notes</title></head><body><script type=\"module\" src=\"main.js\"></script></body></html>\n";
@@ -133,6 +137,43 @@ async fn us7_the_server_serves_the_shell_the_config_and_the_sprouts_views() {
         get(&server, "/__croft/sprout/index.js").await.body,
         "// index.js\n"
     );
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn us7_binary_fixtures_are_seeded_as_base64_beside_the_text_ones() {
+    let assets = fake_assets();
+    let sprout = sprout_dir(None);
+    // Not UTF-8, so `read_to_string` would skip it: a PNG signature start and a NUL.
+    write_bytes(
+        sprout.path(),
+        "dev/project/img/pixel.png",
+        &[0x89, 0x50, 0x4e, 0x47, 0x00, 0xff],
+    );
+    let server = start(sprout.path(), assets.path()).await;
+    let config: Value =
+        serde_json::from_str(&get(&server, "/__croft/config.json").await.body).expect("json");
+    assert_eq!(config["files"], json!({ "notes/a.md": "# A\n" }));
+    assert_eq!(
+        config["binaryFiles"],
+        json!({ "img/pixel.png": "iVBORwD/" })
+    );
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn us7_the_view_csp_allows_the_blob_urls_the_fake_host_gives_for_media() {
+    // `fs.streamUrl` in the fake host returns a `blob:` URL, so images and media must allow it;
+    // nothing wider (no http origin, no network) is allowed (ADR-18).
+    let assets = fake_assets();
+    let sprout = sprout_dir(None);
+    let server = start(sprout.path(), assets.path()).await;
+    let view = get(&server, "/sprout/views/index.html").await;
+    let csp = view.header("content-security-policy").expect("a CSP");
+    assert!(csp.contains("img-src 'self' data: blob:;"), "{csp}");
+    assert!(csp.contains("media-src 'self' blob:;"), "{csp}");
+    assert!(!csp.contains("http:"), "{csp}");
+    assert!(csp.contains("connect-src 'none'"), "{csp}");
     server.stop().await;
 }
 
