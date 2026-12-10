@@ -30,3 +30,4 @@ crates/croft-host/gen/
 .worktree/
 test-results
 playwright-report
+perf-results.jsonl
