@@ -18,7 +18,7 @@ export interface FakeManifest {
   name: string;
   version: string;
   api?: string;
-  /** Flat permission names: `fs.read`, `fs.write`, `process`, `network`, `secrets`, `terminal`, `clipboard`. */
+  /** Flat permission names: `fs.read`, `fs.write`, `process`, `network`, `secrets`, `terminal`, `clipboard.read`, `clipboard.write`. */
   permissions: string[];
   views: Array<{ id: string; entry: string }>;
   /** `[[contributes.commands]]`: registered for the sprout, as the `commands` schema says. */

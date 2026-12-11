@@ -507,7 +507,7 @@ test("FR-40 ui.resourceMenu answers from the scripted choices", async () => {
 });
 
 test("FR-40 clipboard keeps text/plain, needs the clipboard permission and refuses other types", async () => {
-  const host = withManifest(["clipboard"]);
+  const host = withManifest(["clipboard.read", "clipboard.write"]);
   await host.call(view, "clipboard.write", { items: [{ type: "text/plain", data: "hello" }] });
   assert.deepEqual(await host.call(view, "clipboard.read", { types: ["text/plain"] }), {
     items: [{ type: "text/plain", data: "hello" }],
@@ -528,6 +528,25 @@ test("FR-40 clipboard keeps text/plain, needs the clipboard permission and refus
   );
   assert.equal(
     await code(withManifest([]).call(view, "clipboard.read", { types: ["text/plain"] })),
+    ErrorCode.PermissionDenied,
+  );
+});
+
+test("FR-40 clipboard.write needs clipboard.write and clipboard.read needs clipboard.read", async () => {
+  const readOnly = withManifest(["clipboard.read"]);
+  assert.equal(
+    await code(
+      readOnly.call(view, "clipboard.write", { items: [{ type: "text/plain", data: "x" }] }),
+    ),
+    ErrorCode.PermissionDenied,
+  );
+  assert.deepEqual(await readOnly.call(view, "clipboard.read", { types: ["text/plain"] }), {
+    items: [],
+  });
+  const writeOnly = withManifest(["clipboard.write"]);
+  await writeOnly.call(view, "clipboard.write", { items: [{ type: "text/plain", data: "x" }] });
+  assert.equal(
+    await code(writeOnly.call(view, "clipboard.read", { types: ["text/plain"] })),
     ErrorCode.PermissionDenied,
   );
 });

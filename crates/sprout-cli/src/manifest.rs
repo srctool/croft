@@ -185,7 +185,8 @@ impl DevManifest {
 }
 
 /// `fs = { read = [...], write = [...], direct = [...] }` gives `fs.read`, `fs.write` and `fs.direct`; `system = { open = true }` gives `system.open`; `process`, `network`,
-/// `secrets`, `clipboard` and `terminal` give their own names. Empty lists and `false`
+/// `secrets` and `terminal` give their own names; `clipboard = ["read", "write"]` gives
+/// `clipboard.read` and `clipboard.write`. Empty lists and `false`
 /// declare nothing.
 fn collect_permissions(declared: &Value, out: &mut BTreeSet<String>) {
     let Some(table) = declared.as_object() else {
@@ -195,6 +196,13 @@ fn collect_permissions(declared: &Value, out: &mut BTreeSet<String>) {
         match value {
             Value::Bool(false) => {}
             Value::Array(scopes) if scopes.is_empty() => {}
+            // `clipboard = ["read", "write"]` gives `clipboard.read` and `clipboard.write`, so a
+            // sprout that declared one can't use the other.
+            Value::Array(accesses) if name == "clipboard" => {
+                for access in accesses.iter().filter_map(Value::as_str) {
+                    out.insert(format!("clipboard.{access}"));
+                }
+            }
             Value::Object(scopes) if name == "fs" || name == "system" => {
                 for (access, scope) in scopes {
                     let declared = match scope {
@@ -288,6 +296,15 @@ entry = "views/index.html"
         assert_eq!(
             DevManifest::parse(text, "m").expect("parses").permissions,
             ["fs.write", "secrets"]
+        );
+    }
+
+    #[test]
+    fn us7_clipboard_read_and_write_are_separate_permissions() {
+        let text = "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.2\"\nlicense = \"MIT\"\n[[parts]]\nid = \"x\"\npermissions = { clipboard = [\"read\"] }\n[[parts]]\nid = \"y\"\npermissions = { clipboard = [\"write\"] }\n";
+        assert_eq!(
+            DevManifest::parse(text, "m").expect("parses").permissions,
+            ["clipboard.read", "clipboard.write"]
         );
     }
 
