@@ -46,7 +46,7 @@ impl World {
                 r#"id = "test.{name}"
 name = "{name}"
 version = "1.0.0"
-api = "^0.1"
+api = "^0.2"
 license = "Apache-2.0"
 icon = "icon.svg"
 
@@ -180,7 +180,7 @@ fn fr21_an_installed_package_shows_the_key_it_was_signed_with_and_its_icon() {
     let field = world.field("Work");
     let key = support::key();
     let mut builder = support::Builder::new("test.signed", "1.0.0");
-    let manifest = support::manifest("test.signed", "1.0.0", "^0.1", false).replace(
+    let manifest = support::manifest("test.signed", "1.0.0", "^0.2", false).replace(
         "license = \"MIT\"",
         "license = \"MIT\"\nicon = \"icon.svg\"",
     );

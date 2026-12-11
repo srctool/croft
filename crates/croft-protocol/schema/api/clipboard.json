@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/clipboard.json",
+  "title": "clipboard",
+  "description": "The clipboard of the device the user is at, through the host (no allow=clipboard-write on the frame). write needs the clipboard permission with write, read needs it with read. Only text/plain is served at first; any other type gets -32004. The host logs a call without its content (ADR-6, ADR-58).",
+  "x-methods": {
+    "clipboard.write": { "kind": "request", "direction": "sprout-to-host", "params": "ClipboardWriteParams", "result": "Null" },
+    "clipboard.read": { "kind": "request", "direction": "sprout-to-host", "params": "ClipboardReadParams", "result": "ClipboardReadResult" }
+  },
+  "definitions": {
+    "ClipboardItem": {
+      "type": "object",
+      "required": ["type", "data"],
+      "properties": {
+        "type": { "description": "A MIME type; text/plain at first.", "type": "string", "minLength": 1 },
+        "data": { "description": "The content: text for text types.", "type": "string" }
+      }
+    },
+    "ClipboardWriteParams": {
+      "type": "object",
+      "required": ["items"],
+      "properties": { "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/ClipboardItem" } } }
+    },
+    "ClipboardReadParams": {
+      "type": "object",
+      "required": ["types"],
+      "properties": { "types": { "description": "The MIME types wanted, in order of preference.", "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } } }
+    },
+    "ClipboardReadResult": {
+      "type": "object",
+      "required": ["items"],
+      "properties": { "items": { "description": "The content for the wanted types that the clipboard holds; empty when none.", "type": "array", "items": { "$ref": "#/definitions/ClipboardItem" } } }
+    }
+  }
+}

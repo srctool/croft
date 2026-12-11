@@ -48,6 +48,10 @@ struct DevArgs {
     /// Which view to open, by id; the first by default.
     #[arg(long)]
     view: Option<String>,
+    /// Hand this resource URI (for example `croft://local/demo/a.png`) to the sprout's first opener
+    /// once the view is up, as the file tree or Open With would.
+    #[arg(long)]
+    open: Option<String>,
     /// A checkout of the croft repository with built packages (default: the one this binary was built from).
     #[arg(long)]
     assets: Option<PathBuf>,
@@ -81,6 +85,7 @@ async fn main() -> ExitCode {
                 assets_root,
                 port: args.port,
                 view: args.view,
+                open: args.open,
             };
             match dev::run(options, !args.no_open).await {
                 Ok(()) => ExitCode::SUCCESS,

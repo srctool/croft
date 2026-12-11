@@ -301,7 +301,7 @@ fn fr20_only_this_machines_sidecar_target_is_unpacked_and_it_is_executable() {
     let author = key();
     let mut builder = Builder::new("acme.notes", "0.1.0");
     builder
-        .manifest(&manifest("acme.notes", "0.1.0", "^0.1", true))
+        .manifest(&manifest("acme.notes", "0.1.0", "^0.2", true))
         .file(&format!("sidecar/{TARGET}/bin"), b"mac-binary")
         .file(&format!("sidecar/{OTHER_TARGET}/bin.exe"), b"win")
         .signed(&author);
@@ -336,7 +336,7 @@ fn fr20_a_sprout_with_a_sidecar_but_none_for_this_machine_is_refused_and_nothing
     let mut setup = setup();
     let mut builder = Builder::new("acme.notes", "0.1.0");
     builder
-        .manifest(&manifest("acme.notes", "0.1.0", "^0.1", true))
+        .manifest(&manifest("acme.notes", "0.1.0", "^0.2", true))
         .file(&format!("sidecar/{OTHER_TARGET}/bin.exe"), b"win");
     let package = read(builder.build()).expect("reads");
     let error = package
@@ -451,7 +451,7 @@ fn fr20_the_manifest_is_validated_and_its_api_range_must_be_served() {
 
     let mut builder = Builder::new("acme.notes", "0.1.0");
     builder.manifest(
-        "id = \"acme.notes\"\nname = \"X\"\nversion = \"one\"\napi = \"^0.1\"\nlicence = \"MIT\"\n",
+        "id = \"acme.notes\"\nname = \"X\"\nversion = \"one\"\napi = \"^0.2\"\nlicence = \"MIT\"\n",
     );
     let error = read(builder.build()).expect_err("invalid");
     assert_eq!(error.code(), "croft-package-manifest-invalid");

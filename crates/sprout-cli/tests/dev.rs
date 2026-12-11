@@ -45,7 +45,7 @@ const VIEW: &str = "<!doctype html>\n<html><head><title>Notes</title></head><bod
 fn sprout_dir(sidecar: Option<&str>) -> TempDir {
     let dir = tempfile::tempdir().expect("tempdir");
     let mut manifest = String::from(
-        "id = \"srctool.sample\"\nname = \"Sample\"\nversion = \"0.1.0\"\napi = \"^0.1\"\nlicense = \"MIT\"\n\n[[parts]]\nid = \"main\"\npermissions = { fs = { read = [\"project\"] } }\n\n[[contributes.views]]\nid = \"main\"\npart = \"main\"\nentry = \"views/index.html\"\n",
+        "id = \"srctool.sample\"\nname = \"Sample\"\nversion = \"0.1.0\"\napi = \"^0.2\"\nlicense = \"MIT\"\n\n[[parts]]\nid = \"main\"\npermissions = { fs = { read = [\"project\"] } }\n\n[[contributes.views]]\nid = \"main\"\npart = \"main\"\nentry = \"views/index.html\"\n",
     );
     if let Some(command) = sidecar {
         manifest.push_str(&format!("\n[sidecar]\ncommand = {command:?}\n"));
@@ -65,6 +65,7 @@ async fn start(sprout: &Path, assets: &Path) -> DevServer {
         assets_root: assets.to_owned(),
         port: 0,
         view: None,
+        open: None,
     })
     .await
     .expect("starts")
@@ -241,13 +242,14 @@ async fn us7_a_sprout_without_views_or_with_unbuilt_assets_says_what_to_do() {
     write(
         empty.path(),
         "sprout.toml",
-        "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.1\"\nlicense = \"MIT\"\n",
+        "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.2\"\nlicense = \"MIT\"\n",
     );
     let error = dev::start(DevOptions {
         sprout_dir: empty.path().to_owned(),
         assets_root: assets.path().to_owned(),
         port: 0,
         view: None,
+        open: None,
     })
     .await
     .err()
@@ -260,6 +262,7 @@ async fn us7_a_sprout_without_views_or_with_unbuilt_assets_says_what_to_do() {
         assets_root: assets.path().to_owned(),
         port: 0,
         view: Some("other".into()),
+        open: None,
     })
     .await
     .err()
@@ -272,6 +275,7 @@ async fn us7_a_sprout_without_views_or_with_unbuilt_assets_says_what_to_do() {
         assets_root: unbuilt.path().to_owned(),
         port: 0,
         view: None,
+        open: None,
     })
     .await
     .err()
@@ -283,6 +287,7 @@ async fn us7_a_sprout_without_views_or_with_unbuilt_assets_says_what_to_do() {
         assets_root: assets.path().to_owned(),
         port: 0,
         view: None,
+        open: None,
     })
     .await
     .err()
@@ -406,7 +411,7 @@ async fn us7_a_sprout_without_a_sidecar_has_no_relay() {
 #[test]
 fn us7_declared_commands_reach_the_fake_host() {
     let manifest = sprout_cli::manifest::DevManifest::parse(
-        "id = \"srctool.sample\"\nname = \"Sample\"\nversion = \"0.1.0\"\napi = \"^0.1\"\n\
+        "id = \"srctool.sample\"\nname = \"Sample\"\nversion = \"0.1.0\"\napi = \"^0.2\"\n\
          license = \"Apache-2.0\"\n\
          [[contributes.commands]]\nid = \"sample.refresh\"\npart = \"main\"\ntitle = \"Refresh\"\n",
         "sprout.toml",
@@ -416,4 +421,36 @@ fn us7_declared_commands_reach_the_fake_host() {
         serde_json::to_value(&manifest).expect("json")["commands"],
         json!([{ "id": "sample.refresh", "title": "Refresh" }])
     );
+}
+
+#[tokio::test]
+async fn us7_layouts_openers_and_the_open_uri_reach_the_fake_host() {
+    let assets = fake_assets();
+    let sprout = sprout_dir(None);
+    let mut manifest = std::fs::read_to_string(sprout.path().join("sprout.toml")).expect("read");
+    manifest.push_str(
+        "\n[[contributes.workbench.layouts]]\nid = \"grid\"\npart = \"main\"\ntitle = \"Grid\"\nviews = [\"main:main\"]\n\n[[contributes.openers]]\npart = \"main\"\nid = \"image\"\nview = \"main\"\n",
+    );
+    write(sprout.path(), "sprout.toml", &manifest);
+    let server = dev::start(DevOptions {
+        sprout_dir: sprout.path().to_owned(),
+        assets_root: assets.path().to_owned(),
+        port: 0,
+        view: None,
+        open: Some("croft://local/demo/a.png".to_owned()),
+    })
+    .await
+    .expect("starts");
+    let config: Value =
+        serde_json::from_str(&get(&server, "/__croft/config.json").await.body).expect("json");
+    assert_eq!(
+        config["manifest"]["layouts"],
+        json!([{ "id": "grid", "title": "Grid" }])
+    );
+    assert_eq!(
+        config["manifest"]["openers"],
+        json!([{ "id": "image", "view": "main" }])
+    );
+    assert_eq!(config["open"], json!("croft://local/demo/a.png"));
+    server.stop().await;
 }

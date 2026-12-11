@@ -2,7 +2,7 @@
 id = "srctool.tend"
 name = "Tend"
 version = "0.1.0"
-api = "^0.1"
+api = "^0.2"
 license = "MPL-2.0"
 icon = "icon.svg"
 forked_from = "acme.editor"
@@ -34,7 +34,7 @@ id = "editor"
 title = "Text editor"
 required = true
 memory = { views = "40MB", sidecar = "30MB" }
-permissions = { fs = { read = ["project"], write = ["project"] } }
+permissions = { fs = { read = ["project"], write = ["project"], direct = ["project"] } }
 
 [[parts]]
 id = "terminal"
@@ -110,3 +110,16 @@ runs = "window"
 [[contributes.openers]]
 part = "editor"
 match = "*.rs"
+
+[[contributes.openers]]
+part = "editor"
+id = "image"
+view = "editor"
+access = "edit"
+
+[[contributes.workbench.layouts]]
+id = "grid"
+part = "editor"
+title = "Grid"
+views = ["side:tests", "main:editor"]
+compact = ["main:editor"]

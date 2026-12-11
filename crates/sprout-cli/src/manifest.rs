@@ -38,6 +38,20 @@ pub struct Command {
     pub title: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Layout {
+    pub id: String,
+    pub title: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Opener {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub view: Option<String>,
+}
+
 /// What the fake host's `FakeManifest` (TypeScript) reads, plus the sidecar command.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DevManifest {
@@ -52,6 +66,10 @@ pub struct DevManifest {
     /// `[[contributes.commands]]`, which a host registers for the sprout.
     pub commands: Vec<Command>,
     pub sidecar: bool,
+    /// `[[contributes.workbench.layouts]]` (ADR-68).
+    pub layouts: Vec<Layout>,
+    /// `[[contributes.openers]]` (ADR-67); `--open` hands a resource to the first.
+    pub openers: Vec<Opener>,
     /// The program and arguments that start the sidecar for this machine; not sent to the page.
     #[serde(skip)]
     pub sidecar_command: Option<Vec<String>>,
@@ -121,6 +139,32 @@ impl DevManifest {
                 })
             })
             .collect();
+        let contributed = |path: &[&str]| -> Vec<Value> {
+            let mut node = value.get("contributes");
+            for key in path {
+                node = node.and_then(|n| n.get(*key));
+            }
+            node.and_then(Value::as_array).cloned().unwrap_or_default()
+        };
+        let layouts = contributed(&["workbench", "layouts"])
+            .iter()
+            .filter_map(|layout| {
+                Some(Layout {
+                    id: layout.get("id")?.as_str()?.to_owned(),
+                    title: layout.get("title")?.as_str()?.to_owned(),
+                })
+            })
+            .collect();
+        let openers = contributed(&["openers"])
+            .iter()
+            .map(|opener| {
+                let text = |key: &str| opener.get(key).and_then(Value::as_str).map(str::to_owned);
+                Opener {
+                    id: text("id"),
+                    view: text("view"),
+                }
+            })
+            .collect();
         let sidecar = value.get("sidecar");
         Ok(Self {
             id: string("id"),
@@ -131,6 +175,8 @@ impl DevManifest {
             views,
             commands,
             sidecar: sidecar.is_some(),
+            layouts,
+            openers,
             sidecar_command: sidecar
                 .and_then(|sidecar| sidecar.get("command"))
                 .and_then(sidecar_command_for_this_machine),
@@ -138,7 +184,7 @@ impl DevManifest {
     }
 }
 
-/// `fs = { read = [...], write = [...] }` gives `fs.read` and `fs.write`; `process`, `network`,
+/// `fs = { read = [...], write = [...], direct = [...] }` gives `fs.read`, `fs.write` and `fs.direct`; `system = { open = true }` gives `system.open`; `process`, `network`,
 /// `secrets`, `clipboard` and `terminal` give their own names. Empty lists and `false`
 /// declare nothing.
 fn collect_permissions(declared: &Value, out: &mut BTreeSet<String>) {
@@ -149,10 +195,15 @@ fn collect_permissions(declared: &Value, out: &mut BTreeSet<String>) {
         match value {
             Value::Bool(false) => {}
             Value::Array(scopes) if scopes.is_empty() => {}
-            Value::Object(scopes) if name == "fs" => {
+            Value::Object(scopes) if name == "fs" || name == "system" => {
                 for (access, scope) in scopes {
-                    if scope.as_array().is_some_and(|list| !list.is_empty()) {
-                        out.insert(format!("fs.{access}"));
+                    let declared = match scope {
+                        Value::Array(list) => !list.is_empty(),
+                        Value::Bool(on) => *on,
+                        _ => false,
+                    };
+                    if declared {
+                        out.insert(format!("{name}.{access}"));
                     }
                 }
             }
@@ -195,7 +246,7 @@ mod tests {
 id = "srctool.sample-notes"
 name = "Notes"
 version = "0.0.0"
-api = "^0.1"
+api = "^0.2"
 license = "MIT"
 
 [sidecar]
@@ -215,7 +266,7 @@ entry = "views/index.html"
     fn us7_the_dev_manifest_reads_id_views_sidecar_and_permissions() {
         let manifest = DevManifest::parse(SAMPLE, "sprout.toml").expect("parses");
         assert_eq!(manifest.id, "srctool.sample-notes");
-        assert_eq!(manifest.api.as_deref(), Some("^0.1"));
+        assert_eq!(manifest.api.as_deref(), Some("^0.2"));
         assert_eq!(manifest.permissions, ["fs.read", "fs.write", "terminal"]);
         assert_eq!(
             manifest.views,
@@ -233,7 +284,7 @@ entry = "views/index.html"
 
     #[test]
     fn us7_permissions_are_the_union_over_the_parts() {
-        let text = "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.1\"\nlicense = \"MIT\"\n[[parts]]\nid = \"x\"\npermissions = { secrets = [\"token\"] }\n[[parts]]\nid = \"y\"\npermissions = { fs = { write = [\"project\"] } }\n";
+        let text = "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.2\"\nlicense = \"MIT\"\n[[parts]]\nid = \"x\"\npermissions = { secrets = [\"token\"] }\n[[parts]]\nid = \"y\"\npermissions = { fs = { write = [\"project\"] } }\n";
         assert_eq!(
             DevManifest::parse(text, "m").expect("parses").permissions,
             ["fs.write", "secrets"]
@@ -243,7 +294,7 @@ entry = "views/index.html"
     #[test]
     fn us7_a_sidecar_command_can_be_a_table_per_target() {
         let text = format!(
-            "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.1\"\nlicense = \"MIT\"\n[sidecar.command]\n\"{}\" = \"bin/side --flag\"\n",
+            "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.2\"\nlicense = \"MIT\"\n[sidecar.command]\n\"{}\" = \"bin/side --flag\"\n",
             current_target()
         );
         let manifest = DevManifest::parse(&text, "m").expect("parses");
@@ -269,7 +320,7 @@ entry = "views/index.html"
     #[test]
     fn us7_a_view_only_sprout_has_no_sidecar() {
         let text =
-            "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.1\"\nlicense = \"MIT\"\n";
+            "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.2\"\nlicense = \"MIT\"\n";
         let manifest = DevManifest::parse(text, "m").expect("parses");
         assert!(!manifest.sidecar);
         assert_eq!(manifest.sidecar_command, None);
