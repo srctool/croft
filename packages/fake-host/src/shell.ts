@@ -28,6 +28,8 @@ export interface ShellConfig {
   viewUrl: string;
   /** The WebSocket that relays the sidecar, or `null` for a sprout without one. */
   sidecarUrl: string | null;
+  /** A resource URI to hand to the first opener once the view is up (`sprout dev --open`). */
+  open?: string | null;
 }
 
 function frameTransport(frame: HTMLIFrameElement): Transport {
@@ -198,6 +200,10 @@ export async function startShell(root: HTMLElement, config: ShellConfig): Promis
         statusItems: [...host.statusItems.values()],
         commands: [...host.commands.keys()],
         jobs: [...host.jobs.values()],
+        fullScreen: host.fullScreen,
+        layout: host.layoutChanges.at(-1)?.layoutId ?? config.manifest.layouts?.[0]?.id,
+        revealed: host.revealed,
+        clipboard: host.clipboardText,
       },
       null,
       2,
@@ -212,7 +218,16 @@ export async function startShell(root: HTMLElement, config: ShellConfig): Promis
   frame.addEventListener("load", () => {
     host
       .start("view")
-      .then(() => log("view initialized"))
+      .then(async () => {
+        log("view initialized");
+        if (!config.open) return;
+        const opener = config.manifest.openers?.[0];
+        const { handled } = await host.openUris([config.open], {
+          openerId: opener?.id ?? "default",
+          ...(opener?.view ? { viewId: opener.view } : {}),
+        });
+        log(`openers.handle ${config.open}: ${handled ? "handled" : "not handled"}`);
+      })
       .catch((error: unknown) =>
         log(
           `view didn't answer initialize: ${error instanceof Error ? error.message : String(error)}`,

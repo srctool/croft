@@ -371,3 +371,220 @@ test("US-7 manifest commands are registered and run by the sidecar, or by a view
     assert.equal(await run(), "by view");
   }
 });
+
+const withManifest = (
+  permissions: string[],
+  extra: Partial<FakeManifest> = {},
+  options: Partial<ConstructorParameters<typeof FakeHost>[0]> = {},
+) =>
+  new FakeHost({
+    manifest: { ...manifest(permissions), ...extra },
+    files: { "a.txt": "hi" },
+    ...options,
+  });
+
+test("FR-40 sidecar.call goes from a view to the sprout's own sidecar, errors included", async () => {
+  const host = withManifest([]);
+  const { endpoint, requested } = recorder({ "thumbs.render": { ok: 1 } });
+  host.attach("sidecar", endpoint);
+  assert.deepEqual(
+    await host.call(view, "sidecar.call", { method: "thumbs.render", params: { size: 64 } }),
+    { ok: 1 },
+  );
+  assert.deepEqual(requested, [{ method: "thumbs.render", params: { size: 64 } }]);
+  assert.equal(
+    await code(host.call(sidecar, "sidecar.call", { method: "x" })),
+    ErrorCode.PermissionDenied,
+  );
+  const failing: Endpoint = {
+    request: async () => {
+      throw new RpcError(-32011, "no such photo");
+    },
+    notify: () => {},
+  };
+  host.attach("sidecar", failing);
+  assert.equal(await code(host.call(view, "sidecar.call", { method: "x" })), -32011);
+});
+
+test("FR-40 sidecar.call answers -32004 without a sidecar", async () => {
+  const none = withManifest([], { sidecar: false });
+  assert.equal(
+    await code(none.call(view, "sidecar.call", { method: "x" })),
+    ErrorCode.NotAvailable,
+  );
+  const detached = withManifest([]);
+  assert.equal(
+    await code(detached.call(view, "sidecar.call", { method: "x" })),
+    ErrorCode.NotAvailable,
+  );
+});
+
+test("FR-40 fs.localPath is for sidecars with fs.direct and gives a path inside the project", async () => {
+  const host = withManifest(["fs.direct", "fs.read"], {}, { localRoot: "/home/a/proj/" });
+  assert.deepEqual(await host.call(sidecar, "fs.localPath", { uri: `${root}photos/a.jpg` }), {
+    path: "/home/a/proj/photos/a.jpg",
+  });
+  assert.equal(
+    await code(host.call(view, "fs.localPath", { uri: `${root}a.txt` })),
+    ErrorCode.PermissionDenied,
+  );
+  assert.equal(
+    await code(host.call(sidecar, "fs.localPath", { uri: "croft://phone/demo/a.txt" })),
+    ErrorCode.NotAvailable,
+  );
+  const without = withManifest(["fs.read"]);
+  assert.equal(
+    await code(without.call(sidecar, "fs.localPath", { uri: `${root}a.txt` })),
+    ErrorCode.PermissionDenied,
+  );
+});
+
+test("FR-40 fs.reveal needs fs.read and records the file", async () => {
+  const host = withManifest(["fs.read"]);
+  await host.call(view, "fs.reveal", { uri: `${root}a.txt` });
+  assert.deepEqual(host.revealed, [`${root}a.txt`]);
+  assert.equal(
+    await code(withManifest([]).call(view, "fs.reveal", { uri: `${root}a.txt` })),
+    ErrorCode.PermissionDenied,
+  );
+});
+
+test("FR-40 streams.url serves a closed stream and refuses an open one", async () => {
+  const host = withManifest([]);
+  const { streamId } = (await host.call(sidecar, "streams.open", { kind: "thumbnail" })) as {
+    streamId: string;
+  };
+  await host.call(sidecar, "streams.write", { streamId, data: "AAEC" });
+  assert.equal(await code(host.call(view, "streams.url", { streamId })), ErrorCode.Conflict);
+  await host.call(sidecar, "streams.close", { streamId });
+  const { url } = (await host.call(view, "streams.url", { streamId })) as { url: string };
+  assert.deepEqual(
+    new Uint8Array(await (await fetch(url)).arrayBuffer()),
+    new Uint8Array([0, 1, 2]),
+  );
+  assert.equal(
+    await code(host.call(view, "streams.url", { streamId: "nope" })),
+    ErrorCode.InvalidParams,
+  );
+});
+
+test("FR-40 ui.setFullScreen records the state and tells the view, for views only", async () => {
+  const host = withManifest([]);
+  const { endpoint, notified } = recorder();
+  host.attach("view", endpoint);
+  await host.call(view, "ui.setFullScreen", { on: true });
+  await host.call(view, "ui.setFullScreen", { on: true });
+  await host.call(view, "ui.setFullScreen", { on: false });
+  assert.equal(host.fullScreen, false);
+  assert.deepEqual(notified, [
+    { method: "ui.fullScreenChanged", params: { on: true } },
+    { method: "ui.fullScreenChanged", params: { on: false } },
+  ]);
+  assert.equal(
+    await code(host.call(sidecar, "ui.setFullScreen", { on: true })),
+    ErrorCode.PermissionDenied,
+  );
+  assert.equal(
+    await code(host.call(view, "ui.setFullScreen", { on: "yes" })),
+    ErrorCode.InvalidParams,
+  );
+});
+
+test("FR-40 ui.resourceMenu answers from the scripted choices", async () => {
+  const host = withManifest([], {}, { answers: { resourceMenu: ["rate", null] } });
+  const params = {
+    uris: [`${root}a.txt`],
+    at: { x: 1, y: 2 },
+    items: [{ id: "rate", label: "Rate" }],
+  };
+  assert.deepEqual(await host.call(view, "ui.resourceMenu", params), { chosen: "rate" });
+  assert.deepEqual(await host.call(view, "ui.resourceMenu", params), {});
+  assert.equal(host.menus.length, 2);
+  assert.equal(
+    await code(host.call(view, "ui.resourceMenu", { ...params, uris: [] })),
+    ErrorCode.InvalidParams,
+  );
+});
+
+test("FR-40 clipboard keeps text/plain, needs the clipboard permission and refuses other types", async () => {
+  const host = withManifest(["clipboard"]);
+  await host.call(view, "clipboard.write", { items: [{ type: "text/plain", data: "hello" }] });
+  assert.deepEqual(await host.call(view, "clipboard.read", { types: ["text/plain"] }), {
+    items: [{ type: "text/plain", data: "hello" }],
+  });
+  assert.deepEqual(
+    await host.call(view, "clipboard.read", { types: ["text/plain", "image/png"] }),
+    {
+      items: [{ type: "text/plain", data: "hello" }],
+    },
+  );
+  assert.equal(
+    await code(host.call(view, "clipboard.write", { items: [{ type: "image/png", data: "x" }] })),
+    ErrorCode.NotAvailable,
+  );
+  assert.equal(
+    await code(host.call(view, "clipboard.read", { types: ["image/png"] })),
+    ErrorCode.NotAvailable,
+  );
+  assert.equal(
+    await code(withManifest([]).call(view, "clipboard.read", { types: ["text/plain"] })),
+    ErrorCode.PermissionDenied,
+  );
+});
+
+test("FR-40 openers.open with target system needs system.open; openers.handle reaches the view", async () => {
+  const host = withManifest(["fs.read", "system.open"]);
+  assert.deepEqual(
+    await host.call(view, "openers.open", { uri: `${root}a.txt`, target: "system" }),
+    { opened: true },
+  );
+  assert.deepEqual(host.openedBySystem, [`${root}a.txt`]);
+  assert.deepEqual(await host.call(view, "openers.open", { uri: `${root}a.txt` }), {
+    opened: false,
+  });
+  assert.equal(
+    await code(
+      withManifest([]).call(view, "openers.open", { uri: `${root}a.txt`, target: "system" }),
+    ),
+    ErrorCode.PermissionDenied,
+  );
+  const { endpoint, requested } = recorder({ "openers.handle": { handled: true } });
+  host.attach("view", endpoint);
+  assert.deepEqual(await host.openUris([`${root}a.txt`], { openerId: "image", viewId: "viewer" }), {
+    handled: true,
+  });
+  assert.deepEqual(requested, [
+    {
+      method: "openers.handle",
+      params: { uris: [`${root}a.txt`], reason: "open", openerId: "image", viewId: "viewer" },
+    },
+  ]);
+});
+
+test("FR-46 workbench layouts: setLayout switches among the manifest's, current reports it", async () => {
+  const host = withManifest([], {
+    layouts: [
+      { id: "grid", title: "Grid" },
+      { id: "carousel", title: "Carousel" },
+    ],
+  });
+  const { endpoint, notified } = recorder();
+  host.attach("view", endpoint);
+  assert.deepEqual(await host.call(view, "workbench.current", {}), { layoutId: "grid" });
+  await host.call(view, "workbench.setLayout", { layoutId: "carousel", params: { selected: "a" } });
+  assert.deepEqual(await host.call(view, "workbench.current", {}), { layoutId: "carousel" });
+  assert.deepEqual(notified, [
+    {
+      method: "workbench.layoutChanged",
+      params: { layoutId: "carousel", params: { selected: "a" } },
+    },
+  ]);
+  assert.equal(
+    await code(host.call(view, "workbench.setLayout", { layoutId: "nope" })),
+    ErrorCode.InvalidParams,
+  );
+  assert.equal(
+    await code(withManifest([]).call(view, "workbench.current", {})),
+    ErrorCode.NotAvailable,
+  );
+});

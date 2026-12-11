@@ -68,6 +68,8 @@ pub struct DevOptions {
     pub port: u16,
     /// Which view to open; the first one by default.
     pub view: Option<String>,
+    /// A resource URI to hand to the sprout's first opener once the view is up (`openers.handle`).
+    pub open: Option<String>,
 }
 
 struct Shared {
@@ -154,6 +156,7 @@ pub async fn start(mut options: DevOptions) -> Result<DevServer, DevError> {
         "cachePath": cache_dir.display().to_string(),
         "viewUrl": format!("/sprout/{}", view.entry.trim_start_matches('/')),
         "sidecarUrl": manifest.sidecar_command.as_ref().map(|_| "/__croft/sidecar"),
+        "open": options.open,
     });
 
     let shared = Arc::new(Shared {

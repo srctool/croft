@@ -38,6 +38,20 @@ pub struct Command {
     pub title: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Layout {
+    pub id: String,
+    pub title: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Opener {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub view: Option<String>,
+}
+
 /// What the fake host's `FakeManifest` (TypeScript) reads, plus the sidecar command.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DevManifest {
@@ -52,6 +66,10 @@ pub struct DevManifest {
     /// `[[contributes.commands]]`, which a host registers for the sprout.
     pub commands: Vec<Command>,
     pub sidecar: bool,
+    /// `[[contributes.workbench.layouts]]` (ADR-68).
+    pub layouts: Vec<Layout>,
+    /// `[[contributes.openers]]` (ADR-67); `--open` hands a resource to the first.
+    pub openers: Vec<Opener>,
     /// The program and arguments that start the sidecar for this machine; not sent to the page.
     #[serde(skip)]
     pub sidecar_command: Option<Vec<String>>,
@@ -121,6 +139,32 @@ impl DevManifest {
                 })
             })
             .collect();
+        let contributed = |path: &[&str]| -> Vec<Value> {
+            let mut node = value.get("contributes");
+            for key in path {
+                node = node.and_then(|n| n.get(*key));
+            }
+            node.and_then(Value::as_array).cloned().unwrap_or_default()
+        };
+        let layouts = contributed(&["workbench", "layouts"])
+            .iter()
+            .filter_map(|layout| {
+                Some(Layout {
+                    id: layout.get("id")?.as_str()?.to_owned(),
+                    title: layout.get("title")?.as_str()?.to_owned(),
+                })
+            })
+            .collect();
+        let openers = contributed(&["openers"])
+            .iter()
+            .map(|opener| {
+                let text = |key: &str| opener.get(key).and_then(Value::as_str).map(str::to_owned);
+                Opener {
+                    id: text("id"),
+                    view: text("view"),
+                }
+            })
+            .collect();
         let sidecar = value.get("sidecar");
         Ok(Self {
             id: string("id"),
@@ -131,6 +175,8 @@ impl DevManifest {
             views,
             commands,
             sidecar: sidecar.is_some(),
+            layouts,
+            openers,
             sidecar_command: sidecar
                 .and_then(|sidecar| sidecar.get("command"))
                 .and_then(sidecar_command_for_this_machine),
