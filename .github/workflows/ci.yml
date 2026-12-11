@@ -53,6 +53,10 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # ubuntu-latest is now Ubuntu 26.04 and ships with no package lists for its own archive (only
+      # Microsoft's), so Playwright's apt-get install finds none of libgtk-4-1, libopus0, the fonts...
+      # Refresh the lists first, as the perf job does.
+      - run: sudo apt-get update
       - run: pnpm --filter @srctool/croft-shell exec playwright install --with-deps chromium webkit
       # The browser tests run the sample sprouts, which carry a built copy of the view SDK.
       - run: pnpm --filter @srctool/sprout --filter "./sprouts/*" build
