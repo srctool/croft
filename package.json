@@ -13,7 +13,8 @@
     "shell:dev": "pnpm --filter @srctool/croft-shell dev",
     "tauri": "cd crates/croft-host && tauri",
     "format": "biome format --write .",
-    "check": "biome check . && pnpm -r build"
+    "check": "biome check . && pnpm -r build",
+    "perf": "rm -f perf-results.jsonl && CROFT_PERF=1 CROFT_PERF_OUT=\"$PWD/perf-results.jsonl\" pnpm --filter @srctool/croft-shell exec playwright test e2e/perf.spec.ts && node tests/perf/budgets/check.mjs perf-results.jsonl"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
