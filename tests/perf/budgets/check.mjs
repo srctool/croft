@@ -19,7 +19,11 @@ let failed = false;
 for (const r of results) {
   let verdict;
   if (r.notMeasured) verdict = `not measured: ${r.notMeasured}`;
-  else if (r.informational) verdict = "informational";
+  else if (r.informational) {
+    // Visible, not silent: the reader sees what the verdict would have been.
+    const would = r.value <= r.budget ? "within budget" : "over budget";
+    verdict = `informational, not judged (${would})${r.note ? `: ${r.note}` : ""}`;
+  }
   else if (r.value <= r.budget) verdict = "ok";
   else if (r.value <= r.budget * TOLERANCE) verdict = "over budget, within 10%";
   else {

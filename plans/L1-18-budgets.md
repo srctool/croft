@@ -11,7 +11,7 @@ Source: Performance › Budgets, Where the cost is; Requirements NFR-1 to NFR-4;
 | NFR-1 installer under 20 MB | size of the installer a person downloads from `pnpm tauri build`: `.dmg` (macOS), the NSIS `-setup.exe` (Windows), `.deb` (Linux). Other formats are listed as informational |
 | NFR-2 cold start under 1 s | wall clock from spawning the release binary (fresh `CROFT_HOME`, so the welcome flow) to the line `croft: shell-ready`, which the shell prints once it has rendered and reached the core. 7 launches: the first is reported on its own, the budget is judged on the median of the rest |
 | NFR-3 focus, restore, project | in the shell, from the pointer-down of the click to the first frame after the sprout is shown and its views have started (focus, restore) or the project's tree is loaded (project). Real sandboxed frames of the two samples, 9 rounds, median. Run in Chromium and WebKit |
-| NFR-4 memory with no sprouts under 150 MB | **private memory** of the app and everything it runs, 5 s after the shell is ready: macOS `footprint` (phys_footprint) over the app and the WebKit services that started after it; Linux private memory (Private_Clean + Private_Dirty over the app and its children; PSS logged beside it, not judged) from `/proc/<pid>/smaps_rollup` over the process tree; Windows `PrivateMemorySize64` over the process tree |
+| NFR-4 memory with no sprouts under 150 MB (Linux: 350 MB) | **private memory** of the app and everything it runs, 5 s after the shell is ready: macOS `footprint` (phys_footprint) over the app and the WebKit services that started after it; Linux private memory (Private_Clean + Private_Dirty over the app and its children; PSS logged beside it, not judged) from `/proc/<pid>/smaps_rollup` over the process tree; Windows `PrivateMemorySize64` over the process tree |
 
 ## Results
 
@@ -41,6 +41,14 @@ Windows and Linux numbers come from the `perf` workflow on GitHub-hosted runners
 
 No budget measured here fails on macOS. The cold start is the closest (a cold first launch is over 1 s), and the per-view and per-OS rows are still open. Nothing here reopens a design decision yet; Windows decides whether the baseline budget holds.
 
-## Caveat: CI runners are not a strict proof (user ruling on #107: "Private mem + best-of-N")
+## Caveat: CI runners are not a strict proof (user rulings on #107)
 
-The budgets are unchanged (cold start 1 s, memory with no sprouts 150 MB, and the rest). The method is: **cold start** is judged on the **best of the N launches** (all samples, the median and the first launch are reported); **Linux memory** is judged on private memory (Private_Clean + Private_Dirty summed over the app and its WebKitGTK children), the same basis as macOS footprint and Windows private bytes, with PSS logged beside it. Shared CI runners swing: the same code measured Linux cold start at 30.9 s in one run and 836 ms in the next, and macOS at 817 ms and 2.5 s. Best-of-N is lenient: a real cold-start regression would still show in the median and the samples. **Do not tick NFR-2 or NFR-4 as "proven on CI runners"**; the numbers that count are real-hardware ones (macOS: cold start 780 ms, memory 95.7 MB).
+Rulings, in the user's words: "Private mem + best-of-N", then "(b) Linux budget" and "agree".
+
+- **Cold start (NFR-2, 1 s)** is judged on the **best of the N launches**; all samples, the median and the first launch are reported. **On macOS CI it is informational**: reported, not judged, and printed as "informational, not judged" in the job table. Its gate is a real-hardware measurement (below). On Windows and Linux it is judged on CI; Windows is close (best 878.9 ms in run 48692977759).
+- **Memory with no sprouts (NFR-4)** is judged on **private memory** (Private_Clean + Private_Dirty on Linux, footprint on macOS, private bytes on Windows). **Linux has its own budget, 350 MB** (measured 275.5 and 275.4 MB in two runs, about 25% headroom, the 10% judge tolerance as before): WebKitGTK's web process alone holds about 200 MB private under a virtual display with software rendering. macOS and Windows stay at **150 MB**. Revisit the Linux figure when Linux is measured on real hardware with a GPU.
+- The budgets of NFR-1 and NFR-3 are unchanged.
+
+Shared CI runners swing: the same code measured Linux cold start at 30.9 s in one run and 836 ms in the next, and macOS at 382 ms and 2.4 s. Best-of-N is lenient: a real cold-start regression still shows in the median and the samples. **Do not tick NFR-2 or NFR-4 as "proven on CI runners".**
+
+**Real-hardware gate for macOS cold start:** Apple-silicon Mac, release build, 2026-12-09: median 780 ms of the warm launches (first launch 1.9 s), method as in `run.mjs` (fresh `CROFT_HOME`, spawn to `croft: shell-ready`, 7 launches); budget 1 s. Memory with no sprouts on the same machine: 95.7 MB.

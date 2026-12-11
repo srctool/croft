@@ -110,6 +110,10 @@ if (args.bundle) {
     name: "NFR-2 cold start to the welcome tab",
     unit: "ms",
     budget: 1000,
+    // macOS CI is informational (user ruling on #107): its shared runners are loaded for whole
+    // runs (817 ms in one, 2.4 s in the next), so the gate is a real-hardware measurement noted in
+    // plans/L1-18-budgets.md. The result is still reported, and check.mjs prints it as such.
+    ...(where === "macOS" ? { informational: true, note: "macOS CI runner: reported, not judged" } : {}),
     // Judged on the best launch (user ruling on #107): shared CI runners stall for whole runs, and
     // the median and every sample are reported so a real regression still shows.
     value: round(Math.min(...times)),
@@ -132,7 +136,9 @@ if (args.bundle) {
     emit({
       name: "NFR-4 memory with no sprouts",
       unit: "MB",
-      budget: 150,
+      // Linux has its own budget (user ruling on #107): WebKitGTK's web process alone holds ~200 MB
+      // private under a virtual display with software rendering. Windows and macOS stay at 150 MB.
+      budget: where === "Linux" ? 350 : 150,
       value: round(totalMb),
       processes,
     });
