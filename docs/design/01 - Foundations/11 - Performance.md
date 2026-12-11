@@ -15,16 +15,20 @@ Checked in L1 on macOS, Windows and Linux, then in CI on every release.
 | Budget | Target | Measured how |
 |---|---|---|
 | Installer | under 20 MB | release artifact size |
-| Cold start to the welcome tab | under 1 s | launch to first paint |
+| Cold start to the welcome tab | under 1 s | launch to first paint; on macOS the gate is real hardware, CI runners only inform (ADR-69) |
 | Switch focus to a live sprout | under 100 ms | tap to first frame |
 | Restore a frozen sprout | under 500 ms | tap to restored view |
 | Switch project | under 300 ms | chip click to restored views |
-| Memory, no sprouts | under 150 MB | all Croft processes, including the webview |
+| Memory, no sprouts | under 150 MB on macOS and Windows, under 350 MB on Linux (ADR-69) | private memory (Private_Clean + Private_Dirty, or the OS's equivalent) summed over all Croft processes, including the webview's |
 | Each extra live sprout view | under 50 MB | difference with the view open and closed |
 | A Rust sidecar, idle | under 20 MB | resident memory |
 | A field that isn't active | 0 MB | nothing runs for it |
 
 A budget that fails in L1 is a design problem, not a tuning task: it reopens the decision behind it (for example ADR-18 if iframes cost too much).
+
+> [!NOTE]
+> **Per-OS budgets (ADR-69)**
+> WebKitGTK's web process alone holds about 201 MB of private memory on a CI runner without a GPU, so Linux's no-sprouts budget is 350 MB until it's measured on real hardware with a GPU. Shared macOS CI runners swing between under 1 s and over 2 s for the same build, so the macOS cold-start gate is a real-hardware measurement before each release.
 
 ## Where the cost is
 
