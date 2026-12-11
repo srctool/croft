@@ -85,5 +85,5 @@ Before reporting a task done, all checks pass; report real output, failures incl
 
 | | |
 |---|---|
-| Milestone | **L0 Paper design and the contract** — plan in `plans/L0.md` (draft, waiting for review) |
-| Next | review `plans/L0.md`, then L0-2 (`croft-protocol` codec and handshake) |
+| Milestone | **L1 Container** is complete on `milestone/l1`, waiting for the merge into `develop` (plan in `plans/L1.md`) |
+| Next | the L2 plan (`plans/L2.md`, not started, needs review before any code) |
