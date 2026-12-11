@@ -15,7 +15,8 @@ export type Permission =
   | "process"
   | "network"
   | "secrets"
-  | "clipboard"
+  | "clipboard.read"
+  | "clipboard.write"
   | "terminal";
 
 const METHOD_PERMISSION: Record<string, Permission> = {
@@ -27,8 +28,8 @@ const METHOD_PERMISSION: Record<string, Permission> = {
   "fs.streamUrl": "fs.read",
   "fs.reveal": "fs.read",
   "fs.localPath": "fs.direct",
-  "clipboard.write": "clipboard",
-  "clipboard.read": "clipboard",
+  "clipboard.write": "clipboard.write",
+  "clipboard.read": "clipboard.read",
   "fs.write": "fs.write",
   "fs.delete": "fs.write",
   "fs.rename": "fs.write",
