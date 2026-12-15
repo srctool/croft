@@ -1,6 +1,6 @@
 {
   "name": "@srctool/fake-host",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "An in-memory plugin API for sprout dev --browser and the shell's tests",
   "license": "Apache-2.0",
   "type": "module",

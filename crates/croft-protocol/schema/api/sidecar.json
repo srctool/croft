@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/sidecar.json",
+  "title": "sidecar",
+  "description": "A view's request to its own sprout's sidecar (ADR-66). The host takes the sprout from the view's origin and forwards the call unchanged, so a view reaches only its own sidecar and no target or permission is needed. A call activates a sleeping sidecar; a sprout without a sidecar, or whose part is off, gets -32004. The sidecar's own errors (-32010 to -32099), $/cancelRequest and $/progress pass through. One way: a sidecar pushes to its views with events, and binary data uses streams. Method names and payloads belong to the sprout; the SDKs give typed wrappers.",
+  "x-methods": {
+    "sidecar.call": { "kind": "request", "direction": "sprout-to-host", "params": "SidecarCallParams", "result": "Json" }
+  },
+  "definitions": {
+    "SidecarCallParams": {
+      "type": "object",
+      "required": ["method"],
+      "properties": {
+        "method": { "description": "The sidecar method, a name the sprout chooses.", "type": "string", "minLength": 1 },
+        "params": { "$ref": "common.json#/definitions/Json" }
+      }
+    }
+  }
+}

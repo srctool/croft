@@ -6,12 +6,29 @@
 //! The shell talks to the core only through the commands and events collected here (ADR-58), and
 //! `tauri-specta` generates their TypeScript types so the two sides cannot drift.
 
+mod calls_cmd;
+mod commands_cmd;
+mod dock_cmd;
+mod fields_cmd;
+mod install_cmd;
+mod layout_cmd;
+mod lifecycle_cmd;
+mod manage_cmd;
+mod notifications_cmd;
+mod projects_cmd;
+pub mod protocol;
+mod usage_cmd;
+
+use std::sync::Mutex;
 use std::time::Duration;
+
+use croft_core::fields::Workspace;
+use croft_core::paths::Paths;
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use tauri::{AppHandle, Manager};
-use tauri_specta::{Builder, collect_commands};
+use tauri::{AppHandle, Manager, WindowEvent};
+use tauri_specta::{Builder, collect_commands, collect_events};
 
 /// How long a `--smoke` run waits for the shell before failing.
 const SMOKE_TIMEOUT: Duration = Duration::from_secs(60);
@@ -49,10 +66,84 @@ fn smoke_requested() -> bool {
     std::env::args().any(|a| a == "--smoke") || std::env::var_os("CROFT_SMOKE").is_some()
 }
 
+/// Where Croft keeps its files: `CROFT_HOME` puts everything under one folder (for tests and a
+/// portable setup), otherwise the OS's own folders.
+fn data_paths() -> Result<Paths, Box<dyn std::error::Error>> {
+    match std::env::var_os("CROFT_HOME") {
+        Some(root) => Ok(Paths::under(std::path::Path::new(&root))),
+        None => Ok(Paths::detect()?),
+    }
+}
+
 /// The typed commands and events, shared by the app and the bindings check.
 #[must_use]
 pub fn specta_builder() -> Builder<tauri::Wry> {
-    Builder::<tauri::Wry>::new().commands(collect_commands![app_info, shell_ready])
+    Builder::<tauri::Wry>::new()
+        .commands(collect_commands![
+            app_info,
+            shell_ready,
+            fields_cmd::fields_list,
+            fields_cmd::fields_create,
+            fields_cmd::fields_edit,
+            fields_cmd::fields_duplicate,
+            fields_cmd::fields_delete,
+            fields_cmd::window_field,
+            fields_cmd::window_switch_field,
+            fields_cmd::window_new_with_field,
+            projects_cmd::projects_state,
+            projects_cmd::projects_open,
+            projects_cmd::projects_pick_folder,
+            projects_cmd::projects_activate,
+            projects_cmd::projects_close,
+            projects_cmd::projects_reorder,
+            projects_cmd::projects_move_to_new_window,
+            projects_cmd::projects_reveal,
+            projects_cmd::projects_list,
+            projects_cmd::projects_tree_state,
+            projects_cmd::projects_save_tree_state,
+            layout_cmd::layout_side_size,
+            layout_cmd::layout_set_side_size,
+            notifications_cmd::notifications_list,
+            notifications_cmd::notifications_post,
+            notifications_cmd::notifications_dismiss,
+            notifications_cmd::notifications_clear,
+            notifications_cmd::notifications_mark_read,
+            projects_cmd::projects_files,
+            commands_cmd::commands_list,
+            usage_cmd::storage_report,
+            usage_cmd::storage_clear_cache,
+            usage_cmd::storage_clear_tools,
+            usage_cmd::storage_remove_previous,
+            usage_cmd::memory_report,
+            usage_cmd::memory_set_budget,
+            install_cmd::install_classify,
+            install_cmd::install_inspect,
+            install_cmd::install_commit,
+            install_cmd::install_pick,
+            install_cmd::sprouts_in_field,
+            install_cmd::field_file_read,
+            dock_cmd::dock_state,
+            dock_cmd::dock_save,
+            dock_cmd::sprouts_disable,
+            dock_cmd::sprouts_uninstall,
+            lifecycle_cmd::lifecycle_focus,
+            lifecycle_cmd::lifecycle_blur,
+            lifecycle_cmd::lifecycle_remembered,
+            lifecycle_cmd::lifecycle_next_freeze,
+            lifecycle_cmd::lifecycle_save,
+            lifecycle_cmd::lifecycle_frozen,
+            lifecycle_cmd::lifecycle_kept,
+            lifecycle_cmd::lifecycle_close,
+            lifecycle_cmd::lifecycle_running,
+            manage_cmd::sprouts_page,
+            manage_cmd::sprouts_parts,
+            manage_cmd::sprouts_set_parts,
+            calls_cmd::sprout_call,
+        ])
+        .events(collect_events![
+            notifications_cmd::NotificationsChanged,
+            dock_cmd::SproutsChanged
+        ])
 }
 
 /// Starts the app. Returns when the last window closes.
@@ -62,10 +153,40 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
 /// Panics if Tauri cannot start, which has nothing to recover into.
 pub fn run() {
     let builder = specta_builder();
+    // The sprout protocol answers from the installed sprouts, so it needs the data folder up front.
+    let sprout_paths = data_paths().expect("Croft's data folder");
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .register_uri_scheme_protocol("sprout", move |_ctx, request| {
+            protocol::handle(&sprout_paths, &request)
+        })
         .invoke_handler(builder.invoke_handler())
+        .on_window_event(|window, event| {
+            if matches!(event, WindowEvent::Destroyed) {
+                fields_cmd::window_closed(window.app_handle(), window.label());
+                projects_cmd::window_closed(window.app_handle(), window.label());
+                lifecycle_cmd::window_closed(window.app_handle(), window.label());
+            }
+        })
         .setup(move |app| {
             builder.mount_events(app);
+            let mut workspace = Workspace::new(data_paths()?);
+            // A later start shows the field the main window had (Container › Startup).
+            fields_cmd::restore_main(&mut workspace, &data_paths()?);
+            app.manage(fields_cmd::AppState {
+                workspace: Mutex::new(workspace),
+                paths: data_paths()?,
+            });
+            app.manage(install_cmd::InstallState(data_paths()?));
+            app.manage(projects_cmd::ProjectsState::new(data_paths()?));
+            app.manage(layout_cmd::LayoutState::new(data_paths()?));
+            app.manage(usage_cmd::UsageState::new(data_paths()?));
+            app.manage(lifecycle_cmd::LifecycleState::new(data_paths()?));
+            app.manage(notifications_cmd::NotificationsState::default());
+            notifications_cmd::forward(app.handle());
+            app.manage(commands_cmd::CommandsState(Mutex::new(
+                croft_core::commands::Registry::with_host_commands()?,
+            )));
             if smoke_requested() {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
@@ -74,7 +195,12 @@ pub fn run() {
                     handle.exit(1);
                 });
             }
-            let _ = app.get_webview_window("main");
+            // Windows and Linux: the shell draws the title bar and the window buttons (FR-2).
+            // macOS keeps its traffic lights over the overlay title bar (tauri.conf.json).
+            #[cfg(not(target_os = "macos"))]
+            if let Some(main) = app.get_webview_window("main") {
+                main.set_decorations(false)?;
+            }
             Ok(())
         })
         .run(tauri::generate_context!())

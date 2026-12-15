@@ -18,13 +18,17 @@ export interface FakeManifest {
   name: string;
   version: string;
   api?: string;
-  /** Flat permission names: `fs.read`, `fs.write`, `process`, `network`, `secrets`, `terminal`, `clipboard`. */
+  /** Flat permission names: `fs.read`, `fs.write`, `process`, `network`, `secrets`, `terminal`, `clipboard.read`, `clipboard.write`. */
   permissions: string[];
   views: Array<{ id: string; entry: string }>;
   /** `[[contributes.commands]]`: registered for the sprout, as the `commands` schema says. */
   commands?: Array<{ id: string; title: string }>;
   /** Whether the manifest declares a sidecar. */
   sidecar: boolean;
+  /** `[[contributes.workbench.layouts]]` (ADR-68); the first is current at the start. */
+  layouts?: Array<{ id: string; title: string }>;
+  /** `[[contributes.openers]]`: `sprout dev --open` hands a resource to the first. */
+  openers?: Array<{ id?: string; view?: string }>;
 }
 
 /** One side of a sprout the fake host talks to: its view, or its sidecar. */
@@ -51,9 +55,13 @@ export interface FakeHostOptions {
   project?: { id: string; name: string };
   /** Seeds the project: path inside the project to text content. */
   files?: Record<string, string>;
+  /** Seeds binary files (images, video): path inside the project to base64. */
+  binaryFiles?: Record<string, string>;
   settings?: Record<string, unknown>;
   locale?: string;
   theme?: Record<string, string>;
+  /** The OS folder `fs.localPath` answers inside; a virtual `/croft-fake/<project>` by default. */
+  localRoot?: string;
   /** The paths `storage.path` and `storage.cachePath` return (OS paths, for sidecars). */
   storagePath?: string;
   cachePath?: string;
@@ -62,6 +70,8 @@ export interface FakeHostOptions {
     quickPick?: Array<string[] | null>;
     input?: Array<string | null>;
     confirm?: boolean[];
+    /** Answers for `ui.resourceMenu`: the chosen item id, or null for a dismissed menu. */
+    resourceMenu?: Array<string | null>;
   };
   now?: () => number;
 }
@@ -110,8 +120,8 @@ function unavailable(what: string): RpcError {
 /**
  * An in-memory plugin API (ADR-44, FR-40): enough of every namespace for a sprout author to
  * build and test views and sidecars without Croft, with the manifest's permissions
- * enforced. It models nothing the OS does: `process`, `terminal`, `http`, `tools` and
- * `streams` answer `-32004` once permission is granted.
+ * enforced. It models nothing the OS does: `process`, `terminal`, `http` and `tools` answer
+ * `-32004` once permission is granted.
  */
 export class FakeHost {
   readonly manifest: FakeManifest;
@@ -127,8 +137,21 @@ export class FakeHost {
     { title: string; fraction?: number; message?: string; done: boolean; error?: string }
   >();
   readonly progress = new Map<string, Record<string, unknown>>();
+  readonly streams = new Map<string, { kind: string; chunks: Uint8Array[]; closed: boolean }>();
   readonly switchers = new Map<string, { items: unknown[]; current?: string }>();
   readonly companions = new Set<string>();
+  /** Files `fs.reveal` was asked to show. */
+  readonly revealed: string[] = [];
+  /** Every `ui.resourceMenu` call (the fake host draws no menu: the answer comes from `answers`). */
+  readonly menus: Array<Record<string, unknown>> = [];
+  /** Resources `openers.open` handed to the OS (`target: "system"`). */
+  readonly openedBySystem: string[] = [];
+  /** The layout ids `workbench.setLayout` switched to, in order, with their params. */
+  readonly layoutChanges: Array<{ layoutId: string; params?: unknown }> = [];
+  /** The text clipboard (`text/plain`). */
+  clipboardText: string | undefined;
+  /** Whether the host has the view in full screen. */
+  fullScreen = false;
   badge: { count?: number; dot?: boolean } = {};
 
   readonly #options: FakeHostOptions;
@@ -142,7 +165,9 @@ export class FakeHost {
     quickPick: Array<string[] | null>;
     input: Array<string | null>;
     confirm: boolean[];
+    resourceMenu: Array<string | null>;
   };
+  #layout: string | undefined;
   readonly #handlers: Record<string, Handler>;
   #nextId = 1;
 
@@ -154,6 +179,9 @@ export class FakeHost {
     this.fs.mkdirs(this.project.id);
     for (const [path, content] of Object.entries(options.files ?? {})) {
       this.fs.write(`${this.project.id}/${path}`, textEncoder.encode(content), true);
+    }
+    for (const [path, content] of Object.entries(options.binaryFiles ?? {})) {
+      this.fs.write(`${this.project.id}/${path}`, fromBase64(content), true);
     }
     this.#permissions = new Set(options.manifest.permissions);
     // The sidecar runs a sprout's declared commands; without one, the view does. A half that
@@ -167,8 +195,29 @@ export class FakeHost {
       quickPick: [...(options.answers?.quickPick ?? [])],
       input: [...(options.answers?.input ?? [])],
       confirm: [...(options.answers?.confirm ?? [])],
+      resourceMenu: [...(options.answers?.resourceMenu ?? [])],
     };
+    this.#layout = options.manifest.layouts?.[0]?.id;
     this.#handlers = this.#buildHandlers();
+  }
+
+  /** The bytes written to a stream so far, or `undefined` for an unknown id. */
+  streamBytes(streamId: string): Uint8Array | undefined {
+    const stream = this.streams.get(streamId);
+    if (!stream) return undefined;
+    const bytes = new Uint8Array(stream.chunks.reduce((sum, chunk) => sum + chunk.length, 0));
+    let offset = 0;
+    for (const chunk of stream.chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.length;
+    }
+    return bytes;
+  }
+
+  #openStream(params: Record<string, unknown>) {
+    const stream = this.streams.get(str(params, "streamId"));
+    if (!stream || stream.closed) throw invalid("`streamId` is not an open stream");
+    return stream;
   }
 
   /** Connects one half of the sprout; `name` is "view" or "sidecar". */
@@ -201,6 +250,23 @@ export class FakeHost {
     const result = await endpoint.request("initialize", this.initializeParams());
     endpoint.notify("initialized");
     return result;
+  }
+
+  /**
+   * The host handing resources to this sprout's opener (`openers.handle`, ADR-67), as the file
+   * tree, Open With or a drop does. Resolves with the sprout's answer.
+   */
+  async openUris(
+    uris: string[],
+    options: { openerId: string; viewId?: string; layoutId?: string; reason?: string },
+  ): Promise<{ handled: boolean }> {
+    const target = this.#endpoints.has("view") ? "view" : "sidecar";
+    const result = await this.#endpoint(target).request("openers.handle", {
+      uris,
+      reason: "open",
+      ...options,
+    });
+    return result as { handled: boolean };
   }
 
   /** Sends `shutdown`, then `exit`, to one half. */
@@ -566,17 +632,166 @@ export class FakeHost {
         return null;
       },
 
-      "streams.open": () => {
-        throw unavailable("binary streams");
+      // The schema defines how a sidecar fills a stream, not how a view reads it, so the fake
+      // host only keeps the bytes; tests read them through `streams` and `streamBytes`.
+      "streams.open": (_context, params) => {
+        const streamId = `st${this.#nextId++}`;
+        this.streams.set(streamId, { kind: str(params, "kind"), chunks: [], closed: false });
+        return { streamId };
       },
-      "streams.write": () => {
-        throw unavailable("binary streams");
+      "streams.write": (_context, params) => {
+        const stream = this.#openStream(params);
+        let chunk: Uint8Array;
+        try {
+          chunk = fromBase64(str(params, "data"));
+        } catch {
+          throw invalid("`data` must be base64");
+        }
+        stream.chunks.push(chunk);
+        return null;
       },
-      "streams.close": () => {
-        throw unavailable("binary streams");
+      "streams.close": (_context, params) => {
+        this.#openStream(params).closed = true;
+        return null;
       },
 
-      "openers.open": () => ({ opened: false }),
+      "openers.open": (_context, params) => {
+        const target = optStr(params, "target") ?? "sprout";
+        const uri = str(params, "uri");
+        if (target === "system") {
+          if (!this.#permissions.has("system.open")) {
+            throw new RpcError(ErrorCode.PermissionDenied, "Permission denied", {
+              code: "croft-fake-host-broker-denied",
+              detail: `openers.open with target "system" needs \`system.open\`, which ${this.manifest.id} doesn't declare`,
+            });
+          }
+          this.#key(uri);
+          this.openedBySystem.push(uri);
+          return { opened: true };
+        }
+        return { opened: false };
+      },
+
+      "streams.url": (_context, params) => {
+        const id = str(params, "streamId");
+        const stream = this.streams.get(id);
+        if (!stream) throw invalid("`streamId` is not a stream");
+        if (!stream.closed) {
+          // A real URL streams the body as it arrives (ADR-65); a blob can't, so the fake host
+          // answers once the sidecar has closed the stream.
+          throw new RpcError(
+            ErrorCode.Conflict,
+            "The fake host serves a stream's URL after the sidecar closes it.",
+            { code: "croft-fake-host-streams-notClosed" },
+          );
+        }
+        const bytes = this.streamBytes(id) ?? new Uint8Array();
+        return { url: URL.createObjectURL(new Blob([bytes.slice().buffer])) };
+      },
+
+      "sidecar.call": async (context, params) => {
+        if (context.endpoint !== "view") {
+          throw new RpcError(ErrorCode.PermissionDenied, "Permission denied", {
+            code: "croft-fake-host-sidecar-viewOnly",
+            detail: "sidecar.call goes from a view to its own sidecar",
+          });
+        }
+        if (!this.manifest.sidecar || !this.#endpoints.has("sidecar")) {
+          throw unavailable("sidecar for this sprout");
+        }
+        return await this.#endpoint("sidecar").request(str(params, "method"), params.params);
+      },
+
+      "fs.localPath": (context, params) => {
+        if (context.endpoint !== "sidecar") {
+          throw new RpcError(ErrorCode.PermissionDenied, "Permission denied", {
+            code: "croft-fake-host-broker-sidecarOnly",
+            detail: "fs.localPath is for sidecars; a view uses fs and streams",
+          });
+        }
+        const uri = str(params, "uri");
+        if (parseUri(uri).device !== "local") throw unavailable("device that holds that file");
+        const key = this.#key(uri);
+        const root = (this.#options.localRoot ?? `/croft-fake/${this.project.id}`).replace(
+          /\/+$/,
+          "",
+        );
+        return { path: `${root}${key.slice(this.project.id.length)}` };
+      },
+      "fs.reveal": (_context, params) => {
+        const uri = str(params, "uri");
+        this.#key(uri);
+        this.revealed.push(uri);
+        return null;
+      },
+
+      "ui.setFullScreen": (context, params) => {
+        if (context.endpoint !== "view") {
+          throw new RpcError(ErrorCode.PermissionDenied, "Permission denied", {
+            code: "croft-fake-host-ui-viewOnly",
+            detail: "only the focused view may ask for full screen",
+          });
+        }
+        if (typeof params.on !== "boolean") throw invalid("`on` must be a boolean");
+        if (this.fullScreen !== params.on) {
+          this.fullScreen = params.on;
+          this.#endpoints.get(context.endpoint)?.notify("ui.fullScreenChanged", { on: params.on });
+        }
+        return null;
+      },
+      "ui.resourceMenu": (_context, params) => {
+        if (!Array.isArray(params.uris) || params.uris.length === 0)
+          throw invalid("`uris` must be a non-empty array");
+        this.menus.push(params);
+        const chosen = this.#answers.resourceMenu.shift();
+        return chosen ? { chosen } : {};
+      },
+
+      "clipboard.write": (_context, params) => {
+        const items = Array.isArray(params.items)
+          ? (params.items as Array<Record<string, unknown>>)
+          : [];
+        if (items.length === 0) throw invalid("`items` must be a non-empty array");
+        for (const item of items) {
+          if (item.type !== "text/plain") throw unavailable(`clipboard type ${String(item.type)}`);
+          if (typeof item.data !== "string") throw invalid("`data` must be a string");
+        }
+        this.clipboardText = items.map((item) => item.data as string).join("\n");
+        return null;
+      },
+      "clipboard.read": (_context, params) => {
+        const types = Array.isArray(params.types) ? params.types : [];
+        if (types.length === 0) throw invalid("`types` must be a non-empty array");
+        const unsupported = types.find((type) => type !== "text/plain");
+        if (unsupported !== undefined && !types.includes("text/plain"))
+          throw unavailable(`clipboard type ${String(unsupported)}`);
+        return {
+          items:
+            this.clipboardText === undefined || !types.includes("text/plain")
+              ? []
+              : [{ type: "text/plain", data: this.clipboardText }],
+        };
+      },
+
+      "workbench.setLayout": (_context, params) => {
+        const layoutId = str(params, "layoutId");
+        if (!this.manifest.layouts?.some((layout) => layout.id === layoutId)) {
+          throw invalid(`${this.manifest.id} declares no layout \`${layoutId}\``);
+        }
+        this.#layout = layoutId;
+        this.layoutChanges.push({ layoutId, params: params.params });
+        for (const endpoint of this.#endpoints.values()) {
+          endpoint.notify("workbench.layoutChanged", {
+            layoutId,
+            ...(params.params === undefined ? {} : { params: params.params }),
+          });
+        }
+        return null;
+      },
+      "workbench.current": () => {
+        if (!this.#layout) throw unavailable("layout (the manifest declares none)");
+        return { layoutId: this.#layout };
+      },
       "providers.call": () => {
         throw new RpcError(
           ErrorCode.NotAvailable,

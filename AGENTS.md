@@ -40,11 +40,16 @@ Rules:
 1. **One plan per milestone** in `plans/<milestone>.md` (L0 first), built from the Work Breakdown: numbered tasks, source notes, files, tests, *Done when*. A plan is reviewed before coding.
 2. **One task at a time:** read its notes, write tests first where it makes sense, implement, run the checks (§5), update `plans/progress.md`, open the PR (6), clean up after the merge (7), then **stop and report** (what changed, real test output, rulings, the PR link, what's next).
 3. **Ledger** `plans/progress.md`: one line per state change, plus `Ruling:` lines (`what — why — cost if wrong`).
-4. **Worktrees:** every task runs in its **own git worktree** on its own branch, cut from `main`, **inside the repository** under `.worktree/` (ignored by git): `git worktree add -b <type>/<task-id>-<slug> .worktree/<task-id>-<slug> main`. Never outside the repository. Nothing is edited or committed in the main checkout, and nothing is committed directly to `main`.
+4. **Worktrees:** every task runs in its **own git worktree** on its own branch, cut from the **milestone branch** (`milestone/l<n>`, see 8), **inside the repository** under `.worktree/` (ignored by git): `git worktree add -b <type>/<task-id>-<slug> .worktree/<task-id>-<slug> milestone/l<n>`. Never outside the repository. Nothing is edited or committed in the main checkout, and nothing is committed directly to `milestone/*`, `develop` or `main`.
 5. **Commits** on the task's branch: Conventional Commits, `git commit -s`, one per task unless asked otherwise.
-6. **Pull requests:** when the task is done and the checks pass, push the branch and open a **pull request to `main`**: what changed, real test output, rulings, `Closes #<issue>`. The user reviews and merges.
-7. **Clean up after every merge:** as soon as a PR is merged into `main`, remove its worktree (`git worktree remove <path>`), delete its local and remote branch, and bring the main checkout's `main` up to date (`git pull --ff-only`). No merged worktree is left behind.
-8. **GitHub project cards are moved by hand** (the board's automations are off). Tasks are issues in the milestone (L0…L9) and on the srctool **Croft** project (#10):
+6. **Pull requests:** when the task is done and the checks pass, push the branch and open a **pull request to the milestone branch**: what changed, real test output, rulings, `Closes #<issue>`. The user reviews and merges.
+7. **Clean up after every merge:** as soon as a PR is merged, remove its worktree (`git worktree remove <path>`), delete its local and remote branch, and bring the local copy of the branch it merged into up to date (`git fetch`, then fast-forward; the main checkout stays on `develop`). No merged worktree is left behind.
+8. **Branches:** the milestone branch is where the work happens, `develop` is where it's tested, and `main` changes only when a release is published. One line of history per level, nothing stacked.
+   - **`milestone/l<n>`**, *where the work happens*: cut from `develop` when the milestone starts. Task branches are cut from it, and their PRs go into it and are **squash-merged**, so it has one commit per task. Don't build a task branch on another unmerged task branch; wait for the merge and cut from the milestone branch. Fixes outside the Work Breakdown (CI, rules) go here like a task.
+   - **`develop`**, *where the work is tested*: the default branch, with the full history. When every task of the milestone is done, one PR merges the milestone branch into `develop` with a **merge commit**, so `develop`'s first-parent history is one merge per milestone; then the milestone branch is deleted. CI, dev builds and release dry runs run on `develop`.
+   - **`main`**, *changes only when a release is published*: to publish, one PR merges `develop` into `main` with a **merge commit**, and the release tag (e.g. `v0.2.0`) goes on that merge commit. Then `develop` is fast-forwarded to `main`, so `develop` always contains `main` and the two never drift apart. `main`'s first-parent history is one merge per published release (`v0.1.0` is a squash, from before this rule). Finishing a milestone doesn't by itself touch `main`.
+   - Only the git-management session merges milestone branches into `develop` and updates `main`, and only on the user's go-ahead.
+9. **GitHub project cards are moved by hand** (the board's automations are off). Tasks are issues in the milestone (L0…L9) and on the srctool **Croft** project (#10):
    - task started → its card to **In Progress**;
    - PR opened → the card stays In Progress, the PR says `Closes #<issue>`;
    - PR merged → the card to **Done**, the issue closed, and its box ticked in the milestone's parent issue;
@@ -80,5 +85,5 @@ Before reporting a task done, all checks pass; report real output, failures incl
 
 | | |
 |---|---|
-| Milestone | **L0 Paper design and the contract** — plan in `plans/L0.md` (draft, waiting for review) |
-| Next | review `plans/L0.md`, then L0-2 (`croft-protocol` codec and handshake) |
+| Milestone | **L1 Container** is complete on `milestone/l1`, waiting for the merge into `develop` (plan in `plans/L1.md`) |
+| Next | the L2 plan (`plans/L2.md`, not started, needs review before any code) |

@@ -56,7 +56,7 @@ curl -L https://github.com/srctool/croft/releases/download/v0.1.1/sprout-dev-ass
 sprout dev --browser . --assets ~/.croft-dev-assets
 ```
 
-In a sprout's `sprout.toml`, declare `api = "^0.1"`.
+In a sprout's `sprout.toml`, declare `api = "^0.2"`.
 
 ## Design
 

@@ -15,7 +15,7 @@
     },
     "name": { "description": "The name shown to users.", "type": "string", "minLength": 1, "maxLength": 60 },
     "version": { "description": "SemVer, for example 0.1.0.", "type": "string", "minLength": 1 },
-    "api": { "description": "The plugin API versions the sprout needs, as a SemVer range, for example ^0.1.", "type": "string", "minLength": 1 },
+    "api": { "description": "The plugin API versions the sprout needs, as a SemVer range, for example ^0.2.", "type": "string", "minLength": 1 },
     "license": { "description": "An SPDX license expression, for example MPL-2.0.", "type": "string", "minLength": 1 },
     "icon": { "description": "Path of the icon inside the sprout, for example icon.svg.", "type": "string", "minLength": 1 },
     "forked_from": {
@@ -90,6 +90,12 @@
       "additionalProperties": false,
       "properties": {
         "views": { "type": "array", "items": { "$ref": "#/definitions/view" } },
+        "workbench": {
+          "description": "Named layouts the host switches between (ADR-68).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "layouts": { "type": "array", "items": { "$ref": "#/definitions/layout" } } }
+        },
         "commands": { "type": "array", "items": { "$ref": "#/definitions/command" } },
         "menus": { "type": "array", "items": { "$ref": "#/definitions/menu" } },
         "switchers": { "type": "array", "items": { "$ref": "#/definitions/switcher" } },
@@ -98,7 +104,7 @@
         "viewTypes": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
         "keybindings": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
         "companions": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
-        "openers": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
+        "openers": { "type": "array", "items": { "$ref": "#/definitions/opener" } },
         "statusItems": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
         "fileTree": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
         "startActions": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
@@ -142,7 +148,15 @@
           "additionalProperties": false,
           "properties": {
             "read": { "type": "array", "items": { "type": "string", "minLength": 1 } },
-            "write": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+            "write": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+            "direct": { "description": "A sidecar reads the project's files directly through fs.localPath; shown at install as 'its helper reads this project's files directly' (ADR-64).", "type": "array", "items": { "enum": ["project"] } }
+          }
+        },
+        "system": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "open": { "description": "Open a resource in the OS's default app (openers.open with target system). Flagged as wide at install, asks at run time, and executable or script types always ask again (ADR-67).", "type": "boolean" }
           }
         },
         "process": { "type": "array", "items": { "type": "string", "minLength": 1 } },
@@ -157,6 +171,40 @@
       "type": "object",
       "required": ["part"],
       "properties": { "part": { "$ref": "#/definitions/partId" } }
+    },
+    "opener": {
+      "description": "A resource opener (FR-43). Other keys pass, as for every contribution point not yet specified.",
+      "type": "object",
+      "required": ["part"],
+      "properties": {
+        "part": { "$ref": "#/definitions/partId" },
+        "id": { "description": "Named in openers.handle as openerId.", "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "view": { "description": "The view that receives the resource through openers.handle.", "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "access": { "description": "What a hand-off grants the sprout for the handed URIs, for the session: read (the default), or read and write (ADR-67).", "enum": ["read", "edit"] }
+      }
+    },
+    "layout": {
+      "description": "A workbench layout: the views the host shows in each area (ADR-68).",
+      "type": "object",
+      "required": ["id", "part", "title", "views"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "part": { "$ref": "#/definitions/partId" },
+        "title": { "type": "string", "minLength": 1 },
+        "views": {
+          "description": "area:viewId entries, for example side:folders and main:gallery.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^(side|main|bottom):[a-z][a-z0-9-]*$" }
+        },
+        "compact": {
+          "description": "The same, for a phone or a tablet (ADR-60); `views` when left out.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^(side|main|bottom):[a-z][a-z0-9-]*$" }
+        }
+      }
     },
     "view": {
       "type": "object",

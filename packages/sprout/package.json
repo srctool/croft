@@ -1,6 +1,6 @@
 {
   "name": "@srctool/sprout",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "The TypeScript SDK for sprout views and Node/Bun sidecars",
   "license": "Apache-2.0",
   "type": "module",

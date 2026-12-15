@@ -13,11 +13,16 @@ Anyone can publish a sprout, so a sprout is **untrusted code** by default. The h
 | Permission | Scope | Example |
 |---|---|---|
 | `fs.read`, `fs.write` | `project`, the sprout's own storage, or named paths | Tend writes files in the project |
+| `fs.direct` | `project` | a sidecar resolves project URIs to paths on its own device and reads them directly (`fs.localPath`, ADR-64); shown as "its helper reads this project's files directly" |
 | `process` | named executables only, never a shell | `git`, `ssh`, `gh`, `cargo` |
 | `network` | named hosts | `api.github.com` |
 | `secrets` | named keys in the OS keychain, private to the sprout and to the field | `github-token` |
-| `clipboard` | read, write | |
+| `clipboard` | read, write | Bloom's Copy Path; calls run in the shell and are logged without their content |
 | `terminal` | open an interactive terminal | a terminal sprout |
+| `system.open` | open a resource in the OS's default app (`openers.open` with `target: "system"`, ADR-67) | Bloom's Open in default app for a video it can't play; flagged as wide, asks at run time, and executable or script types always ask again |
+
+- **Host-drawn UI is consent.** Reveal, Open With and the default app chosen from the host's resource menu or picker need no permission, because the user picked them in UI the sprout can't draw or fake (ADR-67).
+- **A hand-off grants access.** A resource handed to its opener (`openers.handle`: the file tree, Open With, a drop, Finder) gives that sprout access to exactly those URIs for the session: read, plus write when the opener declares `access = "edit"` (ADR-67).
 
 - **How long a grant lasts.** Prompts at run time (a new host, an agent's `act` tool, a process outside the declared list) offer **Allow once**, **Allow for this session** and **Always allow**. Install-time permissions are "always" until the sprout is updated or uninstalled (ADR-31).
 - **Install shows the list.** The user sees every permission before installing, in plain words ("Run git, ssh and gh in this project").
@@ -35,7 +40,7 @@ flowchart LR
 ```
 
 - **Views** run in sandboxed frames with a strict Content Security Policy: no network, no `eval`, no access to the shell's DOM. They reach the outside only through `postMessage` to the host.
-- **Sidecars** are separate processes. The host passes them no inherited secrets and a cleaned environment. OS-level sandboxing of sidecars (macOS sandbox profiles, Windows AppContainer, Linux namespaces) comes **after 1.0, macOS first** (ADR-31); for 1.0 a sidecar is trusted with what the OS lets the user do, and that is said plainly on install.
+- **Sidecars** are separate processes. The host passes them no inherited secrets and a cleaned environment. OS-level sandboxing of sidecars (macOS sandbox profiles, Windows AppContainer, Linux namespaces) comes **after 1.0, macOS first** (ADR-31); for 1.0 a sidecar is trusted with what the OS lets the user do, and that is said plainly on install. When sandboxing comes, an `fs.direct` grant becomes the rule that lets the project root into the sidecar's sandbox (or, for a WebAssembly sidecar, the folder the host opens for it), and writing through a direct path also needs `fs.write` (ADR-64).
 - Tauri 2's capability system limits what the shell webview itself can call.
 - **The OS file manager** (Finder, File Explorer) only ever sees one small host-owned helper. Sprouts declare system actions; they never install shell extensions or load code into the file manager, and the whole feature is off until the user turns it on ([System Integration](16%20-%20System%20Integration.md), ADR-57).
 

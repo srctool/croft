@@ -107,9 +107,9 @@ The host's requirements, numbered so code and tests can point at them. Design is
 | ID | Requirement | Source |
 |---|---|---|
 | NFR-1 | Installer under 20 MB. | Performance |
-| NFR-2 | Cold start to the welcome tab under 1 s. | Performance |
+| NFR-2 | Cold start to the welcome tab under 1 s. On macOS the CI figure is informational; the gate is a measurement on real hardware (ADR-69). | Performance |
 | NFR-3 | Switch focus to a live sprout under 100 ms; restore a frozen one under 500 ms; switch project under 300 ms. | Performance |
-| NFR-4 | Memory with no sprouts under 150 MB; each extra live view under 50 MB; an idle Rust sidecar under 20 MB; inactive fields 0 MB. | Performance |
+| NFR-4 | Memory with no sprouts under 150 MB on macOS and Windows and under 350 MB on Linux, counted as private memory over Croft and its webview processes (ADR-69); each extra live view under 50 MB; an idle Rust sidecar under 20 MB; inactive fields 0 MB. | Performance |
 | NFR-5 | Views can't reach the network, the shell's DOM or other sprouts; only the host touches the OS. | Security |
 | NFR-6 | Nothing installs or updates without a verified signature and the user's yes. | Distribution |
 | NFR-7 | No Croft account or server is needed for anything. | ADR-19 |

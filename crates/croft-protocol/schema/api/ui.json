@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://croft.srctool.dev/schema/api/v0/ui.json",
   "title": "ui",
-  "description": "Host-rendered UI in Croft's look: notifications, pickers, dialogs, progress, dock badges and status bar items.",
+  "description": "Host-rendered UI in Croft's look: notifications, pickers, dialogs, progress, dock badges, status bar items, the resource menu (ADR-67) and full screen. Full screen is only for the focused, visible view; the host draws the way out and the frame never gets allow=fullscreen.",
   "x-methods": {
     "ui.notify": { "kind": "request", "direction": "sprout-to-host", "params": "UiNotifyParams", "result": "Null" },
     "ui.quickPick": { "kind": "request", "direction": "sprout-to-host", "params": "UiQuickPickParams", "result": "UiQuickPickResult" },
@@ -10,7 +10,10 @@
     "ui.confirm": { "kind": "request", "direction": "sprout-to-host", "params": "UiConfirmParams", "result": "UiConfirmResult" },
     "ui.progress": { "kind": "request", "direction": "sprout-to-host", "params": "UiProgressParams", "result": "Null" },
     "ui.badge": { "kind": "request", "direction": "sprout-to-host", "params": "UiBadgeParams", "result": "Null" },
-    "ui.statusItem": { "kind": "request", "direction": "sprout-to-host", "params": "UiStatusItemParams", "result": "Null" }
+    "ui.statusItem": { "kind": "request", "direction": "sprout-to-host", "params": "UiStatusItemParams", "result": "Null" },
+    "ui.setFullScreen": { "kind": "request", "direction": "sprout-to-host", "params": "UiSetFullScreenParams", "result": "Null" },
+    "ui.fullScreenChanged": { "kind": "notification", "direction": "host-to-sprout", "params": "UiFullScreenChangedParams" },
+    "ui.resourceMenu": { "kind": "request", "direction": "sprout-to-host", "params": "UiResourceMenuParams", "result": "UiResourceMenuResult" }
   },
   "definitions": {
     "UiNotifyParams": {
@@ -94,6 +97,46 @@
         "count": { "type": "integer", "minimum": 0 },
         "dot": { "type": "boolean" }
       }
+    },
+    "UiSetFullScreenParams": {
+      "description": "Asks the host to enter or leave full screen for this view. Only the focused, visible view may call it; otherwise -32000. The host decides what full screen means on each platform (the window on desktop, hiding the bottom bar on a phone) and draws the way out (Esc and an 'Esc to exit' hint). No permission is needed.",
+      "type": "object",
+      "required": ["on"],
+      "properties": { "on": { "type": "boolean" } }
+    },
+    "UiFullScreenChangedParams": {
+      "description": "The host tells the view that full screen began or ended, including when the user left it with Esc.",
+      "type": "object",
+      "required": ["on"],
+      "properties": { "on": { "type": "boolean" } }
+    },
+    "UiResourceMenuItem": {
+      "type": "object",
+      "required": ["id", "label"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string" },
+        "disabled": { "type": "boolean" }
+      }
+    },
+    "UiResourceMenuParams": {
+      "description": "Opens the host's resource menu at a point: the sprout's own items, then one standard section the same in every sprout (Reveal, Open With, Copy Path), which runs in the host. A click in host-drawn UI is the user's consent, so the standard items need no extra permission (ADR-67).",
+      "type": "object",
+      "required": ["uris", "at", "items"],
+      "properties": {
+        "uris": { "type": "array", "minItems": 1, "items": { "$ref": "common.json#/definitions/Uri" } },
+        "at": {
+          "description": "Where to open the menu, in CSS pixels of the view.",
+          "type": "object",
+          "required": ["x", "y"],
+          "properties": { "x": { "type": "number" }, "y": { "type": "number" } }
+        },
+        "items": { "description": "The sprout's own items, shown above the standard section.", "type": "array", "items": { "$ref": "#/definitions/UiResourceMenuItem" } }
+      }
+    },
+    "UiResourceMenuResult": {
+      "type": "object",
+      "properties": { "chosen": { "description": "The id of the sprout's own item the user chose; left out when the user chose a standard item or dismissed the menu.", "type": "string" } }
     },
     "UiStatusItemParams": {
       "type": "object",

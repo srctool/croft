@@ -14,6 +14,142 @@ pub struct Bytes {
     pub data: ::std::string::String,
     pub encoding: Encoding,
 }
+///`ClipboardItem`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ClipboardItem {
+    ///The content: text for text types.
+    pub data: ::std::string::String,
+    ///A MIME type; text/plain at first.
+    #[serde(rename = "type")]
+    pub type_: ClipboardItemType,
+}
+///A MIME type; text/plain at first.
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct ClipboardItemType(::std::string::String);
+impl ::std::ops::Deref for ClipboardItemType {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<ClipboardItemType> for ::std::string::String {
+    fn from(value: ClipboardItemType) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for ClipboardItemType {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for ClipboardItemType {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ClipboardItemType {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for ClipboardItemType {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///`ClipboardReadParams`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ClipboardReadParams {
+    ///The MIME types wanted, in order of preference.
+    pub types: ::std::vec::Vec<ClipboardReadParamsTypesItem>,
+}
+///`ClipboardReadParamsTypesItem`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct ClipboardReadParamsTypesItem(::std::string::String);
+impl ::std::ops::Deref for ClipboardReadParamsTypesItem {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<ClipboardReadParamsTypesItem> for ::std::string::String {
+    fn from(value: ClipboardReadParamsTypesItem) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for ClipboardReadParamsTypesItem {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for ClipboardReadParamsTypesItem {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ClipboardReadParamsTypesItem {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for ClipboardReadParamsTypesItem {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///`ClipboardReadResult`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ClipboardReadResult {
+    ///The content for the wanted types that the clipboard holds; empty when none.
+    pub items: ::std::vec::Vec<ClipboardItem>,
+}
+///`ClipboardWriteParams`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ClipboardWriteParams {
+    pub items: ::std::vec::Vec<ClipboardItem>,
+}
 ///`CommandsExecuteParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct CommandsExecuteParams {
@@ -753,6 +889,67 @@ impl ::std::convert::TryFrom<::std::string::String> for FsEntryKind {
 pub struct FsListResult {
     pub entries: ::std::vec::Vec<FsEntry>,
 }
+///For sidecars only: a view that calls fs.localPath gets -32000. Needs the fs.direct permission. The path is on the sidecar's own device; a URI that names another device gets -32004 (ADR-64).
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct FsLocalPathResult {
+    ///An OS path on the sidecar's own device.
+    pub path: FsLocalPathResultPath,
+}
+///An OS path on the sidecar's own device.
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct FsLocalPathResultPath(::std::string::String);
+impl ::std::ops::Deref for FsLocalPathResultPath {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<FsLocalPathResultPath> for ::std::string::String {
+    fn from(value: FsLocalPathResultPath) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for FsLocalPathResultPath {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for FsLocalPathResultPath {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for FsLocalPathResultPath {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for FsLocalPathResultPath {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
 ///`FsReadParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct FsReadParams {
@@ -807,7 +1004,7 @@ pub struct FsStat {
 ///`FsStreamUrlResult`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct FsStreamUrlResult {
-    ///An http(s) URL the view can use in a media element; supports Range requests.
+    ///A URL on the sprout's own origin (sprout://<id>/.croft/stream/<token>) for a media element or fetch; supports Range requests. The token is unguessable, tied to the sprout and expires.
     pub url: ::std::string::String,
 }
 ///`FsUnwatchParams`
@@ -1496,6 +1693,141 @@ impl ::std::convert::From<()> for Null {
         Self(value)
     }
 }
+///The host asks the sprout chosen as opener to show these resources. It activates and focuses the sprout, applies the layout, holds the request until the sprout's initialized, and sends it to the view the opener names (ADR-67).
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct OpenersHandleParams {
+    ///The workbench layout to apply first (ADR-68).
+    #[serde(rename = "layoutId", skip_serializing_if = "::std::option::Option::is_none")]
+    pub layout_id: ::std::option::Option<::std::string::String>,
+    ///The id of the opener the manifest declares.
+    #[serde(rename = "openerId")]
+    pub opener_id: OpenersHandleParamsOpenerId,
+    pub reason: OpenersHandleParamsReason,
+    pub uris: ::std::vec::Vec<Uri>,
+    ///The view that receives it, from the opener's view key.
+    #[serde(rename = "viewId", skip_serializing_if = "::std::option::Option::is_none")]
+    pub view_id: ::std::option::Option<::std::string::String>,
+}
+///The id of the opener the manifest declares.
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct OpenersHandleParamsOpenerId(::std::string::String);
+impl ::std::ops::Deref for OpenersHandleParamsOpenerId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<OpenersHandleParamsOpenerId> for ::std::string::String {
+    fn from(value: OpenersHandleParamsOpenerId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for OpenersHandleParamsOpenerId {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for OpenersHandleParamsOpenerId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for OpenersHandleParamsOpenerId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for OpenersHandleParamsOpenerId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///`OpenersHandleParamsReason`
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum OpenersHandleParamsReason {
+    #[serde(rename = "open")]
+    Open,
+    #[serde(rename = "systemAction")]
+    SystemAction,
+    #[serde(rename = "drop")]
+    Drop,
+}
+impl ::std::fmt::Display for OpenersHandleParamsReason {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Open => f.write_str("open"),
+            Self::SystemAction => f.write_str("systemAction"),
+            Self::Drop => f.write_str("drop"),
+        }
+    }
+}
+impl ::std::str::FromStr for OpenersHandleParamsReason {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "open" => Ok(Self::Open),
+            "systemAction" => Ok(Self::SystemAction),
+            "drop" => Ok(Self::Drop),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for OpenersHandleParamsReason {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for OpenersHandleParamsReason {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+///`OpenersHandleResult`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct OpenersHandleResult {
+    ///false makes the host try the next opener and show a notice.
+    pub handled: bool,
+}
 ///`OpenersOpenParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct OpenersOpenParams {
@@ -1504,7 +1836,69 @@ pub struct OpenersOpenParams {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub prefer_sprout: ::std::option::Option<SproutId>,
+    ///sprout (the default): the sprout that is the opener. system: the OS's default app; needs the system.open permission, and executable and script types always ask again. ask: the host's Open With picker.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub target: ::std::option::Option<OpenersOpenParamsTarget>,
     pub uri: Uri,
+}
+///sprout (the default): the sprout that is the opener. system: the OS's default app; needs the system.open permission, and executable and script types always ask again. ask: the host's Open With picker.
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum OpenersOpenParamsTarget {
+    #[serde(rename = "sprout")]
+    Sprout,
+    #[serde(rename = "system")]
+    System,
+    #[serde(rename = "ask")]
+    Ask,
+}
+impl ::std::fmt::Display for OpenersOpenParamsTarget {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Sprout => f.write_str("sprout"),
+            Self::System => f.write_str("system"),
+            Self::Ask => f.write_str("ask"),
+        }
+    }
+}
+impl ::std::str::FromStr for OpenersOpenParamsTarget {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "sprout" => Ok(Self::Sprout),
+            "system" => Ok(Self::System),
+            "ask" => Ok(Self::Ask),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for OpenersOpenParamsTarget {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for OpenersOpenParamsTarget {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
 }
 ///`OpenersOpenResult`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
@@ -2395,6 +2789,69 @@ impl<'de> ::serde::Deserialize<'de> for SettingsGetParamsKey {
 pub struct SettingsGetResult {
     pub value: Json,
 }
+///`SidecarCallParams`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct SidecarCallParams {
+    ///The sidecar method, a name the sprout chooses.
+    pub method: SidecarCallParamsMethod,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub params: ::std::option::Option<Json>,
+}
+///The sidecar method, a name the sprout chooses.
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct SidecarCallParamsMethod(::std::string::String);
+impl ::std::ops::Deref for SidecarCallParamsMethod {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<SidecarCallParamsMethod> for ::std::string::String {
+    fn from(value: SidecarCallParamsMethod) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for SidecarCallParamsMethod {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for SidecarCallParamsMethod {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for SidecarCallParamsMethod {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for SidecarCallParamsMethod {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
 ///A sprout id, for example srctool.bloom.
 #[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[serde(transparent)]
@@ -2700,6 +3157,12 @@ impl<'de> ::serde::Deserialize<'de> for StreamsOpenResultStreamId {
                 <D::Error as ::serde::de::Error>::custom(e.to_string())
             })
     }
+}
+///`StreamsUrlResult`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct StreamsUrlResult {
+    ///A URL on the sprout's own origin (sprout://<id>/.croft/stream/<token>) whose body is the stream's bytes as they arrive. The token is unguessable, tied to the sprout and expires.
+    pub url: ::std::string::String,
 }
 ///`StreamsWriteParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
@@ -3320,6 +3783,11 @@ pub struct UiConfirmParams {
 pub struct UiConfirmResult {
     pub confirmed: bool,
 }
+///The host tells the view that full screen began or ended, including when the user left it with Esc.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct UiFullScreenChangedParams {
+    pub on: bool,
+}
 ///`UiInputParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct UiInputParams {
@@ -3556,6 +4024,95 @@ pub struct UiQuickPickResult {
     #[serde(deserialize_with = "::std::option::Option::deserialize")]
     pub ids: ::std::option::Option<::std::vec::Vec<::std::string::String>>,
 }
+///`UiResourceMenuItem`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct UiResourceMenuItem {
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub disabled: ::std::option::Option<bool>,
+    pub id: UiResourceMenuItemId,
+    pub label: ::std::string::String,
+}
+///`UiResourceMenuItemId`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct UiResourceMenuItemId(::std::string::String);
+impl ::std::ops::Deref for UiResourceMenuItemId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<UiResourceMenuItemId> for ::std::string::String {
+    fn from(value: UiResourceMenuItemId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for UiResourceMenuItemId {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for UiResourceMenuItemId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for UiResourceMenuItemId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for UiResourceMenuItemId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///Opens the host's resource menu at a point: the sprout's own items, then one standard section the same in every sprout (Reveal, Open With, Copy Path), which runs in the host. A click in host-drawn UI is the user's consent, so the standard items need no extra permission (ADR-67).
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct UiResourceMenuParams {
+    pub at: UiResourceMenuParamsAt,
+    ///The sprout's own items, shown above the standard section.
+    pub items: ::std::vec::Vec<UiResourceMenuItem>,
+    pub uris: ::std::vec::Vec<Uri>,
+}
+///Where to open the menu, in CSS pixels of the view.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct UiResourceMenuParamsAt {
+    pub x: f64,
+    pub y: f64,
+}
+///`UiResourceMenuResult`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default)]
+pub struct UiResourceMenuResult {
+    ///The id of the sprout's own item the user chose; left out when the user chose a standard item or dismissed the menu.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub chosen: ::std::option::Option<::std::string::String>,
+}
+///Asks the host to enter or leave full screen for this view. Only the focused, visible view may call it; otherwise -32000. The host decides what full screen means on each platform (the window on desktop, hiding the bottom bar on a phone) and draws the way out (Esc and an 'Esc to exit' hint). No permission is needed.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct UiSetFullScreenParams {
+    pub on: bool,
+}
 ///`UiStatusItemParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct UiStatusItemParams {
@@ -3680,6 +4237,196 @@ impl<'de> ::serde::Deserialize<'de> for Uri {
             })
     }
 }
+///`WorkbenchCurrentResult`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct WorkbenchCurrentResult {
+    #[serde(rename = "layoutId")]
+    pub layout_id: WorkbenchCurrentResultLayoutId,
+}
+///`WorkbenchCurrentResultLayoutId`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct WorkbenchCurrentResultLayoutId(::std::string::String);
+impl ::std::ops::Deref for WorkbenchCurrentResultLayoutId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<WorkbenchCurrentResultLayoutId> for ::std::string::String {
+    fn from(value: WorkbenchCurrentResultLayoutId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for WorkbenchCurrentResultLayoutId {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for WorkbenchCurrentResultLayoutId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for WorkbenchCurrentResultLayoutId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for WorkbenchCurrentResultLayoutId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///`WorkbenchLayoutChangedParams`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct WorkbenchLayoutChangedParams {
+    #[serde(rename = "layoutId")]
+    pub layout_id: WorkbenchLayoutChangedParamsLayoutId,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub params: ::std::option::Option<Json>,
+}
+///`WorkbenchLayoutChangedParamsLayoutId`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct WorkbenchLayoutChangedParamsLayoutId(::std::string::String);
+impl ::std::ops::Deref for WorkbenchLayoutChangedParamsLayoutId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<WorkbenchLayoutChangedParamsLayoutId>
+for ::std::string::String {
+    fn from(value: WorkbenchLayoutChangedParamsLayoutId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for WorkbenchLayoutChangedParamsLayoutId {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for WorkbenchLayoutChangedParamsLayoutId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for WorkbenchLayoutChangedParamsLayoutId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for WorkbenchLayoutChangedParamsLayoutId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///`WorkbenchSetLayoutParams`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct WorkbenchSetLayoutParams {
+    #[serde(rename = "layoutId")]
+    pub layout_id: WorkbenchSetLayoutParamsLayoutId,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub params: ::std::option::Option<Json>,
+}
+///`WorkbenchSetLayoutParamsLayoutId`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct WorkbenchSetLayoutParamsLayoutId(::std::string::String);
+impl ::std::ops::Deref for WorkbenchSetLayoutParamsLayoutId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<WorkbenchSetLayoutParamsLayoutId> for ::std::string::String {
+    fn from(value: WorkbenchSetLayoutParamsLayoutId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for WorkbenchSetLayoutParamsLayoutId {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for WorkbenchSetLayoutParamsLayoutId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for WorkbenchSetLayoutParamsLayoutId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for WorkbenchSetLayoutParamsLayoutId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
 /// Error types.
 pub mod error {
     /// Error from a `TryFrom` or `FromStr` implementation.
@@ -3767,6 +4514,20 @@ pub const METHODS: &[MethodInfo] = &[
         result: None,
     },
     MethodInfo {
+        name: "clipboard.read",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("ClipboardReadParams"),
+        result: Some("ClipboardReadResult"),
+    },
+    MethodInfo {
+        name: "clipboard.write",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("ClipboardWriteParams"),
+        result: Some("Null"),
+    },
+    MethodInfo {
         name: "commands.execute",
         kind: MethodKind::Request,
         direction: Direction::Both,
@@ -3851,6 +4612,13 @@ pub const METHODS: &[MethodInfo] = &[
         result: Some("FsListResult"),
     },
     MethodInfo {
+        name: "fs.localPath",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("FsUriParams"),
+        result: Some("FsLocalPathResult"),
+    },
+    MethodInfo {
         name: "fs.read",
         kind: MethodKind::Request,
         direction: Direction::SproutToHost,
@@ -3870,6 +4638,13 @@ pub const METHODS: &[MethodInfo] = &[
         direction: Direction::HostToSprout,
         params: Some("FsRescanParams"),
         result: None,
+    },
+    MethodInfo {
+        name: "fs.reveal",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("FsUriParams"),
+        result: Some("Null"),
     },
     MethodInfo {
         name: "fs.stat",
@@ -4012,6 +4787,13 @@ pub const METHODS: &[MethodInfo] = &[
         result: Some("McpCallResult"),
     },
     MethodInfo {
+        name: "openers.handle",
+        kind: MethodKind::Request,
+        direction: Direction::HostToSprout,
+        params: Some("OpenersHandleParams"),
+        result: Some("OpenersHandleResult"),
+    },
+    MethodInfo {
         name: "openers.open",
         kind: MethodKind::Request,
         direction: Direction::SproutToHost,
@@ -4152,6 +4934,13 @@ pub const METHODS: &[MethodInfo] = &[
         result: Some("Null"),
     },
     MethodInfo {
+        name: "sidecar.call",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("SidecarCallParams"),
+        result: Some("Json"),
+    },
+    MethodInfo {
         name: "storage.cachePath",
         kind: MethodKind::Request,
         direction: Direction::SproutToHost,
@@ -4185,6 +4974,13 @@ pub const METHODS: &[MethodInfo] = &[
         direction: Direction::SproutToHost,
         params: Some("StreamsOpenParams"),
         result: Some("StreamsOpenResult"),
+    },
+    MethodInfo {
+        name: "streams.url",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("StreamsIdParams"),
+        result: Some("StreamsUrlResult"),
     },
     MethodInfo {
         name: "streams.write",
@@ -4278,6 +5074,13 @@ pub const METHODS: &[MethodInfo] = &[
         result: Some("UiConfirmResult"),
     },
     MethodInfo {
+        name: "ui.fullScreenChanged",
+        kind: MethodKind::Notification,
+        direction: Direction::HostToSprout,
+        params: Some("UiFullScreenChangedParams"),
+        result: None,
+    },
+    MethodInfo {
         name: "ui.input",
         kind: MethodKind::Request,
         direction: Direction::SproutToHost,
@@ -4306,10 +5109,45 @@ pub const METHODS: &[MethodInfo] = &[
         result: Some("UiQuickPickResult"),
     },
     MethodInfo {
+        name: "ui.resourceMenu",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("UiResourceMenuParams"),
+        result: Some("UiResourceMenuResult"),
+    },
+    MethodInfo {
+        name: "ui.setFullScreen",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("UiSetFullScreenParams"),
+        result: Some("Null"),
+    },
+    MethodInfo {
         name: "ui.statusItem",
         kind: MethodKind::Request,
         direction: Direction::SproutToHost,
         params: Some("UiStatusItemParams"),
+        result: Some("Null"),
+    },
+    MethodInfo {
+        name: "workbench.current",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: None,
+        result: Some("WorkbenchCurrentResult"),
+    },
+    MethodInfo {
+        name: "workbench.layoutChanged",
+        kind: MethodKind::Notification,
+        direction: Direction::HostToSprout,
+        params: Some("WorkbenchLayoutChangedParams"),
+        result: None,
+    },
+    MethodInfo {
+        name: "workbench.setLayout",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("WorkbenchSetLayoutParams"),
         result: Some("Null"),
     },
 ];

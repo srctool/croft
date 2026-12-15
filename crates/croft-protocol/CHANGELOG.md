@@ -1,8 +1,35 @@
 # Changelog: the plugin API
 
-Every change to the plugin API lands here, with a version bump, **before** the host or any sprout uses it (ADR-44). Until 1.0 a minor version may break; from 1.0 changes within a major are additive, and deprecations are announced one major ahead. The version is `croft_protocol::API_VERSION` and `@srctool/sprout`'s `API_VERSION`; sprouts declare the range they need as `api = "^0.1"` in `sprout.toml`.
+Every change to the plugin API lands here, with a version bump, **before** the host or any sprout uses it (ADR-44). Until 1.0 a minor version may break; from 1.0 changes within a major are additive, and deprecations are announced one major ahead. The version is `croft_protocol::API_VERSION` and `@srctool/sprout`'s `API_VERSION`; sprouts declare the range they need as `api = "^0.2"` in `sprout.toml`.
 
 A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION` has no entry below.
+
+## [0.2.0], 2026-12-10
+
+The Bloom gaps (srctool/croft#96 to #104) and the rulings behind them (ADR-64 to ADR-68), in one minor bump so a sprout changes its `api` range once. **Under 1.0 a minor may break: `api = "^0.1"` no longer matches, declare `"^0.2"`.** Nothing that worked in 0.1.1 changed its meaning, except where noted under Changed. The real host serves all of this in L2; the fake host and the SDKs serve it from now (L1).
+
+### Added
+- **`sidecar.call({ method, params? })` → `Json`** (new namespace `sidecar`, ADR-66): a view's request to its own sprout's sidecar, routed by the host from the view's origin, no target and no permission; `-32004` without a sidecar; the sidecar's own errors, `$/cancelRequest` and `$/progress` pass through. Closes the v0 known gap "how a view calls its own sidecar isn't defined".
+- **`streams.url(streamId)` → `{ url }`** (ADR-65): a URL on the sprout's own origin (`sprout://<id>/.croft/stream/<token>`) whose body is the stream's bytes as they arrive. The host keeps a bounded buffer per stream and the reply to `streams.write` waits while it is full.
+- **`fs.localPath(uri)` → `{ path }`** and the permission **`fs.direct = ["project"]`** (ADR-64): for sidecars only (a view gets `-32000`); the path is on the sidecar's own device, another device's URI gets `-32004`. Shown at install as "its helper reads this project's files directly".
+- **`fs.reveal(uri)`** (ADR-67): shows the file in Finder or File Explorer; needs only `fs.read` covering the URI.
+- **`ui.setFullScreen({ on })`** and the notification **`ui.fullScreenChanged { on }`**: only the focused, visible view may ask; the host draws the way out; the frame still gets no `allow="fullscreen"` (ADR-18 unchanged).
+- **`ui.resourceMenu({ uris, at, items })` → `{ chosen? }`** (ADR-67): the host-drawn menu with the sprout's own items and one standard section (Reveal, Open With, Copy Path) that runs in the host.
+- **`clipboard.write({ items })`** and **`clipboard.read({ types })` → `{ items }`** (new namespace `clipboard`): under the existing `clipboard` permission; only `text/plain` at first, other types `-32004`; logged without content; the frame gets no `allow="clipboard-write"`.
+- **`openers.open`** takes `target`: `"sprout"` (the default, as before), `"system"` (the OS's default app) or `"ask"` (the Open With picker). **`openers.handle({ uris, openerId, viewId?, layoutId?, reason })` → `{ handled }`** is the host's request to the chosen opener (`reason`: `open`, `systemAction`, `drop`); the hand-off grants the opener access to exactly those URIs for the session (ADR-67).
+- **Permission `system.open`** (manifest `permissions.system.open = true`): gates `openers.open` with `target: "system"`; flagged as wide, asks at run time, and executable or script types always ask again.
+- **Opener keys** `view` and `access` (`"read"` or `"edit"`), and `id`, in `[[contributes.openers]]` (ADR-67).
+- **`workbench.setLayout({ layoutId, params? })`**, **`workbench.current()` → `{ layoutId }`** and the notification **`workbench.layoutChanged { layoutId, params? }`** (new namespace `workbench`), and the manifest table **`[[contributes.workbench.layouts]]`** (`id`, `part`, `title`, `views` as `area:viewId`, optional `compact`) (ADR-68).
+
+### Changed
+- **`fs.streamUrl`**'s result `url` is a URL on the sprout's own origin with Range support, not an `http(s)` URL (ADR-65). A sprout that used it with the 0.1 fake host got a `blob:` URL; use the SDK's stream helper.
+- **`commands`** are user-facing only: a sprout doesn't declare private sidecar methods as commands, it uses `sidecar.call` (ADR-66). `commands.execute` itself is unchanged.
+- The version is `0.2.0` for `croft-protocol`, `srctool-sprout`, `@srctool/sprout` and `@srctool/fake-host`.
+
+### Known gaps in 0.2
+- The real host serves none of the additions until L2 (L2-2 sidecar routing, L2-3 broker, L2-4 namespaces, L2-5 openers, L2-12 layouts). The fake host serves them as recorded stand-ins; see its notes.
+- Binary data to views is a URL with base64 chunks behind it; a binary frame in the sidecar's stdio transport comes with L2-4 or L7.
+- `process`, `terminal`, `http` and `tools` are only modelled by the real host (L2); the fake host answers `-32004`.
 
 ## [0.1.1], 2026-12-07
 

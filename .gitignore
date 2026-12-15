@@ -12,6 +12,8 @@ dist/
 
 # Built sprouts
 *.sprout
+# The view SDK copied into the samples by `pnpm build`
+sprouts/*/views/sdk/
 
 # IDEs and OS
 .idea/
@@ -26,3 +28,6 @@ crates/croft-host/gen/
 
 # Task worktrees (AGENTS.md §3.4)
 .worktree/
+test-results
+playwright-report
+perf-results.jsonl
