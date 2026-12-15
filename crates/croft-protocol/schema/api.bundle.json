@@ -17,6 +17,71 @@
       ],
       "type": "object"
     },
+    "ClipboardItem": {
+      "properties": {
+        "data": {
+          "description": "The content: text for text types.",
+          "type": "string"
+        },
+        "type": {
+          "description": "A MIME type; text/plain at first.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "data"
+      ],
+      "type": "object"
+    },
+    "ClipboardReadParams": {
+      "properties": {
+        "types": {
+          "description": "The MIME types wanted, in order of preference.",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "types"
+      ],
+      "type": "object"
+    },
+    "ClipboardReadResult": {
+      "properties": {
+        "items": {
+          "description": "The content for the wanted types that the clipboard holds; empty when none.",
+          "items": {
+            "$ref": "#/definitions/ClipboardItem"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "type": "object"
+    },
+    "ClipboardWriteParams": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/definitions/ClipboardItem"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "type": "object"
+    },
     "CommandsExecuteParams": {
       "properties": {
         "args": {
@@ -277,6 +342,20 @@
       ],
       "type": "object"
     },
+    "FsLocalPathResult": {
+      "description": "For sidecars only: a view that calls fs.localPath gets -32000. Needs the fs.direct permission. The path is on the sidecar's own device; a URI that names another device gets -32004 (ADR-64).",
+      "properties": {
+        "path": {
+          "description": "An OS path on the sidecar's own device.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
     "FsReadParams": {
       "properties": {
         "encoding": {
@@ -380,7 +459,7 @@
     "FsStreamUrlResult": {
       "properties": {
         "url": {
-          "description": "An http(s) URL the view can use in a media element; supports Range requests.",
+          "description": "A URL on the sprout's own origin (sprout://<id>/.croft/stream/<token>) for a media element or fetch; supports Range requests. The token is unguessable, tied to the sprout and expires.",
           "type": "string"
         }
       },
@@ -718,10 +797,68 @@
       "tsType": "null",
       "type": "null"
     },
+    "OpenersHandleParams": {
+      "description": "The host asks the sprout chosen as opener to show these resources. It activates and focuses the sprout, applies the layout, holds the request until the sprout's initialized, and sends it to the view the opener names (ADR-67).",
+      "properties": {
+        "layoutId": {
+          "description": "The workbench layout to apply first (ADR-68).",
+          "type": "string"
+        },
+        "openerId": {
+          "description": "The id of the opener the manifest declares.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "open",
+            "systemAction",
+            "drop"
+          ]
+        },
+        "uris": {
+          "items": {
+            "$ref": "#/definitions/Uri"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "viewId": {
+          "description": "The view that receives it, from the opener's view key.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "uris",
+        "openerId",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "OpenersHandleResult": {
+      "properties": {
+        "handled": {
+          "description": "false makes the host try the next opener and show a notice.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "handled"
+      ],
+      "type": "object"
+    },
     "OpenersOpenParams": {
       "properties": {
         "preferSprout": {
           "$ref": "#/definitions/SproutId"
+        },
+        "target": {
+          "description": "sprout (the default): the sprout that is the opener. system: the OS's default app; needs the system.open permission, and executable and script types always ask again. ask: the host's Open With picker.",
+          "enum": [
+            "sprout",
+            "system",
+            "ask"
+          ]
         },
         "uri": {
           "$ref": "#/definitions/Uri"
@@ -1240,6 +1377,22 @@
       ],
       "type": "object"
     },
+    "SidecarCallParams": {
+      "properties": {
+        "method": {
+          "description": "The sidecar method, a name the sprout chooses.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/Json"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "type": "object"
+    },
     "SproutId": {
       "description": "A sprout id, for example srctool.bloom.",
       "minLength": 1,
@@ -1308,6 +1461,18 @@
       },
       "required": [
         "streamId"
+      ],
+      "type": "object"
+    },
+    "StreamsUrlResult": {
+      "properties": {
+        "url": {
+          "description": "A URL on the sprout's own origin (sprout://<id>/.croft/stream/<token>) whose body is the stream's bytes as they arrive. The token is unguessable, tied to the sprout and expires.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
       ],
       "type": "object"
     },
@@ -1561,6 +1726,18 @@
       ],
       "type": "object"
     },
+    "UiFullScreenChangedParams": {
+      "description": "The host tells the view that full screen began or ended, including when the user left it with Esc.",
+      "properties": {
+        "on": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "on"
+      ],
+      "type": "object"
+    },
     "UiInputParams": {
       "properties": {
         "password": {
@@ -1706,6 +1883,87 @@
       ],
       "type": "object"
     },
+    "UiResourceMenuItem": {
+      "properties": {
+        "disabled": {
+          "type": "boolean"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "type": "object"
+    },
+    "UiResourceMenuParams": {
+      "description": "Opens the host's resource menu at a point: the sprout's own items, then one standard section the same in every sprout (Reveal, Open With, Copy Path), which runs in the host. A click in host-drawn UI is the user's consent, so the standard items need no extra permission (ADR-67).",
+      "properties": {
+        "at": {
+          "description": "Where to open the menu, in CSS pixels of the view.",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ],
+          "type": "object"
+        },
+        "items": {
+          "description": "The sprout's own items, shown above the standard section.",
+          "items": {
+            "$ref": "#/definitions/UiResourceMenuItem"
+          },
+          "type": "array"
+        },
+        "uris": {
+          "items": {
+            "$ref": "#/definitions/Uri"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "uris",
+        "at",
+        "items"
+      ],
+      "type": "object"
+    },
+    "UiResourceMenuResult": {
+      "properties": {
+        "chosen": {
+          "description": "The id of the sprout's own item the user chose; left out when the user chose a standard item or dismissed the menu.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "UiSetFullScreenParams": {
+      "description": "Asks the host to enter or leave full screen for this view. Only the focused, visible view may call it; otherwise -32000. The host decides what full screen means on each platform (the window on desktop, hiding the bottom bar on a phone) and draws the way out (Esc and an 'Esc to exit' hint). No permission is needed.",
+      "properties": {
+        "on": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "on"
+      ],
+      "type": "object"
+    },
     "UiStatusItemParams": {
       "properties": {
         "command": {
@@ -1735,6 +1993,48 @@
       "description": "A resource address: croft://<device>/<project>/<path>, with the local device implied (ADR-58). Views never see OS paths.",
       "minLength": 1,
       "type": "string"
+    },
+    "WorkbenchCurrentResult": {
+      "properties": {
+        "layoutId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "layoutId"
+      ],
+      "type": "object"
+    },
+    "WorkbenchLayoutChangedParams": {
+      "properties": {
+        "layoutId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/Json"
+        }
+      },
+      "required": [
+        "layoutId"
+      ],
+      "type": "object"
+    },
+    "WorkbenchSetLayoutParams": {
+      "properties": {
+        "layoutId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/Json"
+        }
+      },
+      "required": [
+        "layoutId"
+      ],
+      "type": "object"
     }
   },
   "description": "Generated by tools/codegen from schema/api/*.json. Do not edit.",
@@ -1749,6 +2049,18 @@
       "direction": "both",
       "kind": "notification",
       "params": "ProtocolProgressParams"
+    },
+    "clipboard.read": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "ClipboardReadParams",
+      "result": "ClipboardReadResult"
+    },
+    "clipboard.write": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "ClipboardWriteParams",
+      "result": "Null"
     },
     "commands.execute": {
       "direction": "both",
@@ -1818,6 +2130,12 @@
       "params": "FsUriParams",
       "result": "FsListResult"
     },
+    "fs.localPath": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "FsUriParams",
+      "result": "FsLocalPathResult"
+    },
     "fs.read": {
       "direction": "sprout-to-host",
       "kind": "request",
@@ -1834,6 +2152,12 @@
       "direction": "host-to-sprout",
       "kind": "notification",
       "params": "FsRescanParams"
+    },
+    "fs.reveal": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "FsUriParams",
+      "result": "Null"
     },
     "fs.stat": {
       "direction": "sprout-to-host",
@@ -1945,6 +2269,12 @@
       "kind": "request",
       "params": "McpCallParams",
       "result": "McpCallResult"
+    },
+    "openers.handle": {
+      "direction": "host-to-sprout",
+      "kind": "request",
+      "params": "OpenersHandleParams",
+      "result": "OpenersHandleResult"
     },
     "openers.open": {
       "direction": "sprout-to-host",
@@ -2059,6 +2389,12 @@
       "kind": "request",
       "result": "Null"
     },
+    "sidecar.call": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "SidecarCallParams",
+      "result": "Json"
+    },
     "storage.cachePath": {
       "direction": "sprout-to-host",
       "kind": "request",
@@ -2085,6 +2421,12 @@
       "kind": "request",
       "params": "StreamsOpenParams",
       "result": "StreamsOpenResult"
+    },
+    "streams.url": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "StreamsIdParams",
+      "result": "StreamsUrlResult"
     },
     "streams.write": {
       "direction": "sprout-to-host",
@@ -2161,6 +2503,11 @@
       "params": "UiConfirmParams",
       "result": "UiConfirmResult"
     },
+    "ui.fullScreenChanged": {
+      "direction": "host-to-sprout",
+      "kind": "notification",
+      "params": "UiFullScreenChangedParams"
+    },
     "ui.input": {
       "direction": "sprout-to-host",
       "kind": "request",
@@ -2185,10 +2532,38 @@
       "params": "UiQuickPickParams",
       "result": "UiQuickPickResult"
     },
+    "ui.resourceMenu": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "UiResourceMenuParams",
+      "result": "UiResourceMenuResult"
+    },
+    "ui.setFullScreen": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "UiSetFullScreenParams",
+      "result": "Null"
+    },
     "ui.statusItem": {
       "direction": "sprout-to-host",
       "kind": "request",
       "params": "UiStatusItemParams",
+      "result": "Null"
+    },
+    "workbench.current": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "result": "WorkbenchCurrentResult"
+    },
+    "workbench.layoutChanged": {
+      "direction": "host-to-sprout",
+      "kind": "notification",
+      "params": "WorkbenchLayoutChangedParams"
+    },
+    "workbench.setLayout": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "WorkbenchSetLayoutParams",
       "result": "Null"
     }
   },

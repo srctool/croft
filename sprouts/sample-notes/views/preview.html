@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright (C) 2026 Croft contributors -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Preview</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font: 13px system-ui, sans-serif;
+        color: var(--camo-color-on-surface, CanvasText);
+        background: var(--camo-color-surface, Canvas);
+      }
+      body { margin: 0; padding: 8px; border-top: 1px solid #8884; }
+      pre { margin: 0; font: inherit; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <main aria-label="Preview">
+      <pre id="text">Nothing to preview.</pre>
+    </main>
+    <script type="module" src="preview.js"></script>
+  </body>
+</html>

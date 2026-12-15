@@ -52,6 +52,10 @@ Offline: the sprouts website and update checks say they're offline; everything l
 
 Every region is a landmark; the dock is a `toolbar` with arrow-key navigation; dialogs trap focus and return it on close.
 
+## A sprout in full screen
+
+A view enters full screen only through `ui.setFullScreen` (the frame never gets `allow="fullscreen"`), and only while it's focused and visible. On desktop the window goes native full screen and the view fills it; on a phone (R3) the bottom bar hides. The host draws the way out: a short "Esc to exit" hint at the top for 2 seconds, and `Esc` (handled by the shell before the view) always leaves. The view gets `ui.fullScreenChanged`.
+
 ## App menu
 
 Built from the menu model in `croft-core::menus` (ADR-51; contents in [App Menu](../01%20-%20Foundations/15%20-%20App%20Menu.md)): native on macOS through Tauri's menu API, a ≡ dropdown and `Alt` row on Windows and Linux drawn by the shell.

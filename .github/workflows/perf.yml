@@ -1,0 +1,87 @@
+name: perf
+
+# L1-18: the performance budgets of Requirements NFR-1 to NFR-4 on the three OSes.
+# - tests/perf/budgets/run.mjs measures the built app: installer size, cold start, memory.
+# - packages/shell/e2e/perf.spec.ts times focus, restore and project switch in the shell.
+# check.mjs fails the run when a budget is over by more than 10% and writes the table to the job
+# summary. Runs nightly, on demand, and on a PR that touches the perf code.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "tests/perf/budgets/**"
+      - "packages/shell/e2e/perf.spec.ts"
+      - ".github/workflows/perf.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  perf:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            bundles: dmg
+          - os: windows-latest
+            bundles: nsis
+          - os: ubuntu-latest
+            bundles: deb
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      CROFT_PERF: "1"
+      CROFT_PERF_OUT: ${{ github.workspace }}/perf-results.jsonl
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux system packages for Tauri
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf xvfb dbus-daemon dbus-user-session
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @srctool/croft-shell exec playwright install --with-deps chromium webkit
+      - run: pnpm --filter @srctool/sprout --filter "./sprouts/*" build
+
+      # NFR-3 in the shell, in both engines.
+      - name: Shell timings (NFR-3)
+        run: pnpm --filter @srctool/croft-shell exec playwright test e2e/perf.spec.ts
+
+      # NFR-1, NFR-2, NFR-4 on the release build with its installer.
+      - name: Build the app and its installer (release)
+        run: pnpm tauri build --bundles ${{ matrix.bundles }}
+      - name: App budgets (Linux, under a virtual display)
+        if: runner.os == 'Linux'
+        # A session bus and no accessibility bridge: without them GTK waits on D-Bus calls that
+        # nothing answers (one run spent 30.9 s of every launch there), which no user's desktop does.
+        env:
+          NO_AT_BRIDGE: "1"
+          GTK_A11Y: none
+        run: dbus-run-session -- xvfb-run -a node tests/perf/budgets/run.mjs --app target/release/croft --bundle target/release/bundle --out "$CROFT_PERF_OUT"
+      - name: App budgets
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          app=target/release/croft
+          if [ "$RUNNER_OS" = "Windows" ]; then app=target/release/croft.exe; fi
+          node tests/perf/budgets/run.mjs --app "$app" --bundle target/release/bundle --out "$CROFT_PERF_OUT"
+
+      - name: Judge the results (over a budget by more than 10% fails)
+        run: node tests/perf/budgets/check.mjs "$CROFT_PERF_OUT"
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-${{ matrix.os }}
+          path: perf-results.jsonl
+          if-no-files-found: warn

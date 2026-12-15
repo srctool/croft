@@ -28,7 +28,7 @@ fn write(root: &Path, path: &str, content: &str) {
     std::fs::write(path, content).expect("write");
 }
 
-const MANIFEST: &str = "id = \"acme.hello\"\nname = \"Hello\"\nversion = \"0.1.0\"\napi = \"^0.1\"\nlicense = \"MIT\"\nicon = \"icon.svg\"\n\n[[contributes.views]]\nid = \"hello\"\npart = \"main\"\nentry = \"views/index.html\"\n";
+const MANIFEST: &str = "id = \"acme.hello\"\nname = \"Hello\"\nversion = \"0.1.0\"\napi = \"^0.2\"\nlicense = \"MIT\"\nicon = \"icon.svg\"\n\n[[contributes.views]]\nid = \"hello\"\npart = \"main\"\nentry = \"views/index.html\"\n";
 
 #[test]
 fn fr60_the_samples_in_the_repository_pass_sprout_validate() {
@@ -110,7 +110,7 @@ fn fr60_manifest_errors_are_printed_with_their_paths_and_a_sidecar_not_built_is_
     write(
         dir.path(),
         "sprout.toml",
-        "id = \"acme.hello\"\nname = \"Hello\"\nversion = \"0.1.0\"\napi = \"^0.1\"\nlicence = \"MIT\"\n[sidecar]\ncommand = \"bin/side\"\n",
+        "id = \"acme.hello\"\nname = \"Hello\"\nversion = \"0.1.0\"\napi = \"^0.2\"\nlicence = \"MIT\"\n[sidecar]\ncommand = \"bin/side\"\n",
     );
     let output = sprout(&["validate", dir.path().to_str().expect("utf8")]);
     assert_eq!(output.status.code(), Some(1));
@@ -128,7 +128,7 @@ fn fr60_manifest_errors_are_printed_with_their_paths_and_a_sidecar_not_built_is_
     write(
         dir.path(),
         "sprout.toml",
-        "id = \"acme.hello\"\nname = \"Hello\"\nversion = \"0.1.0\"\napi = \"^0.1\"\nlicense = \"MIT\"\n[sidecar]\ncommand = \"bin/side\"\n",
+        "id = \"acme.hello\"\nname = \"Hello\"\nversion = \"0.1.0\"\napi = \"^0.2\"\nlicense = \"MIT\"\n[sidecar]\ncommand = \"bin/side\"\n",
     );
     let output = sprout(&["validate", dir.path().to_str().expect("utf8")]);
     assert!(output.status.success());

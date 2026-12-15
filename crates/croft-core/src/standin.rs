@@ -1,0 +1,263 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Croft contributors
+
+//! The part of the plugin API the L1 sample sprouts need, until L2 serves it through the
+//! permission broker (plan L1, R-7): the active project, and reading, listing and writing files
+//! inside it. The shapes are `croft-protocol`'s.
+//!
+//! It is deliberately narrow. A call needs the `fs` permission declared by a part that is on in
+//! the field, stays inside the project the shell names, and can't write where a program would
+//! later run it (`.git`) or where Croft keeps a project's settings (`.croft`).
+
+use std::fs;
+use std::io::{self, Read};
+use std::path::{Component, Path, PathBuf};
+
+use serde_json::{Value, json};
+
+use crate::atomic;
+use crate::projects::Project;
+use crate::sprouts::Sprouts;
+
+/// The largest file `fs.read` returns, and `fs.write` takes.
+const FILE_LIMIT: u64 = 4 * 1024 * 1024;
+const PREFIX: &str = "croft://local/";
+
+/// A JSON-RPC error, with the stable code Croft's errors carry.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{message}")]
+pub struct CallError {
+    pub code: i32,
+    pub message: String,
+    pub detail: &'static str,
+}
+
+fn fail(code: i32, detail: &'static str, message: impl Into<String>) -> CallError {
+    CallError {
+        code,
+        message: message.into(),
+        detail,
+    }
+}
+
+fn denied(message: impl Into<String>) -> CallError {
+    fail(-32000, "croft-standin-call-denied", message)
+}
+
+fn missing(message: impl Into<String>) -> CallError {
+    fail(-32002, "croft-standin-call-notFound", message)
+}
+
+fn invalid(message: impl Into<String>) -> CallError {
+    fail(-32602, "croft-standin-call-invalid", message)
+}
+
+fn io_error(error: &io::Error) -> CallError {
+    match error.kind() {
+        io::ErrorKind::NotFound => missing("No such file."),
+        _ => fail(-32603, "croft-standin-call-io", error.kind().to_string()),
+    }
+}
+
+/// Who is calling, and about which project.
+pub struct Caller<'a> {
+    pub sprouts: &'a Sprouts,
+    pub field: &'a str,
+    pub sprout: &'a str,
+    /// The project the view belongs to; `None` when no project is open.
+    pub project: Option<&'a Project>,
+}
+
+impl Caller<'_> {
+    /// Whether a part that is on declares `fs.<access>` for the project.
+    fn may(&self, access: &str) -> Result<(), CallError> {
+        let allowed = self
+            .sprouts
+            .permissions(self.field, self.sprout)
+            .map_err(|e| denied(e.to_string()))?
+            .iter()
+            .any(|(_, permissions)| {
+                permissions
+                    .pointer(&format!("/fs/{access}"))
+                    .and_then(Value::as_array)
+                    .is_some_and(|scopes| scopes.iter().any(|s| s == "project"))
+            });
+        if allowed {
+            Ok(())
+        } else {
+            Err(denied(format!(
+                "This sprout didn't ask to {access} files in your project."
+            )))
+        }
+    }
+
+    fn project(&self) -> Result<&Project, CallError> {
+        self.project.ok_or_else(|| missing("No project is open."))
+    }
+
+    /// The path a URI names, relative to the project, with nothing that could leave it.
+    fn relative(&self, params: &Value) -> Result<PathBuf, CallError> {
+        let project = self.project()?;
+        let uri = params
+            .get("uri")
+            .and_then(Value::as_str)
+            .ok_or_else(|| invalid("`uri` is missing."))?;
+        let rest = uri
+            .strip_prefix(PREFIX)
+            .and_then(|rest| rest.strip_prefix(project.id.as_str()))
+            .filter(|rest| rest.is_empty() || rest.starts_with('/'))
+            .ok_or_else(|| denied("That address is outside this project."))?;
+        if rest.contains('\\') || rest.contains('\0') {
+            return Err(denied("That address is outside this project."));
+        }
+        let mut relative = PathBuf::new();
+        for part in Path::new(rest.trim_matches('/')).components() {
+            match part {
+                Component::Normal(name) => relative.push(name),
+                _ => return Err(denied("That address is outside this project.")),
+            }
+        }
+        Ok(relative)
+    }
+
+    /// The real path, following links, which must still be inside the project. What doesn't
+    /// exist yet is checked from its nearest existing folder.
+    fn resolve(&self, relative: &Path) -> Result<PathBuf, CallError> {
+        let root = fs::canonicalize(&self.project()?.root).map_err(|e| io_error(&e))?;
+        let wanted = root.join(relative);
+        let mut existing = wanted.as_path();
+        // `symlink_metadata`, so a link that points nowhere counts as there and is followed.
+        while fs::symlink_metadata(existing).is_err() {
+            existing = existing
+                .parent()
+                .ok_or_else(|| denied("Outside the project."))?;
+        }
+        let real = fs::canonicalize(existing)
+            .map_err(|_| denied("That address leads outside this project."))?;
+        if !real.starts_with(&root) {
+            return Err(denied("That address leads outside this project."));
+        }
+        let rest = wanted
+            .strip_prefix(existing)
+            .map_err(|_| denied("Outside the project."))?;
+        Ok(if rest.as_os_str().is_empty() {
+            real
+        } else {
+            real.join(rest)
+        })
+    }
+
+    fn list(&self, params: &Value) -> Result<Value, CallError> {
+        self.may("read")?;
+        let relative = self.relative(params)?;
+        let dir = self.resolve(&relative)?;
+        let base = params["uri"]
+            .as_str()
+            .unwrap_or_default()
+            .trim_end_matches('/');
+        let mut entries = Vec::new();
+        for entry in fs::read_dir(&dir).map_err(|e| io_error(&e))? {
+            let entry = entry.map_err(|e| io_error(&e))?;
+            let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+                continue;
+            };
+            let kind = entry.file_type().map_err(|e| io_error(&e))?;
+            let kind = if kind.is_symlink() {
+                "symlink"
+            } else if kind.is_dir() {
+                "dir"
+            } else {
+                "file"
+            };
+            entries.push((
+                name.clone(),
+                json!({ "name": name, "uri": format!("{base}/{name}"), "kind": kind }),
+            ));
+        }
+        entries.sort_by(|a, b| a.0.cmp(&b.0));
+        Ok(json!({ "entries": entries.into_iter().map(|(_, e)| e).collect::<Vec<_>>() }))
+    }
+
+    fn read(&self, params: &Value) -> Result<Value, CallError> {
+        self.may("read")?;
+        let path = self.resolve(&self.relative(params)?)?;
+        let mut bytes = Vec::new();
+        fs::File::open(&path)
+            .and_then(|file| file.take(FILE_LIMIT + 1).read_to_end(&mut bytes))
+            .map_err(|e| io_error(&e))?;
+        if bytes.len() as u64 > FILE_LIMIT {
+            return Err(invalid("The file is too large to read."));
+        }
+        let size = bytes.len();
+        let content = String::from_utf8(bytes).map_err(|_| invalid("The file isn't text."))?;
+        Ok(json!({ "content": content, "encoding": "utf8", "size": size }))
+    }
+
+    fn write(&self, params: &Value) -> Result<Value, CallError> {
+        self.may("write")?;
+        let relative = self.relative(params)?;
+        let content = params
+            .get("content")
+            .and_then(Value::as_str)
+            .ok_or_else(|| invalid("`content` is missing."))?;
+        if params
+            .get("encoding")
+            .is_some_and(|encoding| encoding != "utf8")
+        {
+            return Err(invalid("Only text can be written."));
+        }
+        if content.len() as u64 > FILE_LIMIT {
+            return Err(invalid("The file is too large to write."));
+        }
+        let path = self.resolve(&relative)?;
+        let root = fs::canonicalize(&self.project()?.root).map_err(|e| io_error(&e))?;
+        // Checked on the real path too, so a link can't lead there.
+        let guarded = |path: &Path| {
+            path.components().any(|part| {
+                part.as_os_str().to_str().is_some_and(|name| {
+                    name.eq_ignore_ascii_case(".git") || name.eq_ignore_ascii_case(".croft")
+                })
+            })
+        };
+        if relative.as_os_str().is_empty()
+            || guarded(&relative)
+            || path.strip_prefix(&root).is_ok_and(guarded)
+        {
+            return Err(denied("A sprout can't write there."));
+        }
+        let parents = params.get("createParents").and_then(Value::as_bool) == Some(true);
+        if !parents && !path.parent().is_some_and(Path::is_dir) {
+            return Err(missing("The folder doesn't exist."));
+        }
+        atomic::write(&path, content.as_bytes()).map_err(|e| io_error(&e))?;
+        Ok(Value::Null)
+    }
+
+    /// Answers one call.
+    ///
+    /// # Errors
+    ///
+    /// `-32601` for a method the stand-in doesn't serve; permission, address and file errors.
+    pub fn call(&self, method: &str, params: &Value) -> Result<Value, CallError> {
+        match method {
+            "projects.active" => Ok(json!({
+                "project": self.project.map(|p| json!({ "id": p.id, "name": p.name }))
+            })),
+            "projects.roots" => {
+                let project = self.project()?;
+                if params.get("projectId").and_then(Value::as_str) != Some(project.id.as_str()) {
+                    return Err(missing("That project isn't open here."));
+                }
+                Ok(json!({ "roots": [format!("{PREFIX}{}/", project.id)] }))
+            }
+            "fs.list" => self.list(params),
+            "fs.read" => self.read(params),
+            "fs.write" => self.write(params),
+            _ => Err(fail(
+                -32601,
+                "croft-standin-call-notServed",
+                "Not available yet.",
+            )),
+        }
+    }
+}

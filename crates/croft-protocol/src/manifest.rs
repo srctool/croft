@@ -428,7 +428,7 @@ fn semantic_checks(report: &mut Report, manifest: &Value) {
     match semver::VersionReq::parse(text("api")) {
         Err(error) => report.error(
             "api",
-            format!("`{}` isn't a SemVer range like ^0.1: {error}", text("api")),
+            format!("`{}` isn't a SemVer range like ^0.2: {error}", text("api")),
         ),
         Ok(range) => {
             let served = crate::api_version();
@@ -553,6 +553,23 @@ fn semantic_checks(report: &mut Report, manifest: &Value) {
             );
         }
     }
+    let layouts = contributes
+        .and_then(|c| c.get("workbench"))
+        .and_then(|w| w.get("layouts"))
+        .and_then(Value::as_array);
+    for (n, layout) in layouts.into_iter().flatten().enumerate() {
+        for key in ["views", "compact"] {
+            for (m, entry) in strings(layout.get(key)).enumerate() {
+                let view = entry.split_once(':').map_or(entry, |(_, view)| view);
+                if !views.contains(&view) {
+                    report.error(
+                        format!("contributes.workbench.layouts[{n}].{key}[{m}]"),
+                        unknown_reference("view", view, &views),
+                    );
+                }
+            }
+        }
+    }
     for (index, menu) in contributes
         .and_then(|c| c.get("menus"))
         .and_then(Value::as_array)
@@ -672,6 +689,17 @@ fn wide_permissions(report: &mut Report, at: &str, permissions: Option<&Value>) 
                 report.warning(format!("{at}.fs.{access}"), format!("`{scope}` is outside the project and the sprout's own storage: the installer flags it as a wide permission"));
             }
         }
+    }
+    if permissions
+        .get("system")
+        .and_then(|system| system.get("open"))
+        .and_then(Value::as_bool)
+        == Some(true)
+    {
+        report.warning(
+            format!("{at}.system.open"),
+            "opens files in the OS's default apps: the installer flags it as a wide permission",
+        );
     }
     for program in strings(permissions.get("process")) {
         let name = program

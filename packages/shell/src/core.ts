@@ -6,7 +6,14 @@
  * generated `tauri-specta` bindings; in a browser (`pnpm shell:dev`, tests) the fake core answers.
  */
 
+import type {
+  FieldDto,
+  FieldPatchDto_Deserialize as FieldPatchDto,
+  FieldSpecDto,
+} from "./bindings.ts";
 import { fakeCore } from "./fake-core/index.ts";
+
+export type { CommandError, FieldDto, FieldPatchDto, FieldSpecDto, LookDto } from "./bindings.ts";
 
 export interface AppInfo {
   readonly name: string;
@@ -16,14 +23,42 @@ export interface AppInfo {
 export interface Core {
   appInfo(): Promise<AppInfo>;
   shellReady(): Promise<void>;
+  /** Every field, each marked with the windows it is open in. */
+  fieldsList(): Promise<FieldDto[]>;
+  fieldsCreate(spec: FieldSpecDto): Promise<FieldDto>;
+  fieldsEdit(id: string, patch: FieldPatchDto): Promise<FieldDto>;
+  fieldsDuplicate(id: string, newName: string): Promise<FieldDto>;
+  fieldsDelete(id: string): Promise<void>;
+  /** The field this window shows; `null` before onboarding has made one. */
+  windowField(): Promise<FieldDto | null>;
+  windowSwitchField(fieldId: string): Promise<void>;
+  /** "New Window with Field": opens a window showing the field and returns its label. */
+  windowNewWithField(fieldId: string): Promise<string>;
+}
+
+const commands = () => import("./bindings.ts").then((m) => m.commands);
+
+function appCore(): Core {
+  return {
+    appInfo: async () => (await commands()).appInfo(),
+    shellReady: async () => {
+      await (await commands()).shellReady();
+    },
+    fieldsList: async () => (await commands()).fieldsList(),
+    fieldsCreate: async (spec) => (await commands()).fieldsCreate(spec),
+    fieldsEdit: async (id, patch) => (await commands()).fieldsEdit(id, patch),
+    fieldsDuplicate: async (id, newName) => (await commands()).fieldsDuplicate(id, newName),
+    fieldsDelete: async (id) => {
+      await (await commands()).fieldsDelete(id);
+    },
+    windowField: async () => (await commands()).windowField(),
+    windowSwitchField: async (fieldId) => {
+      await (await commands()).windowSwitchField(fieldId);
+    },
+    windowNewWithField: async (fieldId) => (await commands()).windowNewWithField(fieldId),
+  };
 }
 
 export function getCore(): Core {
-  if (!("__TAURI_INTERNALS__" in window)) return fakeCore;
-  return {
-    appInfo: async () => (await import("./bindings.ts")).commands.appInfo(),
-    shellReady: async () => {
-      await (await import("./bindings.ts")).commands.shellReady();
-    },
-  };
+  return "__TAURI_INTERNALS__" in window ? appCore() : fakeCore;
 }

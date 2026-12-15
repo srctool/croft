@@ -1,0 +1,351 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Croft contributors
+
+//! The typed commands behind focusing, freezing and restoring sprouts (FR-5, FR-27). The policy
+//! is `croft_core::lifecycle` and the saved state is `croft_core::projects::StateStore`; this
+//! file converts types. The shell owns the frames and reports what `saveState` did.
+
+use std::sync::{Mutex, MutexGuard};
+
+use croft_core::installer::InstallerError;
+use croft_core::lifecycle::{
+    Area, FileTree, Instance, Kept, Lifecycle, LiveState, Was, Workbench, workbench,
+};
+use croft_core::paths::Paths;
+use croft_core::projects::{ProjectsError, StateScope, StateStore};
+use croft_core::sprouts::Sprouts;
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use tauri::{AppHandle, Manager, State, Window};
+
+use crate::fields_cmd::CommandError;
+use crate::usage_cmd::{self, UsageState};
+
+/// The saved state's name when no project is open.
+const NO_PROJECT: &str = "_none";
+
+pub struct LifecycleState {
+    paths: Paths,
+    lifecycle: Mutex<Lifecycle>,
+}
+
+impl LifecycleState {
+    pub fn new(paths: Paths) -> Self {
+        Self {
+            paths,
+            lifecycle: Mutex::new(Lifecycle::new()),
+        }
+    }
+
+    fn lifecycle(&self) -> Result<MutexGuard<'_, Lifecycle>, CommandError> {
+        self.lifecycle.lock().map_err(|_| CommandError::state())
+    }
+
+    fn workbench(&self, field: &str, sprout: &str) -> Result<Workbench, CommandError> {
+        workbench(&Sprouts::new(self.paths.clone()), field, sprout)
+            .map_err(|e| InstallerError::from(e).into())
+    }
+
+    fn store(&self) -> StateStore {
+        StateStore::new(self.paths.clone())
+    }
+}
+
+pub fn window_closed(app: &AppHandle, label: &str) {
+    if let Some(state) = app.try_state::<LifecycleState>()
+        && let Ok(mut lifecycle) = state.lifecycle()
+    {
+        lifecycle.close_window(label);
+    }
+}
+
+/// A sprout was removed: nothing of it counts as live in any window. Turning it off in one field
+/// needs nothing here, since each window closes its own views.
+pub fn forget(app: &AppHandle, sprout: &str) {
+    if let Some(state) = app.try_state::<LifecycleState>()
+        && let Ok(mut lifecycle) = state.lifecycle()
+    {
+        lifecycle.forget(sprout);
+    }
+}
+
+fn state_error(e: ProjectsError) -> CommandError {
+    CommandError {
+        code: e.code().to_string(),
+        message: e.to_string(),
+    }
+}
+
+/// One sprout's views in the calling window.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct InstanceDto {
+    pub sprout: String,
+    /// `null` for state that follows the field, or when no project is open.
+    pub project: Option<String>,
+}
+
+impl InstanceDto {
+    fn in_window(&self, window: &Window) -> Instance {
+        Instance {
+            window: window.label().to_string(),
+            sprout: self.sprout.clone(),
+            project: self.project.clone(),
+        }
+    }
+
+    fn of(instance: Instance) -> Self {
+        Self {
+            sprout: instance.sprout,
+            project: instance.project,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct ViewDto {
+    pub id: String,
+    pub entry: String,
+    /// `side`, `main` or `bottom`.
+    pub area: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct OpeningDto {
+    pub instance: InstanceDto,
+    pub name: String,
+    pub version: String,
+    /// `show`, `hide` or `replace`.
+    pub file_tree: String,
+    pub views: Vec<ViewDto>,
+    /// `new`, `live` or `frozen`.
+    pub was: String,
+    /// What `saveState` returned last time, as JSON.
+    pub state: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct RunningDto {
+    pub instance: InstanceDto,
+    /// `active`, `hidden` or `frozen`.
+    pub state: String,
+    pub mb: u32,
+    /// Never frozen: no `saveState`, or `keepAlive`.
+    pub always_live: bool,
+}
+
+fn open(
+    state: &LifecycleState,
+    window: &Window,
+    field: &str,
+    project: Option<&str>,
+    sprout: &str,
+) -> Result<OpeningDto, CommandError> {
+    let bench = state.workbench(field, sprout)?;
+    let store = state.store();
+    if let Some(project) = project {
+        let mut saved = store.load(field, project).map_err(state_error)?;
+        if saved.focused_sprout.as_deref() != Some(sprout) {
+            saved.focused_sprout = Some(sprout.to_string());
+            store.save(field, project, &saved).map_err(state_error)?;
+        }
+    }
+    let instance = Instance {
+        window: window.label().to_string(),
+        sprout: sprout.to_string(),
+        project: match bench.scope {
+            StateScope::Project => project.map(str::to_string),
+            StateScope::Field => None,
+        },
+    };
+    let was = state
+        .lifecycle()?
+        .focus(instance.clone(), bench.expected_mb, bench.keep_alive);
+    // Sent even for live views: the shell uses it only when it has to make them, which it also
+    // does after a reload.
+    let saved = store
+        .sprout(
+            field,
+            instance.project.as_deref().unwrap_or(NO_PROJECT),
+            sprout,
+            bench.scope,
+        )
+        .map_err(state_error)?
+        .map(|value| value.to_string());
+    Ok(OpeningDto {
+        instance: InstanceDto::of(instance),
+        name: bench.name,
+        version: bench.version,
+        file_tree: match bench.file_tree {
+            FileTree::Show => "show",
+            FileTree::Hide => "hide",
+            FileTree::Replace => "replace",
+        }
+        .into(),
+        views: bench
+            .views
+            .into_iter()
+            .map(|view| ViewDto {
+                id: view.id,
+                entry: view.entry,
+                area: match view.area {
+                    Area::Side => "side",
+                    Area::Main => "main",
+                    Area::Bottom => "bottom",
+                }
+                .into(),
+            })
+            .collect(),
+        was: match was {
+            Was::New => "new",
+            Was::Live => "live",
+            Was::Frozen => "frozen",
+        }
+        .into(),
+        state: saved,
+    })
+}
+
+/// Focuses a sprout. The shell then asks what to freeze, before it makes the views.
+#[tauri::command]
+#[specta::specta]
+pub fn lifecycle_focus(
+    window: Window,
+    state: State<'_, LifecycleState>,
+    field: String,
+    project: Option<String>,
+    sprout: String,
+) -> Result<OpeningDto, CommandError> {
+    open(&state, &window, &field, project.as_deref(), &sprout)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn lifecycle_blur(
+    window: Window,
+    state: State<'_, LifecycleState>,
+) -> Result<(), CommandError> {
+    state.lifecycle()?.blur(window.label());
+    Ok(())
+}
+
+/// The sprout that had the focus in this project, last time.
+#[tauri::command]
+#[specta::specta]
+pub fn lifecycle_remembered(
+    state: State<'_, LifecycleState>,
+    field: String,
+    project: String,
+) -> Result<Option<String>, CommandError> {
+    Ok(state
+        .store()
+        .load(&field, &project)
+        .map_err(state_error)?
+        .focused_sprout)
+}
+
+/// Async: the memory is read to find the default budget.
+#[tauri::command]
+#[specta::specta]
+pub async fn lifecycle_next_freeze(
+    window: Window,
+    state: State<'_, LifecycleState>,
+    usage: State<'_, UsageState>,
+) -> Result<Option<InstanceDto>, CommandError> {
+    let budget = usage_cmd::budget_mb(&usage)?;
+    Ok(state
+        .lifecycle()?
+        .next_freeze(window.label(), budget)
+        .map(InstanceDto::of))
+}
+
+/// Keeps what `saveState` returned; `state` is JSON.
+#[tauri::command]
+#[specta::specta]
+pub fn lifecycle_save(
+    state: State<'_, LifecycleState>,
+    field: String,
+    instance: InstanceDto,
+    saved: String,
+) -> Result<(), CommandError> {
+    let value = serde_json::from_str(&saved).map_err(|e| CommandError {
+        code: "croft-host-lifecycle-state".into(),
+        message: e.to_string(),
+    })?;
+    let scope = state.workbench(&field, &instance.sprout)?.scope;
+    state
+        .store()
+        .save_sprout(
+            &field,
+            instance.project.as_deref().unwrap_or(NO_PROJECT),
+            &instance.sprout,
+            scope,
+            value,
+        )
+        .map_err(state_error)
+}
+
+/// The views were saved and unloaded.
+#[tauri::command]
+#[specta::specta]
+pub fn lifecycle_frozen(
+    window: Window,
+    state: State<'_, LifecycleState>,
+    instance: InstanceDto,
+) -> Result<(), CommandError> {
+    state.lifecycle()?.freeze(&instance.in_window(&window));
+    Ok(())
+}
+
+/// The views couldn't be saved, so they stay; `no_hooks` says they never can be.
+#[tauri::command]
+#[specta::specta]
+pub fn lifecycle_kept(
+    window: Window,
+    state: State<'_, LifecycleState>,
+    instance: InstanceDto,
+    no_hooks: bool,
+) -> Result<(), CommandError> {
+    let why = if no_hooks {
+        Kept::NoHooks
+    } else {
+        Kept::SaveFailed
+    };
+    state.lifecycle()?.keep(&instance.in_window(&window), why);
+    Ok(())
+}
+
+/// The views are gone without being frozen: another field, or a sprout turned off.
+#[tauri::command]
+#[specta::specta]
+pub fn lifecycle_close(
+    window: Window,
+    state: State<'_, LifecycleState>,
+    instance: InstanceDto,
+) -> Result<(), CommandError> {
+    state.lifecycle()?.close(&instance.in_window(&window));
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn lifecycle_running(
+    window: Window,
+    state: State<'_, LifecycleState>,
+) -> Result<Vec<RunningDto>, CommandError> {
+    Ok(state
+        .lifecycle()?
+        .rows(window.label())
+        .into_iter()
+        .map(|row| RunningDto {
+            state: match row.state {
+                LiveState::Active => "active",
+                LiveState::Hidden => "hidden",
+                LiveState::Frozen => "frozen",
+            }
+            .into(),
+            mb: row.mb,
+            always_live: row.keep_alive || row.kept == Some(Kept::NoHooks),
+            instance: InstanceDto::of(row.instance),
+        })
+        .collect())
+}

@@ -23,15 +23,24 @@ workspace = true
 tauri-build = { version = "2.6", features = [] }
 
 [dependencies]
+tauri-plugin-dialog.workspace = true
+tauri-plugin-opener.workspace = true
 croft-core = { path = "../croft-core" }
 serde = { version = "1", features = ["derive"] }
+# Parsing the state a view saved (MIT or Apache-2.0), already in the workspace.
+serde_json.workspace = true
 specta = { version = "=2.0.0-rc.28", features = ["derive"] }
 specta-typescript = "0.0.15"
 tauri = { version = "2.13", features = [] }
 tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
 thiserror = "2"
 tracing = "0.1"
+# Receiving the core's events (MIT).
+tokio = { workspace = true, features = ["sync"] }
 
 [features]
 # Set by `tauri build`: serve the shell from the bundled files instead of the dev server.
 custom-protocol = ["tauri/custom-protocol"]
+
+[dev-dependencies]
+tempfile.workspace = true

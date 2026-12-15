@@ -2,6 +2,7 @@
 
 import { invoke as __TAURI_INVOKE } from "@tauri-apps/api/core";
 import type { InvokeOptions } from "@tauri-apps/api/core";
+import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
@@ -11,6 +12,101 @@ export const commands = {
 	 *  which is what the three-OS CI job waits for (NFR-9).
 	 */
 	shellReady: (options?: InvokeOptions) => __TAURI_INVOKE<void>("shell_ready", undefined, options),
+	fieldsList: (options?: InvokeOptions) => __TAURI_INVOKE<FieldDto[]>("fields_list", undefined, options),
+	fieldsCreate: (spec: FieldSpecDto, options?: InvokeOptions) => __TAURI_INVOKE<FieldDto>("fields_create", { spec }, options),
+	fieldsEdit: (id: string, patch: FieldPatchDto_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<FieldDto>("fields_edit", { id, patch }, options),
+	fieldsDuplicate: (id: string, newName: string, options?: InvokeOptions) => __TAURI_INVOKE<FieldDto>("fields_duplicate", { id, newName }, options),
+	fieldsDelete: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("fields_delete", { id }, options),
+	/**  The field this window shows, or `None` before onboarding has made one. */
+	windowField: (options?: InvokeOptions) => __TAURI_INVOKE<FieldDto | null>("window_field", undefined, options),
+	/**  Shows another field in this window. */
+	windowSwitchField: (fieldId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("window_switch_field", { fieldId }, options),
+	/**
+	 *  "New Window with Field": opens a second window showing `field_id` and returns its label.
+	 *  Async because creating a window from a synchronous command can deadlock on Windows.
+	 */
+	windowNewWithField: (fieldId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("window_new_with_field", { fieldId }, options),
+	projectsState: (options?: InvokeOptions) => __TAURI_INVOKE<ProjectsDto_Serialize>("projects_state", undefined, options),
+	projectsOpen: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_open", { path }, options),
+	/**
+	 *  "Open Folder…": the OS's folder picker. Cancelling does nothing.
+	 *  Async so the blocking picker doesn't run on the main thread.
+	 */
+	projectsPickFolder: (options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_pick_folder", undefined, options),
+	projectsActivate: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_activate", { id }, options),
+	projectsClose: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_close", { id }, options),
+	projectsReorder: (id: string, index: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_reorder", { id, index }, options),
+	/**  "Move to New Window": a second window in the same field with that project (ADR-33). */
+	projectsMoveToNewWindow: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("projects_move_to_new_window", { id }, options),
+	projectsReveal: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_reveal", { id }, options),
+	projectsList: (id: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<EntryDto[]>("projects_list", { id, path }, options),
+	projectsTreeState: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<TreeStateDto>("projects_tree_state", { id }, options),
+	projectsSaveTreeState: (id: string, tree: TreeStateDto, options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_save_tree_state", { id, tree }, options),
+	/**  The file tree's share of the window's width, or `None` until the user has resized it. */
+	layoutSideSize: (options?: InvokeOptions) => __TAURI_INVOKE<number | null>("layout_side_size", undefined, options),
+	layoutSetSideSize: (size: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_side_size", { size }, options),
+	notificationsList: (options?: InvokeOptions) => __TAURI_INVOKE<NoticeDto_Serialize[]>("notifications_list", undefined, options),
+	/**  A notice from Croft's own shell. Sprouts post through the `ui` API, behind the broker (L2). */
+	notificationsPost: (level: LevelDto, title: string | null, message: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("notifications_post", { level, title, message }, options),
+	notificationsDismiss: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("notifications_dismiss", { id }, options),
+	notificationsClear: (options?: InvokeOptions) => __TAURI_INVOKE<null>("notifications_clear", undefined, options),
+	notificationsMarkRead: (options?: InvokeOptions) => __TAURI_INVOKE<null>("notifications_mark_read", undefined, options),
+	/**  Every file of the project, for the palette. Async: walking a big folder takes a moment. */
+	projectsFiles: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("projects_files", { id }, options),
+	commandsList: (options?: InvokeOptions) => __TAURI_INVOKE<CommandDto[]>("commands_list", undefined, options),
+	/**  Async: walking the folders takes a moment. */
+	storageReport: (options?: InvokeOptions) => __TAURI_INVOKE<StorageDto_Serialize>("storage_report", undefined, options),
+	storageClearCache: (sprout: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("storage_clear_cache", { sprout }, options),
+	storageClearTools: (options?: InvokeOptions) => __TAURI_INVOKE<null>("storage_clear_tools", undefined, options),
+	storageRemovePrevious: (sprout: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("storage_remove_previous", { sprout }, options),
+	memoryReport: (options?: InvokeOptions) => __TAURI_INVOKE<MemoryDto>("memory_report", undefined, options),
+	memorySetBudget: (mb: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("memory_set_budget", { mb }, options),
+	/**  `sprout`, `field`, `dev`, `folder` or `other`. */
+	installClassify: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("install_classify", { path }, options),
+	/**  Async: checking a large package takes a moment. */
+	installInspect: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<ReviewDto_Serialize>("install_inspect", { path }, options),
+	installCommit: (field: string, path: string, digest: string, choice: ChoiceDto, options?: InvokeOptions) => __TAURI_INVOKE<null>("install_commit", { field, path, digest, choice }, options),
+	/**  "Browse…": the OS's file picker for `.sprout` files. Empty when cancelled. */
+	installPick: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("install_pick", undefined, options),
+	/**  The sprouts on in a field. */
+	sproutsInField: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<InstalledDto[]>("sprouts_in_field", { field }, options),
+	/**  Reads a `.croft-field` file for review; nothing is fetched or written. */
+	fieldFileRead: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<FieldFileDto_Serialize>("field_file_read", { path }, options),
+	dockState: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<DockDto_Serialize>("dock_state", { field }, options),
+	dockSave: (field: string, prefs: DockPrefsDto_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("dock_save", { field, prefs }, options),
+	/**  "Disable in this field": settings and data stay. */
+	sproutsDisable: (field: string, id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("sprouts_disable", { field, id }, options),
+	/**  Removes the sprout from the machine; the shell asks first. Async: it deletes folders. */
+	sproutsUninstall: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("sprouts_uninstall", { id }, options),
+	/**  Focuses a sprout. The shell then asks what to freeze, before it makes the views. */
+	lifecycleFocus: (field: string, project: string | null, sprout: string, options?: InvokeOptions) => __TAURI_INVOKE<OpeningDto_Serialize>("lifecycle_focus", { field, project, sprout }, options),
+	lifecycleBlur: (options?: InvokeOptions) => __TAURI_INVOKE<null>("lifecycle_blur", undefined, options),
+	/**  The sprout that had the focus in this project, last time. */
+	lifecycleRemembered: (field: string, project: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("lifecycle_remembered", { field, project }, options),
+	/**  Async: the memory is read to find the default budget. */
+	lifecycleNextFreeze: (options?: InvokeOptions) => __TAURI_INVOKE<InstanceDto_Serialize | null>("lifecycle_next_freeze", undefined, options),
+	/**  Keeps what `saveState` returned; `state` is JSON. */
+	lifecycleSave: (field: string, instance: InstanceDto_Deserialize, saved: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("lifecycle_save", { field, instance, saved }, options),
+	/**  The views were saved and unloaded. */
+	lifecycleFrozen: (instance: InstanceDto_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("lifecycle_frozen", { instance }, options),
+	/**  The views couldn't be saved, so they stay; `no_hooks` says they never can be. */
+	lifecycleKept: (instance: InstanceDto_Deserialize, noHooks: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("lifecycle_kept", { instance, noHooks }, options),
+	/**  The views are gone without being frozen: another field, or a sprout turned off. */
+	lifecycleClose: (instance: InstanceDto_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("lifecycle_close", { instance }, options),
+	lifecycleRunning: (options?: InvokeOptions) => __TAURI_INVOKE<RunningDto_Serialize[]>("lifecycle_running", undefined, options),
+	/**  Async: it reads every sprout's manifest. */
+	sproutsPage: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<SproutsPageDto_Serialize>("sprouts_page", { field }, options),
+	sproutsParts: (field: string, id: string, options?: InvokeOptions) => __TAURI_INVOKE<SproutPartsDto_Serialize>("sprouts_parts", { field, id }, options),
+	/**  Sets a field's parts, turning the sprout on in it if it wasn't; every window reads again. */
+	sproutsSetParts: (field: string, id: string, parts: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("sprouts_set_parts", { field, id, parts }, options),
+	/**  Async: it reads and writes files. */
+	sproutCall: (field: string, project: string | null, sprout: string, method: string, params: string, options?: InvokeOptions) => __TAURI_INVOKE<CallReplyDto_Serialize>("sprout_call", { field, project, sprout, method, params }, options),
+};
+
+/** Events */
+export const events = {
+	notificationsChanged: makeEvent<NotificationsChanged_Serialize, NotificationsChanged_Deserialize>("notifications-changed"),
+	sproutsChanged: makeEvent<SproutsChanged, SproutsChanged>("sprouts-changed"),
 };
 
 /* Types */
@@ -19,3 +115,536 @@ export type AppInfo = {
 	name: string,
 	version: string,
 };
+
+export type CallErrorDto = {
+	/**  The JSON-RPC error code. */
+	code: number,
+	message: string,
+	/**  Croft's stable `module-layer-function-type` code. */
+	detail: string,
+};
+
+/**  What the view gets: a result as JSON, or an error. */
+export type CallReplyDto = CallReplyDto_Serialize | CallReplyDto_Deserialize;
+
+/**  What the view gets: a result as JSON, or an error. */
+export type CallReplyDto_Deserialize = {
+	result?: string | null,
+	error?: CallErrorDto | null,
+};
+
+/**  What the view gets: a result as JSON, or an error. */
+export type CallReplyDto_Serialize = {
+	result: string | null,
+	error: CallErrorDto | null,
+};
+
+export type ChoiceDto = {
+	parts: string[],
+	unsigned: boolean,
+	new_key: boolean,
+	key_change: boolean,
+	downgrade: boolean,
+};
+
+export type CommandDto = {
+	id: string,
+	title: string,
+	source: string,
+};
+
+/**  Every command's error: a stable code for logic and a sentence for people. */
+export type CommandError = {
+	code: string,
+	message: string,
+};
+
+export type DockDto = DockDto_Serialize | DockDto_Deserialize;
+
+export type DockDto_Deserialize = {
+	prefs: DockPrefsDto_Deserialize,
+	items: DockItemDto_Deserialize[],
+};
+
+export type DockDto_Serialize = {
+	prefs: DockPrefsDto_Serialize,
+	items: DockItemDto_Serialize[],
+};
+
+export type DockItemDto = DockItemDto_Serialize | DockItemDto_Deserialize;
+
+export type DockItemDto_Deserialize = {
+	id: string,
+	name: string,
+	dev: boolean,
+	/**  SVG source, or `null` to draw the initial. */
+	icon?: string | null,
+};
+
+export type DockItemDto_Serialize = {
+	id: string,
+	name: string,
+	dev: boolean,
+	/**  SVG source, or `null` to draw the initial. */
+	icon: string | null,
+};
+
+export type DockPrefsDto = DockPrefsDto_Serialize | DockPrefsDto_Deserialize;
+
+export type DockPrefsDto_Deserialize = {
+	floating: boolean,
+	auto_hide: boolean,
+	order: string[],
+	/**  The floating bar's place as fractions of the window; `null` until it was moved. */
+	x?: number | null,
+	y?: number | null,
+};
+
+export type DockPrefsDto_Serialize = {
+	floating: boolean,
+	auto_hide: boolean,
+	order: string[],
+	/**  The floating bar's place as fractions of the window; `null` until it was moved. */
+	x: number | null,
+	y: number | null,
+};
+
+export type EntryDto = {
+	name: string,
+	path: string,
+	dir: boolean,
+};
+
+/**  A field, and the windows it is open in (a field open in another window is marked). */
+export type FieldDto = {
+	id: string,
+	spec: FieldSpecDto,
+	open_in: string[],
+};
+
+export type FieldFileDto = FieldFileDto_Serialize | FieldFileDto_Deserialize;
+
+export type FieldFileDto_Deserialize = {
+	spec: FieldSpecDto,
+	sprouts: FieldSproutRefDto_Deserialize[],
+};
+
+export type FieldFileDto_Serialize = {
+	spec: FieldSpecDto,
+	sprouts: FieldSproutRefDto_Serialize[],
+};
+
+export type FieldPatchDto = FieldPatchDto_Serialize | FieldPatchDto_Deserialize;
+
+export type FieldPatchDto_Deserialize = {
+	name?: string | null,
+	icon?: string | null,
+	color?: string | null,
+	purpose?: string | null,
+	look?: LookDto | null,
+};
+
+export type FieldPatchDto_Serialize = {
+	name: string | null,
+	icon: string | null,
+	color: string | null,
+	purpose: string | null,
+	look: LookDto | null,
+};
+
+export type FieldSpecDto = {
+	name: string,
+	icon: string,
+	color: string,
+	purpose: string,
+	look: LookDto,
+};
+
+export type FieldSproutRefDto = FieldSproutRefDto_Serialize | FieldSproutRefDto_Deserialize;
+
+export type FieldSproutRefDto_Deserialize = {
+	id: string,
+	download: string,
+	public_key: string,
+	parts?: string[] | null,
+};
+
+export type FieldSproutRefDto_Serialize = {
+	id: string,
+	download: string,
+	public_key: string,
+	parts: string[] | null,
+};
+
+export type FieldUsageDto = {
+	id: string,
+	bytes: number | null,
+};
+
+export type InstalledDto = {
+	id: string,
+	name: string,
+	version: string,
+	dev: boolean,
+	/**  The parts on in the field. */
+	parts: string[],
+};
+
+/**  One sprout's views in the calling window. */
+export type InstanceDto = InstanceDto_Serialize | InstanceDto_Deserialize;
+
+/**  One sprout's views in the calling window. */
+export type InstanceDto_Deserialize = {
+	sprout: string,
+	/**  `null` for state that follows the field, or when no project is open. */
+	project?: string | null,
+};
+
+/**  One sprout's views in the calling window. */
+export type InstanceDto_Serialize = {
+	sprout: string,
+	/**  `null` for state that follows the field, or when no project is open. */
+	project: string | null,
+};
+
+export type LevelDto = "info" | "success" | "warning" | "error";
+
+export type LookDto = {
+	skin: string,
+	density: string,
+	theme: string,
+	keymap: string,
+	/**  A field color to use instead of the theme's accent; empty for the theme's. */
+	accent: string,
+	/**  The interface font; empty for the platform's. */
+	font: string,
+};
+
+export type MemoryDto = {
+	total_mb: number,
+	croft_mb: number,
+	children_mb: number,
+	includes_webview: boolean,
+	budget_mb: number,
+};
+
+export type NoticeDto = NoticeDto_Serialize | NoticeDto_Deserialize;
+
+export type NoticeDto_Deserialize = {
+	id: number,
+	/**  The sprout that posted it; `null` for Croft's own. */
+	sprout?: string | null,
+	level: LevelDto,
+	title?: string | null,
+	message: string,
+	/**  `quiet`, `toast` or `sticky`. */
+	loudness: string,
+	read: boolean,
+	/**  Milliseconds since the Unix epoch. */
+	at: number | null,
+};
+
+export type NoticeDto_Serialize = {
+	id: number,
+	/**  The sprout that posted it; `null` for Croft's own. */
+	sprout: string | null,
+	level: LevelDto,
+	title: string | null,
+	message: string,
+	/**  `quiet`, `toast` or `sticky`. */
+	loudness: string,
+	read: boolean,
+	/**  Milliseconds since the Unix epoch. */
+	at: number | null,
+};
+
+/**  The list changed; `toast` is a new notice for the window labelled `window` to show. */
+export type NotificationsChanged = NotificationsChanged_Serialize | NotificationsChanged_Deserialize;
+
+/**  The list changed; `toast` is a new notice for the window labelled `window` to show. */
+export type NotificationsChanged_Deserialize = {
+	toast?: NoticeDto_Deserialize | null,
+	window?: string | null,
+};
+
+/**  The list changed; `toast` is a new notice for the window labelled `window` to show. */
+export type NotificationsChanged_Serialize = {
+	toast: NoticeDto_Serialize | null,
+	window: string | null,
+};
+
+export type OpeningDto = OpeningDto_Serialize | OpeningDto_Deserialize;
+
+export type OpeningDto_Deserialize = {
+	instance: InstanceDto_Deserialize,
+	name: string,
+	version: string,
+	/**  `show`, `hide` or `replace`. */
+	file_tree: string,
+	views: ViewDto[],
+	/**  `new`, `live` or `frozen`. */
+	was: string,
+	/**  What `saveState` returned last time, as JSON. */
+	state?: string | null,
+};
+
+export type OpeningDto_Serialize = {
+	instance: InstanceDto_Serialize,
+	name: string,
+	version: string,
+	/**  `show`, `hide` or `replace`. */
+	file_tree: string,
+	views: ViewDto[],
+	/**  `new`, `live` or `frozen`. */
+	was: string,
+	/**  What `saveState` returned last time, as JSON. */
+	state: string | null,
+};
+
+export type ProjectDto = {
+	id: string,
+	name: string,
+	/**  Shown in the project menu. Only the shell sees it; sprout views never do (ADR-58). */
+	path: string,
+	kinds: string[],
+};
+
+export type ProjectsDto = ProjectsDto_Serialize | ProjectsDto_Deserialize;
+
+export type ProjectsDto_Deserialize = {
+	open: ProjectDto[],
+	active?: string | null,
+	recent: ProjectDto[],
+};
+
+export type ProjectsDto_Serialize = {
+	open: ProjectDto[],
+	active: string | null,
+	recent: ProjectDto[],
+};
+
+export type ReviewDto = ReviewDto_Serialize | ReviewDto_Deserialize;
+
+export type ReviewDto_Deserialize = {
+	path: string,
+	id: string,
+	name: string,
+	version: string,
+	/**  `new`, `same`, `update` or `downgrade`. */
+	change: string,
+	from?: string | null,
+	/**  `pinned`, `new`, `changed`, `unsigned` or `dev`. */
+	trust: string,
+	/**  The signing key, to compare with the author's. */
+	key?: string | null,
+	/**  Bytes, as `u32`: packages are capped well below 4 GB. */
+	size: number,
+	parts: ReviewPartDto_Deserialize[],
+	warnings: string[],
+	/**  SVG source, or `null` to draw the initial. */
+	icon?: string | null,
+	digest: string,
+};
+
+export type ReviewDto_Serialize = {
+	path: string,
+	id: string,
+	name: string,
+	version: string,
+	/**  `new`, `same`, `update` or `downgrade`. */
+	change: string,
+	from: string | null,
+	/**  `pinned`, `new`, `changed`, `unsigned` or `dev`. */
+	trust: string,
+	/**  The signing key, to compare with the author's. */
+	key: string | null,
+	/**  Bytes, as `u32`: packages are capped well below 4 GB. */
+	size: number,
+	parts: ReviewPartDto_Serialize[],
+	warnings: string[],
+	/**  SVG source, or `null` to draw the initial. */
+	icon: string | null,
+	digest: string,
+};
+
+export type ReviewPartDto = ReviewPartDto_Serialize | ReviewPartDto_Deserialize;
+
+export type ReviewPartDto_Deserialize = {
+	id: string,
+	title: string,
+	required: boolean,
+	default: boolean,
+	needs: string[],
+	supported: boolean,
+	permissions: string[],
+	memory_mb?: number | null,
+};
+
+export type ReviewPartDto_Serialize = {
+	id: string,
+	title: string,
+	required: boolean,
+	default: boolean,
+	needs: string[],
+	supported: boolean,
+	permissions: string[],
+	memory_mb: number | null,
+};
+
+export type RunningDto = RunningDto_Serialize | RunningDto_Deserialize;
+
+export type RunningDto_Deserialize = {
+	instance: InstanceDto_Deserialize,
+	/**  `active`, `hidden` or `frozen`. */
+	state: string,
+	mb: number,
+	/**  Never frozen: no `saveState`, or `keepAlive`. */
+	always_live: boolean,
+};
+
+export type RunningDto_Serialize = {
+	instance: InstanceDto_Serialize,
+	/**  `active`, `hidden` or `frozen`. */
+	state: string,
+	mb: number,
+	/**  Never frozen: no `saveState`, or `keepAlive`. */
+	always_live: boolean,
+};
+
+export type SproutPartsDto = SproutPartsDto_Serialize | SproutPartsDto_Deserialize;
+
+export type SproutPartsDto_Deserialize = {
+	id: string,
+	name: string,
+	parts: ReviewPartDto_Deserialize[],
+	/**  `null` when the sprout isn't on in the field. */
+	on?: string[] | null,
+};
+
+export type SproutPartsDto_Serialize = {
+	id: string,
+	name: string,
+	parts: ReviewPartDto_Serialize[],
+	/**  `null` when the sprout isn't on in the field. */
+	on: string[] | null,
+};
+
+export type SproutRowDto = SproutRowDto_Serialize | SproutRowDto_Deserialize;
+
+export type SproutRowDto_Deserialize = {
+	id: string,
+	name: string,
+	version: string,
+	dev: boolean,
+	icon?: string | null,
+	/**  The pinned signing key; `null` for an unsigned sprout or a dev folder. */
+	key?: string | null,
+	parts: string[],
+	elsewhere: string[],
+};
+
+export type SproutRowDto_Serialize = {
+	id: string,
+	name: string,
+	version: string,
+	dev: boolean,
+	icon: string | null,
+	/**  The pinned signing key; `null` for an unsigned sprout or a dev folder. */
+	key: string | null,
+	parts: string[],
+	elsewhere: string[],
+};
+
+export type SproutUsageDto = SproutUsageDto_Serialize | SproutUsageDto_Deserialize;
+
+export type SproutUsageDto_Deserialize = {
+	id: string,
+	name: string,
+	version: string,
+	files: number | null,
+	previous_version?: string | null,
+	previous: number | null,
+	data: number | null,
+	cache: number | null,
+	dev: boolean,
+};
+
+export type SproutUsageDto_Serialize = {
+	id: string,
+	name: string,
+	version: string,
+	files: number | null,
+	previous_version: string | null,
+	previous: number | null,
+	data: number | null,
+	cache: number | null,
+	dev: boolean,
+};
+
+/**  A sprout was installed, turned off or removed: every window reads its dock again. */
+export type SproutsChanged = null;
+
+export type SproutsPageDto = SproutsPageDto_Serialize | SproutsPageDto_Deserialize;
+
+export type SproutsPageDto_Deserialize = {
+	here: SproutRowDto_Deserialize[],
+	others: SproutRowDto_Deserialize[],
+};
+
+export type SproutsPageDto_Serialize = {
+	here: SproutRowDto_Serialize[],
+	others: SproutRowDto_Serialize[],
+};
+
+export type StorageDto = StorageDto_Serialize | StorageDto_Deserialize;
+
+export type StorageDto_Deserialize = {
+	sprouts: SproutUsageDto_Deserialize[],
+	fields: FieldUsageDto[],
+	tool_cache: number | null,
+};
+
+export type StorageDto_Serialize = {
+	sprouts: SproutUsageDto_Serialize[],
+	fields: FieldUsageDto[],
+	tool_cache: number | null,
+};
+
+/**  The file tree's part of a project's saved state. */
+export type TreeStateDto = {
+	selection: string[],
+	expanded: string[],
+};
+
+export type ViewDto = {
+	id: string,
+	entry: string,
+	/**  `side`, `main` or `bottom`. */
+	area: string,
+};
+
+/* Tauri Specta runtime */
+type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;
+
+type EventEmitTo<T> = [T] extends [null] ? (target: __TAURI_EVENT.EventTarget | string) => Promise<void> : (target: __TAURI_EVENT.EventTarget | string, payload: T) => Promise<void>;
+
+function makeEvent<TListen, TEmit = TListen>(name: string, serialize?: (payload: TEmit) => unknown, deserialize?: (payload: any) => TListen) {
+    const mapEvent = (cb: __TAURI_EVENT.EventCallback<TListen>) => (event: __TAURI_EVENT.Event<any>) => cb({ ...event, payload: deserialize ? deserialize(event.payload) : event.payload });
+    const mapPayload = (payload: TEmit) => serialize ? serialize(payload) : payload;
+
+    const base = {
+        listen: (cb: __TAURI_EVENT.EventCallback<TListen>) => __TAURI_EVENT.listen(name, mapEvent(cb)),
+        once: (cb: __TAURI_EVENT.EventCallback<TListen>) => __TAURI_EVENT.once(name, mapEvent(cb)),
+        emit: ((payload: TEmit) => __TAURI_EVENT.emit(name, mapPayload(payload)) as unknown) as EventEmit<TEmit>,
+        emitTo: ((to: __TAURI_EVENT.EventTarget | string, payload: TEmit) => __TAURI_EVENT.emitTo(to, name, mapPayload(payload)) as unknown) as EventEmitTo<TEmit>
+    };
+
+    const fn = (target: import("@tauri-apps/api/webview").Webview | import("@tauri-apps/api/window").Window) => ({
+        listen: (cb: __TAURI_EVENT.EventCallback<TListen>) => target.listen(name, mapEvent(cb)),
+        once: (cb: __TAURI_EVENT.EventCallback<TListen>) => target.once(name, mapEvent(cb)),
+        emit: ((payload: TEmit) => target.emit(name, mapPayload(payload)) as unknown) as EventEmit<TEmit>,
+        emitTo: ((to: __TAURI_EVENT.EventTarget | string, payload: TEmit) => target.emitTo(to, name, mapPayload(payload)) as unknown) as EventEmitTo<TEmit>
+    });
+
+    return Object.assign(fn, base);
+}

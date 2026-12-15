@@ -11,7 +11,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/srctool/croft"
@@ -20,7 +20,8 @@ publish = false
 
 # Shared versions; each crate opts in with `dep.workspace = true`.
 # Licenses: serde, serde_json, bytes, semver, thiserror, toml, clap (MIT or Apache-2.0);
-# tokio, tokio-util, tokio-tungstenite, axum, futures-util (MIT).
+# tokio, tokio-util, tokio-tungstenite, axum, futures-util (MIT); zip, sha2, minisign-verify,
+# minisign (MIT or Apache-2.0, MIT, MIT, MIT).
 [workspace.dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
 bytes = "1.12"
@@ -29,9 +30,20 @@ futures-util = { version = "0.3", default-features = false, features = ["sink", 
 semver = { version = "1.0", features = ["serde"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+# MIT (also offered under the Unlicense): gitignore rules for the file tree (FR-4).
+ignore = "0.4"
+# MIT: memory numbers for the Memory page (also used by the L1-2 spike).
+sysinfo = "0.40"
+# MIT or Apache-2.0: the native folder picker and "reveal in file manager", called from Rust only.
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
 thiserror = "2.0"
 tempfile = "3.27"
 toml = "1"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+minisign-verify = "0.3"
+sha2 = "0.11"
+minisign = "0.10"
 jsonschema = { version = "0.64", default-features = false }
 tokio = "1.54"
 tokio-tungstenite = "0.30"

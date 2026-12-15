@@ -3,7 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "license": "Apache-2.0",
+  "type": "module",
   "scripts": {
-    "build": "echo 'sample-clock: views arrive in L1-17'"
+    "build": "node ../copy-sdk.mjs"
+  },
+  "devDependencies": {
+    "@srctool/sprout": "workspace:*"
   }
 }

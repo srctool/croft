@@ -296,52 +296,71 @@ impl Settings {
     /// A bad key, a value the schema refuses, a key path blocked by a non-table, or a failed
     /// write (the file is then unchanged).
     pub fn set(&self, scope: &Scope, key: &str, value: SettingValue) -> Result<(), SettingsError> {
-        let parts = split_key(key)?;
-        if let Some(spec) = self.spec(scope, key)
-            && !spec.kind.accepts(&value)
-        {
-            return Err(SettingsError::InvalidValue {
-                key: key.to_string(),
-            });
+        self.set_many(scope, vec![(key.to_string(), value)])
+    }
+
+    /// Sets several keys in one atomic write: either all of them are saved or none.
+    ///
+    /// # Errors
+    ///
+    /// As [`Settings::set`], for any of the entries; nothing is written then.
+    pub fn set_many(
+        &self,
+        scope: &Scope,
+        entries: Vec<(String, SettingValue)>,
+    ) -> Result<(), SettingsError> {
+        let mut parsed = Vec::with_capacity(entries.len());
+        for (key, value) in &entries {
+            let parts = split_key(key)?;
+            if let Some(spec) = self.spec(scope, key)
+                && !spec.kind.accepts(value)
+            {
+                return Err(SettingsError::InvalidValue { key: key.clone() });
+            }
+            parsed.push(parts);
         }
         let (path, mut doc) = self.load(scope)?;
-        let (last, parents) = parts
-            .split_last()
-            .ok_or_else(|| SettingsError::BadKey(key.into()))?;
-        let mut table: &mut Table = doc.as_table_mut();
-        for (depth, part) in parents.iter().enumerate() {
-            let entry = table.entry(part).or_insert_with(|| {
-                let mut t = Table::new();
-                t.set_implicit(true);
-                Item::Table(t)
-            });
-            table = entry
-                .as_table_mut()
-                .ok_or_else(|| SettingsError::Conflict {
-                    key: key.to_string(),
-                    blocker: parts[..=depth].join("."),
-                })?;
-        }
-        // Replace in place when the key exists: `insert` would drop the comment above it.
-        match table.get_mut(last) {
-            Some(existing) => {
-                let decor = existing.as_value().map(|v| v.decor().clone());
-                *existing = value.to_item();
-                if let (Some(decor), Some(new)) = (decor, existing.as_value_mut()) {
-                    *new.decor_mut() = decor;
-                }
+        for ((key, value), parts) in entries.iter().zip(&parsed) {
+            let (last, parents) = parts
+                .split_last()
+                .ok_or_else(|| SettingsError::BadKey(key.clone()))?;
+            let mut table: &mut Table = doc.as_table_mut();
+            for (depth, part) in parents.iter().enumerate() {
+                let entry = table.entry(part).or_insert_with(|| {
+                    let mut t = Table::new();
+                    t.set_implicit(true);
+                    Item::Table(t)
+                });
+                table = entry
+                    .as_table_mut()
+                    .ok_or_else(|| SettingsError::Conflict {
+                        key: key.clone(),
+                        blocker: parts[..=depth].join("."),
+                    })?;
             }
-            None => {
-                table.insert(last, value.to_item());
+            // Replace in place when the key exists: `insert` would drop the comment above it.
+            match table.get_mut(last) {
+                Some(existing) => {
+                    let decor = existing.as_value().map(|v| v.decor().clone());
+                    *existing = value.to_item();
+                    if let (Some(decor), Some(new)) = (decor, existing.as_value_mut()) {
+                        *new.decor_mut() = decor;
+                    }
+                }
+                None => {
+                    table.insert(last, value.to_item());
+                }
             }
         }
         atomic::write(&path, doc.to_string().as_bytes())
             .map_err(|source| SettingsError::Write { path, source })?;
-        // No subscriber is fine: nobody is watching.
-        let _ = self.changes.send(Change {
-            scope: scope.clone(),
-            key: key.to_string(),
-        });
+        for (key, _) in entries {
+            // No subscriber is fine: nobody is watching.
+            let _ = self.changes.send(Change {
+                scope: scope.clone(),
+                key,
+            });
+        }
         Ok(())
     }
 }
@@ -550,6 +569,41 @@ mod tests {
                 .expect_err("bad id");
             assert_eq!(err.code(), "croft-paths-id-badId");
         }
+    }
+
+    #[test]
+    fn fr_11_set_many_is_all_or_nothing() {
+        let dir = TempDir::new().expect("tempdir");
+        let s = settings(&dir);
+        let err = s
+            .set_many(
+                &Scope::Croft,
+                vec![
+                    (
+                        "look.theme".into(),
+                        SettingValue::String("one-light".into()),
+                    ),
+                    ("updates.check".into(), SettingValue::String("nope".into())),
+                ],
+            )
+            .expect_err("second entry is invalid");
+        assert_eq!(err.code(), "croft-settings-set-invalidValue");
+        assert!(!dir.path().join("data/settings.toml").exists());
+        s.set_many(
+            &Scope::Croft,
+            vec![
+                (
+                    "look.theme".into(),
+                    SettingValue::String("one-light".into()),
+                ),
+                ("updates.check".into(), SettingValue::Bool(false)),
+            ],
+        )
+        .expect("both valid");
+        assert_eq!(
+            s.get(&Scope::Croft, "updates.check").expect("get"),
+            Some(SettingValue::Bool(false))
+        );
     }
 
     #[test]

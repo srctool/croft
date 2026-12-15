@@ -7,7 +7,21 @@
 //! Spec: `docs/design/05 - Host Development/02 - Architecture.md`. Modules arrive in L1 and L2.
 
 pub mod atomic;
+pub mod commands;
+pub mod dock;
+pub mod field_file;
+pub mod fields;
+pub mod installer;
+pub mod lifecycle;
+pub mod manage;
+pub mod notifications;
+pub mod package;
 pub mod paths;
+pub mod projects;
+pub mod serve;
 pub mod settings;
+pub mod sprouts;
+pub mod standin;
+pub mod usage;
 
 pub use croft_protocol::API_VERSION;

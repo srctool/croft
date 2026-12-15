@@ -1,0 +1,303 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Croft contributors
+
+//! The typed commands for fields and the windows that show them (FR-7). The logic is
+//! `croft_core::fields`; this file only converts types and creates windows.
+
+use std::sync::Mutex;
+
+use croft_core::fields::{Field, FieldInfo, FieldPatch, FieldSpec, FieldsError, Look, Workspace};
+use croft_core::paths::Paths;
+use croft_core::settings::{Scope, SettingValue, Settings};
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+
+/// What the app keeps between commands.
+pub struct AppState {
+    pub workspace: Mutex<Workspace>,
+    pub paths: Paths,
+}
+
+const MAIN_FIELD: &str = "windows.main_field";
+
+/// Shows the field the main window last had, if it still exists.
+pub fn restore_main(workspace: &mut Workspace, paths: &Paths) {
+    let saved = Settings::new(paths.clone()).get(&Scope::Croft, MAIN_FIELD);
+    if let Ok(Some(SettingValue::String(field))) = saved {
+        // A field deleted since is simply not shown.
+        let _ = workspace.switch("main", &field);
+    }
+}
+
+fn remember_main(paths: &Paths, window: &str, field: &str) {
+    if window != "main" {
+        return;
+    }
+    let value = SettingValue::String(field.to_string());
+    if let Err(e) = Settings::new(paths.clone()).set(&Scope::Croft, MAIN_FIELD, value) {
+        tracing::warn!("couldn't remember the window's field: {e}");
+    }
+}
+
+/// Every command's error: a stable code for logic and a sentence for people.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct CommandError {
+    pub code: String,
+    pub message: String,
+}
+
+impl From<FieldsError> for CommandError {
+    fn from(e: FieldsError) -> Self {
+        Self {
+            code: e.code().to_string(),
+            message: e.to_string(),
+        }
+    }
+}
+
+impl CommandError {
+    pub(crate) fn state() -> Self {
+        Self {
+            code: "croft-host-state-poisoned".into(),
+            message: "Croft's state is damaged; restart the app".into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct LookDto {
+    pub skin: String,
+    pub density: String,
+    pub theme: String,
+    pub keymap: String,
+    /// A field color to use instead of the theme's accent; empty for the theme's.
+    pub accent: String,
+    /// The interface font; empty for the platform's.
+    pub font: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct FieldSpecDto {
+    pub name: String,
+    pub icon: String,
+    pub color: String,
+    pub purpose: String,
+    pub look: LookDto,
+}
+
+/// A field, and the windows it is open in (a field open in another window is marked).
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct FieldDto {
+    pub id: String,
+    pub spec: FieldSpecDto,
+    pub open_in: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Type)]
+pub struct FieldPatchDto {
+    pub name: Option<String>,
+    pub icon: Option<String>,
+    pub color: Option<String>,
+    pub purpose: Option<String>,
+    pub look: Option<LookDto>,
+}
+
+impl From<Look> for LookDto {
+    fn from(l: Look) -> Self {
+        Self {
+            skin: l.skin,
+            density: l.density,
+            theme: l.theme,
+            keymap: l.keymap,
+            accent: l.accent,
+            font: l.font,
+        }
+    }
+}
+
+impl From<LookDto> for Look {
+    fn from(l: LookDto) -> Self {
+        Self {
+            skin: l.skin,
+            density: l.density,
+            theme: l.theme,
+            keymap: l.keymap,
+            accent: l.accent,
+            font: l.font,
+        }
+    }
+}
+
+impl From<FieldSpec> for FieldSpecDto {
+    fn from(s: FieldSpec) -> Self {
+        Self {
+            name: s.name,
+            icon: s.icon,
+            color: s.color,
+            purpose: s.purpose,
+            look: s.look.into(),
+        }
+    }
+}
+
+impl From<FieldSpecDto> for FieldSpec {
+    fn from(s: FieldSpecDto) -> Self {
+        Self {
+            name: s.name,
+            icon: s.icon,
+            color: s.color,
+            purpose: s.purpose,
+            look: s.look.into(),
+        }
+    }
+}
+
+fn dto(field: Field, open_in: Vec<String>) -> FieldDto {
+    FieldDto {
+        id: field.id,
+        spec: field.spec.into(),
+        open_in,
+    }
+}
+
+impl From<FieldInfo> for FieldDto {
+    fn from(i: FieldInfo) -> Self {
+        dto(i.field, i.open_in)
+    }
+}
+
+pub(crate) fn lock(state: &AppState) -> Result<std::sync::MutexGuard<'_, Workspace>, CommandError> {
+    state.workspace.lock().map_err(|_| CommandError::state())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn fields_list(state: State<'_, AppState>) -> Result<Vec<FieldDto>, CommandError> {
+    let w = lock(&state)?;
+    Ok(w.list()?.into_iter().map(Into::into).collect())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn fields_create(
+    state: State<'_, AppState>,
+    spec: FieldSpecDto,
+) -> Result<FieldDto, CommandError> {
+    let w = lock(&state)?;
+    Ok(dto(w.fields.create(spec.into())?, Vec::new()))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn fields_edit(
+    state: State<'_, AppState>,
+    id: String,
+    patch: FieldPatchDto,
+) -> Result<FieldDto, CommandError> {
+    let w = lock(&state)?;
+    let patch = FieldPatch {
+        name: patch.name,
+        icon: patch.icon,
+        color: patch.color,
+        purpose: patch.purpose,
+        look: patch.look.map(Into::into),
+    };
+    let field = w.fields.edit(&id, patch)?;
+    let open_in = w.windows.windows_of(&id);
+    Ok(dto(field, open_in))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn fields_duplicate(
+    state: State<'_, AppState>,
+    id: String,
+    new_name: String,
+) -> Result<FieldDto, CommandError> {
+    let w = lock(&state)?;
+    Ok(dto(w.fields.duplicate(&id, &new_name)?, Vec::new()))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn fields_delete(state: State<'_, AppState>, id: String) -> Result<(), CommandError> {
+    let w = lock(&state)?;
+    Ok(w.delete(&id)?)
+}
+
+/// The field this window shows, or `None` before onboarding has made one.
+#[tauri::command]
+#[specta::specta]
+pub fn window_field(
+    state: State<'_, AppState>,
+    window: WebviewWindow,
+) -> Result<Option<FieldDto>, CommandError> {
+    let w = lock(&state)?;
+    let Some(id) = w.windows.field_of(window.label()).map(str::to_string) else {
+        return Ok(None);
+    };
+    let open_in = w.windows.windows_of(&id);
+    Ok(Some(dto(w.fields.get(&id)?, open_in)))
+}
+
+/// Shows another field in this window.
+#[tauri::command]
+#[specta::specta]
+pub fn window_switch_field(
+    state: State<'_, AppState>,
+    window: WebviewWindow,
+    field_id: String,
+) -> Result<(), CommandError> {
+    let mut w = lock(&state)?;
+    w.switch(window.label(), &field_id)?;
+    remember_main(&state.paths, window.label(), &field_id);
+    Ok(())
+}
+
+/// A further window showing the shell. Call it from an async command: creating a window from a
+/// synchronous one can deadlock on Windows.
+pub(crate) fn build_window(app: &AppHandle, label: &str) -> Result<(), CommandError> {
+    let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
+        .title("Croft")
+        .inner_size(1280.0, 800.0)
+        .min_inner_size(800.0, 500.0);
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true);
+    // Windows and Linux: the shell draws the title bar and the window buttons (FR-2).
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.decorations(false);
+    builder.build().map(|_| ()).map_err(|e| CommandError {
+        code: "croft-host-window-create".into(),
+        message: e.to_string(),
+    })
+}
+
+/// "New Window with Field": opens a second window showing `field_id` and returns its label.
+/// Async because creating a window from a synchronous command can deadlock on Windows.
+#[tauri::command]
+#[specta::specta]
+pub async fn window_new_with_field(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    field_id: String,
+) -> Result<String, CommandError> {
+    let label = lock(&state)?.new_window_with_field(&field_id)?;
+    if let Err(e) = build_window(&app, &label) {
+        // The window never existed, so it must not keep the field marked as open.
+        lock(&state)?.windows.close(&label);
+        return Err(e);
+    }
+    Ok(label)
+}
+
+/// A window closed: its field is no longer open there.
+pub fn window_closed(app: &AppHandle, label: &str) {
+    if let Some(state) = app.try_state::<AppState>()
+        && let Ok(mut w) = state.workspace.lock()
+    {
+        w.windows.close(label);
+    }
+}
