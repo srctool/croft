@@ -85,5 +85,5 @@ Before reporting a task done, all checks pass; report real output, failures incl
 
 | | |
 |---|---|
-| Milestone | **L1 Container** is complete on `milestone/l1`, waiting for the merge into `develop` (plan in `plans/L1.md`) |
-| Next | the L2 plan (`plans/L2.md`, not started, needs review before any code) |
+| Milestone | **L1 Container** is complete and merged into `develop` (plan in `plans/L1.md`); v0.2.0 is released |
+| Next | the L2 plan (`plans/L2.md`, needs review before any code) |
