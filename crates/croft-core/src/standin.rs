@@ -15,13 +15,13 @@ use std::path::{Component, Path, PathBuf};
 
 use serde_json::{Value, json};
 
+use crate::address::{Address, LOCAL};
 use crate::atomic;
 use crate::projects::Project;
 use crate::sprouts::Sprouts;
 
 /// The largest file `fs.read` returns, and `fs.write` takes.
 const FILE_LIMIT: u64 = 4 * 1024 * 1024;
-const PREFIX: &str = "croft://local/";
 
 /// A JSON-RPC error, with the stable code Croft's errors carry.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -74,7 +74,8 @@ impl Caller<'_> {
         let allowed = self
             .sprouts
             .permissions(self.field, self.sprout)
-            .map_err(|e| denied(e.to_string()))?
+            // The core's words can name a file on this device; a view never gets them (ADR-58).
+            .map_err(|_| denied("Croft couldn't check what this sprout may do."))?
             .iter()
             .any(|(_, permissions)| {
                 permissions
@@ -95,29 +96,28 @@ impl Caller<'_> {
         self.project.ok_or_else(|| missing("No project is open."))
     }
 
-    /// The path a URI names, relative to the project, with nothing that could leave it.
-    fn relative(&self, params: &Value) -> Result<PathBuf, CallError> {
+    /// The address a call names, and its path relative to the project. It must be in this
+    /// project, on this device, with nothing that could leave it.
+    fn address(&self, params: &Value) -> Result<(Address, PathBuf), CallError> {
         let project = self.project()?;
-        let uri = params
+        let outside = || denied("That address is outside this project.");
+        let address: Address = params
             .get("uri")
             .and_then(Value::as_str)
-            .ok_or_else(|| invalid("`uri` is missing."))?;
-        let rest = uri
-            .strip_prefix(PREFIX)
-            .and_then(|rest| rest.strip_prefix(project.id.as_str()))
-            .filter(|rest| rest.is_empty() || rest.starts_with('/'))
-            .ok_or_else(|| denied("That address is outside this project."))?;
-        if rest.contains('\\') || rest.contains('\0') {
-            return Err(denied("That address is outside this project."));
+            .ok_or_else(|| invalid("`uri` is missing."))?
+            .parse()
+            .map_err(|_| outside())?;
+        if !address.is_local() || address.project() != project.id {
+            return Err(outside());
         }
         let mut relative = PathBuf::new();
-        for part in Path::new(rest.trim_matches('/')).components() {
+        for part in Path::new(address.path()).components() {
             match part {
                 Component::Normal(name) => relative.push(name),
-                _ => return Err(denied("That address is outside this project.")),
+                _ => return Err(outside()),
             }
         }
-        Ok(relative)
+        Ok((address, relative))
     }
 
     /// The real path, following links, which must still be inside the project. What doesn't
@@ -149,12 +149,10 @@ impl Caller<'_> {
 
     fn list(&self, params: &Value) -> Result<Value, CallError> {
         self.may("read")?;
-        let relative = self.relative(params)?;
+        let (address, relative) = self.address(params)?;
         let dir = self.resolve(&relative)?;
-        let base = params["uri"]
-            .as_str()
-            .unwrap_or_default()
-            .trim_end_matches('/');
+        let base = address.to_string();
+        let base = base.trim_end_matches('/');
         let mut entries = Vec::new();
         for entry in fs::read_dir(&dir).map_err(|e| io_error(&e))? {
             let entry = entry.map_err(|e| io_error(&e))?;
@@ -180,7 +178,7 @@ impl Caller<'_> {
 
     fn read(&self, params: &Value) -> Result<Value, CallError> {
         self.may("read")?;
-        let path = self.resolve(&self.relative(params)?)?;
+        let path = self.resolve(&self.address(params)?.1)?;
         let mut bytes = Vec::new();
         fs::File::open(&path)
             .and_then(|file| file.take(FILE_LIMIT + 1).read_to_end(&mut bytes))
@@ -195,7 +193,7 @@ impl Caller<'_> {
 
     fn write(&self, params: &Value) -> Result<Value, CallError> {
         self.may("write")?;
-        let relative = self.relative(params)?;
+        let (_, relative) = self.address(params)?;
         let content = params
             .get("content")
             .and_then(Value::as_str)
@@ -248,7 +246,8 @@ impl Caller<'_> {
                 if params.get("projectId").and_then(Value::as_str) != Some(project.id.as_str()) {
                     return Err(missing("That project isn't open here."));
                 }
-                Ok(json!({ "roots": [format!("{PREFIX}{}/", project.id)] }))
+                let root = format!("croft://{LOCAL}/{}/", project.id);
+                Ok(json!({ "roots": [root] }))
             }
             "fs.list" => self.list(params),
             "fs.read" => self.read(params),

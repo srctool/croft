@@ -237,6 +237,46 @@ mod tests {
         );
     }
 
+    fn sources(dir: &std::path::Path, found: &mut Vec<PathBuf>) {
+        for entry in std::fs::read_dir(dir).expect("read a source folder") {
+            let path = entry.expect("read a source entry").path();
+            if path.is_dir() {
+                sources(&path, found);
+            } else if path.extension().is_some_and(|e| e == "ts") {
+                found.push(path);
+            }
+        }
+    }
+
+    /// FR-80 (ADR-58): the shell reaches the core only through the generated, typed commands
+    /// and events, so a shell could talk to a core on another device.
+    #[test]
+    fn fr_80_the_shell_reaches_the_core_only_through_the_bindings() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut files = Vec::new();
+        sources(&root.join("packages/shell/src"), &mut files);
+        assert!(files.len() > 10, "the shell's sources moved: {files:?}");
+        for file in files {
+            if file.file_name().is_some_and(|n| n == "bindings.ts") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&file).expect("read a shell source");
+            for raw in [
+                "@tauri-apps/api/core",
+                "@tauri-apps/api/event",
+                "__TAURI_INTERNALS__.invoke",
+            ] {
+                assert!(!text.contains(raw), "{}: uses `{raw}`", file.display());
+            }
+        }
+        let core = std::fs::read_to_string(root.join("crates/croft-core/Cargo.toml"))
+            .expect("read croft-core's manifest");
+        assert!(
+            !core.contains("tauri"),
+            "croft-core must not depend on Tauri"
+        );
+    }
+
     fn tempfile_dir() -> PathBuf {
         let dir = std::env::temp_dir().join(format!("croft-bindings-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("create temp dir");
