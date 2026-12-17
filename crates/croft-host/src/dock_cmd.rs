@@ -16,6 +16,7 @@ use crate::broker_cmd::BrokerState;
 use crate::fields_cmd::CommandError;
 use crate::install_cmd::InstallState;
 use crate::lifecycle_cmd;
+use crate::sidecar_cmd::SidecarState;
 
 /// A sprout was installed, turned off or removed: every window reads its dock again.
 #[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
@@ -106,12 +107,14 @@ pub fn dock_save(
 pub fn sprouts_disable(
     app: AppHandle,
     state: State<'_, InstallState>,
+    sidecars: State<'_, SidecarState>,
     field: String,
     id: String,
 ) -> Result<(), CommandError> {
     Sprouts::new(state.0.clone())
         .disable(&field, &id)
         .map_err(fail)?;
+    sidecars.stop_in_field(&field, &id);
     sprouts_changed(&app);
     Ok(())
 }
@@ -123,8 +126,11 @@ pub async fn sprouts_uninstall(
     app: AppHandle,
     state: State<'_, InstallState>,
     broker: State<'_, BrokerState>,
+    sidecars: State<'_, SidecarState>,
     id: String,
 ) -> Result<(), CommandError> {
+    // First, and waited for: Windows can't delete a program that is running.
+    sidecars.sidecars.stop_sprout(&id).await;
     // Nothing stores secrets yet; the keychain store replaces this with the `secrets` API (L2).
     Sprouts::new(state.0.clone())
         .uninstall(&id, &NoSecrets)

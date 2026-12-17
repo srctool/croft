@@ -172,6 +172,7 @@ pub async fn install_inspect(
 pub async fn install_commit(
     app: AppHandle,
     state: State<'_, InstallState>,
+    sidecars: State<'_, crate::sidecar_cmd::SidecarState>,
     field: String,
     path: String,
     digest: String,
@@ -186,7 +187,9 @@ pub async fn install_commit(
         },
         allow_downgrade: choice.downgrade,
     };
-    installer::install(&state.0, &PathBuf::from(path), &digest, &field, &choice)?;
+    let id = installer::install(&state.0, &PathBuf::from(path), &digest, &field, &choice)?;
+    // An update's old helper stops; the next call starts the new one.
+    sidecars.sidecars.stop_sprout(&id).await;
     crate::dock_cmd::sprouts_changed(&app);
     Ok(())
 }

@@ -6,7 +6,7 @@
 //! waits for its answer.
 
 use std::collections::HashMap;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use croft_core::broker::{Answer, Broker, BrokerError, Check, Context, Denial, Reason, Request};
 use croft_core::manage;
@@ -22,7 +22,7 @@ use crate::install_cmd::InstallState;
 use crate::projects_cmd::ProjectsState;
 
 pub struct BrokerState {
-    pub broker: Broker,
+    pub broker: Arc<Broker>,
     /// The window each waiting prompt is shown in.
     asked: Mutex<HashMap<u32, String>>,
 }
@@ -30,7 +30,7 @@ pub struct BrokerState {
 impl BrokerState {
     pub fn new(paths: Paths) -> Self {
         Self {
-            broker: Broker::new(paths),
+            broker: Arc::new(Broker::new(paths)),
             asked: Mutex::default(),
         }
     }
