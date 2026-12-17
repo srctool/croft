@@ -10,12 +10,21 @@ A Tauri app opens one `sandbox="allow-scripts"` frame on the `sprout` protocol, 
 
 ## Findings
 
-| | macOS (WKWebView) | Windows (WebView2) | Linux (WebKitGTK) |
-|---|---|---|---|
-| Result | **pass** | not run yet | not run yet |
+CI run 50005008572 on srctool/croft#128 (GitHub-hosted runners, debug build).
 
-macOS 27 on an Apple silicon Mac: the webview asked for 148 ranges, all answered 206, including the end of the file first for the index. Metadata took 73 ms and each seek 23–33 ms.
+| | macOS (WKWebView) | Windows (WebView2, Edge 158) | Linux (WebKitGTK 2.52.6, Ubuntu 26.04) |
+|---|---|---|---|
+| Result | **pass** | **pass** | **fail** |
+| Ranges answered with 206 | 147 | 5 | 1 |
+| Metadata / each seek | 235 ms / 25–213 ms | 92 ms / 13–73 ms | never loads |
+| Frame origin | `sprout://spike.streams` | `http://sprout.localhost` | `sprout://spike.streams` |
+
+**Linux.** The webview asks for one range, then the `<video>` fails with `MEDIA_ERR_SRC_NOT_SUPPORTED` (4) and WebKit's GStreamer player logs `Loading failed, error: FormatError`. The same runner decodes the clip with `gst-launch-1.0 filesrc ! decodebin` (`gstreamer1.0-libav` installed), so it isn't a missing codec. Third-party reports ([matrix-axon#1192](https://github.com/matrix-axon/matrix-axon/issues/1192), [gouri#32](https://github.com/choism4/gouri/issues/32)) say WebKitGTK's media source takes only `http`, `https` and `blob` URLs; our log doesn't show that reason itself.
+
+**Windows.** The protocol handler receives `sprout://localhost/<id>/<path>`, not the `http://sprout.localhost/<id>/<path>` the frame asked for. `croft_core::serve::parse_url` reads that as a sprout called `localhost`; the spike rewrites the URI first. The app does not, so it very likely serves no sprout view on Windows (not run in the app itself; `--smoke` loads no sprout). To be fixed outside this task.
 
 ## Verdict
 
-**Open.** ADR-65 needs all three. Windows and Linux run in CI from the pull request.
+**ADR-65 fails on Linux**, so it needs a new decision before L2-4c. Never loopback. The ADR names one fallback, pull over RPC (`streams.read { streamId, maxBytes }` → `{ data, done }`); how a `<video>` would seek on top of it (a `blob:` URL or Media Source) is not tested here.
+
+The `spike (ubuntu-latest)` check stays red on purpose.
