@@ -4,10 +4,16 @@
 //! L2-4a spike (ADR-65): a sandboxed sprout frame plays and seeks a video that the host serves with
 //! Range requests on `sprout://<id>/.croft/stream/<token>`. The page reports what it saw, the host
 //! adds the ranges it was asked for, and the process exits 0 only if the video really seeked.
-//! Throwaway code: nothing here is a design.
+//!
+//! Follow-up, after Range playback failed on WebKitGTK: the frame also pulls the bytes over RPC
+//! (`streams.read`, ADR-65's named fallback) and plays them from a `blob:` URL and through Media
+//! Source. Throwaway code: nothing here is a design.
 
+use std::collections::HashMap;
 use std::sync::Mutex;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use croft_core::serve;
 use serde_json::{Value, json};
 use tauri::{AppHandle, State, http};
@@ -16,6 +22,10 @@ const ID: &str = "spike.streams";
 const CLIP: &[u8] = include_bytes!("../fixture/clip.mp4");
 /// The most one 206 carries, so a seek can't be served out of one whole-file answer.
 const CHUNK: usize = 256 * 1024;
+/// The same clip as one fragment per second, which Media Source needs (`fixture/fragment.swift`).
+const FRAGMENTED: &[u8] = include_bytes!("../fixture/clip-frag.mp4");
+/// What the throughput measure pulls.
+const BENCH: usize = 32 * 1024 * 1024;
 
 const VIEW: &str = include_str!("../ui/view.html");
 const VIEW_JS: &str = include_str!("../ui/view.js");
@@ -27,6 +37,8 @@ struct Asked {
     ranges: Mutex<Vec<Value>>,
     /// The first few URIs exactly as the handler got them.
     uris: Mutex<Vec<String>>,
+    /// How far each pulled stream has been read.
+    cursors: Mutex<HashMap<String, usize>>,
 }
 
 /// The part of the clip a `Range` header names, as inclusive bounds. `None`: not satisfiable (or
@@ -113,8 +125,46 @@ fn respond(request: &http::Request<Vec<u8>>, asked: &Asked) -> http::Response<Ve
         .unwrap_or_default()
 }
 
+/// The next part of a stream: at most `max` bytes (never more than [`CHUNK`]) from `at`, and
+/// whether that was the last of it. The stream id is `<source>#<n>`; `None` for an unknown source.
+fn chunk(stream_id: &str, at: usize, max: usize) -> Option<(Vec<u8>, bool)> {
+    let (source, _) = stream_id.split_once('#')?;
+    let (clip, len) = match source {
+        "progressive" => (CLIP, CLIP.len()),
+        "fragmented" => (FRAGMENTED, FRAGMENTED.len()),
+        "bench" => (CLIP, BENCH),
+        _ => return None,
+    };
+    let start = at.min(len);
+    let end = len.min(start + max.min(CHUNK));
+    // Only the bench is longer than its clip, so it goes round it.
+    let mut data = Vec::with_capacity(end - start);
+    while data.len() < end - start {
+        let from = (start + data.len()) % clip.len();
+        let take = (end - start - data.len()).min(clip.len() - from);
+        data.extend_from_slice(&clip[from..from + take]);
+    }
+    Some((data, end == len))
+}
+
+/// `streams.read { streamId, maxBytes }` → `{ data, done }`, with `data` in base64 as JSON-RPC
+/// would carry it.
+#[tauri::command]
+fn stream_read(
+    asked: State<'_, std::sync::Arc<Asked>>,
+    stream_id: String,
+    max_bytes: usize,
+) -> Result<Value, String> {
+    let mut cursors = asked.cursors.lock().map_err(|_| "poisoned".to_string())?;
+    let at = cursors.entry(stream_id.clone()).or_default();
+    let (data, done) = chunk(&stream_id, *at, max_bytes).ok_or("unknown stream")?;
+    *at += data.len();
+    Ok(json!({ "data": STANDARD.encode(data), "done": done }))
+}
+
 /// Adds a summary of the ranges asked for to the page's result, writes it where CI collects it, and quits:
-/// 0 when every seek landed and at least one 206 was served, 1 otherwise.
+/// 0 when both pulled methods played and seeked (and, off Linux, Range playback still does), 1
+/// otherwise. Range playback is known to fail on WebKitGTK, so it is only recorded there.
 #[tauri::command]
 fn finish(app: AppHandle, asked: State<'_, std::sync::Arc<Asked>>, mut result: Value) {
     let requests = asked
@@ -129,7 +179,11 @@ fn finish(app: AppHandle, asked: State<'_, std::sync::Arc<Asked>>, mut result: V
         .unwrap_or_default()
         .into();
     let ranged = requests.iter().filter(|r| r["status"] == 206).count();
-    let pass = ranged > 0 && result["pass"] == true;
+    let range_pass = ranged > 0 && result["methods"]["range"]["pass"] == true;
+    result["methods"]["range"]["pass"] = range_pass.into();
+    let pass = result["methods"]["blob"]["pass"] == true
+        && result["methods"]["mse"]["pass"] == true
+        && (range_pass || cfg!(target_os = "linux"));
     result["pass"] = pass.into();
     result["clipBytes"] = CLIP.len().into();
     result["requests"] = json!({
@@ -151,7 +205,7 @@ fn main() {
     let result = tauri::Builder::default()
         .manage(asked)
         .register_uri_scheme_protocol("sprout", move |_ctx, request| respond(&request, &served))
-        .invoke_handler(tauri::generate_handler![finish])
+        .invoke_handler(tauri::generate_handler![finish, stream_read])
         .run(tauri::generate_context!());
     if let Err(err) = result {
         eprintln!("spike failed to start: {err}");
@@ -175,6 +229,23 @@ mod tests {
                 (ID, "view.html")
             );
         }
+    }
+
+    #[test]
+    fn fr49_pulled_chunks_add_up_to_the_stream() {
+        let mut got = Vec::new();
+        loop {
+            let (data, done) = chunk("fragmented#1", got.len(), usize::MAX).expect("a stream");
+            assert!(data.len() <= CHUNK);
+            got.extend(data);
+            if done {
+                break;
+            }
+        }
+        assert_eq!(got, FRAGMENTED);
+        let (last, done) = chunk("bench#1", BENCH - 10, CHUNK).expect("a stream");
+        assert_eq!((last.len(), done), (10, true));
+        assert_eq!(chunk("other#1", 0, CHUNK), None);
     }
 
     #[test]
