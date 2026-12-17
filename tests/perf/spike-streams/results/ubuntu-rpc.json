@@ -1,0 +1,192 @@
+{
+  "bench": {
+    "mib": 32,
+    "mibPerSecond": 68,
+    "seconds": 0.47
+  },
+  "canPlayMp4": "probably",
+  "clipBytes": 1257768,
+  "mediaSource": true,
+  "methods": {
+    "blob": {
+      "pass": true,
+      "steps": [
+        {
+          "ms": 36,
+          "name": "pull all",
+          "reads": 5
+        },
+        {
+          "duration": 20,
+          "ms": 184,
+          "name": "metadata"
+        },
+        {
+          "asked": 17,
+          "at": 17,
+          "frameAt": 17,
+          "ms": 118,
+          "name": "seek forward"
+        },
+        {
+          "from": 17,
+          "ms": 1006,
+          "name": "play after seek",
+          "to": 18.000618041
+        },
+        {
+          "asked": 3,
+          "at": 3,
+          "frameAt": 3,
+          "ms": 17,
+          "name": "seek back"
+        },
+        {
+          "asked": 10.5,
+          "at": 10.5,
+          "frameAt": 10.5,
+          "ms": 16,
+          "name": "seek middle"
+        }
+      ]
+    },
+    "mse": {
+      "pass": true,
+      "steps": [
+        {
+          "attach": "srcObject",
+          "ms": 17,
+          "name": "first chunks",
+          "reads": 4
+        },
+        {
+          "duration": 20,
+          "ms": 0,
+          "name": "metadata"
+        },
+        {
+          "from": 0,
+          "ms": 1086,
+          "name": "play while pulling",
+          "to": 0.751030077
+        },
+        {
+          "ms": 55,
+          "name": "pull the rest",
+          "reads": 20
+        },
+        {
+          "asked": 17,
+          "at": 17,
+          "frameAt": 17,
+          "ms": 10,
+          "name": "seek forward"
+        },
+        {
+          "from": 17,
+          "ms": 1003,
+          "name": "play after seek",
+          "to": 18.000489338
+        },
+        {
+          "asked": 3,
+          "at": 3,
+          "frameAt": 3,
+          "ms": 13,
+          "name": "seek back"
+        },
+        {
+          "asked": 10.5,
+          "at": 10.5,
+          "frameAt": 10.5,
+          "ms": 33,
+          "name": "seek middle"
+        }
+      ]
+    },
+    "mseJump": {
+      "pass": true,
+      "steps": [
+        {
+          "buffered": [
+            [
+              16,
+              19.999999
+            ]
+          ],
+          "ms": 3,
+          "name": "append seconds 16 to 20"
+        },
+        {
+          "duration": 20,
+          "ms": 1,
+          "name": "metadata"
+        },
+        {
+          "asked": 17,
+          "at": 17,
+          "frameAt": 17,
+          "ms": 111,
+          "name": "seek forward"
+        },
+        {
+          "from": 17,
+          "ms": 1002,
+          "name": "play after seek",
+          "to": 18.00043766
+        },
+        {
+          "buffered": [
+            [
+              2,
+              5.999999
+            ],
+            [
+              16,
+              19.999999
+            ]
+          ],
+          "ms": 6,
+          "name": "append seconds 2 to 6"
+        },
+        {
+          "asked": 3,
+          "at": 3,
+          "frameAt": 3,
+          "ms": 10,
+          "name": "seek back"
+        },
+        {
+          "from": 3,
+          "ms": 1004,
+          "name": "play after seek back",
+          "to": 4.000518601
+        }
+      ]
+    },
+    "range": {
+      "error": "Error: media error 4: ",
+      "pass": false,
+      "steps": []
+    }
+  },
+  "origin": "sprout://spike.streams",
+  "pass": true,
+  "requests": {
+    "first": [
+      {
+        "bytes": 1446,
+        "range": "bytes=0-1445",
+        "status": 206
+      }
+    ],
+    "status206": 1,
+    "total": 1
+  },
+  "ua": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15",
+  "uris": [
+    "sprout://spike.streams/view.html",
+    "sprout://spike.streams/view.js",
+    "sprout://spike.streams/.croft/stream/spike"
+  ]
+}

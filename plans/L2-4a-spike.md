@@ -27,4 +27,47 @@ CI run 50005008572 on srctool/croft#128 (GitHub-hosted runners, debug build).
 
 **ADR-65 fails on Linux**, so it needs a new decision before L2-4c. Never loopback. The ADR names one fallback, pull over RPC (`streams.read { streamId, maxBytes }` → `{ data, done }`); how a `<video>` would seek on top of it (a `blob:` URL or Media Source) is not tested here.
 
-The `spike (ubuntu-latest)` check stays red on purpose.
+The `spike (ubuntu-latest)` check was left red on purpose; the follow-up below changes what it checks.
+
+## Follow-up: video pulled over `streams.read`
+
+Same app. The frame now pulls the bytes itself through `postMessage` and a Tauri command, `streams.read { streamId, maxBytes }` → `{ data, done }`, with `data` in base64. Three cases, each of which has to load, seek and play:
+
+- **blob:** pull the whole clip, then play it from a `blob:` URL.
+- **Media Source:** append the clip as it arrives (64 KiB reads), playing before it has all come. It needs fragmented MP4 (`fixture/clip-frag.mp4`, made by `fixture/fragment.swift`).
+- **Media Source, out of order:** append seconds 16–20, seek and play, then append seconds 2–6, seek back and play: what reading from an offset would need.
+
+### Results
+
+CI run 50176812090 on srctool/croft#130 (GitHub-hosted runners, optimized build). Raw: `results/ubuntu-rpc.json`, `results/windows-rpc.json`.
+
+| | Linux (WebKitGTK, `ubuntu-latest`) | Windows (WebView2, Edge 158) | macOS (WKWebView, local Mac only) |
+|---|---|---|---|
+| `blob:` play and seek | **pass** | **pass** | pass in 2 of 5 repeats (see below) |
+| Media Source play and seek | **pass**, `srcObject` only | **pass**, `blob:` URL | pass, `srcObject` only |
+| Media Source, out of order | **pass** | **pass** | pass |
+| Range playback (the old case) | fail (media error 4) | pass | pass in 4 of 5 repeats |
+| Each seek, `blob:` / Media Source | 16–118 ms / 10–33 ms | 12–15 ms / 12–16 ms | |
+| `streams.read`, 32 MiB | 68 MiB/s | 41 MiB/s | 32–232 MiB/s |
+
+- **Media Source attach.** WebKit refuses a `MediaSource` given as a `blob:` URL inside the sandboxed frame (opaque origin) and accepts `video.srcObject`. Chromium takes the URL. A helper has to try both.
+- **macOS repeats.** 3 of 5 back-to-back local runs had one `timeout waiting for seeked`, in `blob:` (three times) or Range (once). The slow runs were also slow in `streams.read`, so a throttled window is the likely cause; not proven. CI's macOS result was still queued when this was written.
+- **Not tested.** A file too large to hold in memory; sound (the clip is video only); MKV or WebM; finding the fragment for a given time in a real file.
+
+### Verdict
+
+Pulling bytes over RPC plays and seeks on WebKitGTK, through `blob:` and through Media Source. Neither gives what Range gave: `blob:` needs the whole file in memory, and Media Source needs fragmented media. **A large ordinary MP4 can't be played with seeking on Linux** unless something remuxes it.
+
+### Proposed replacement for ADR-65 (not accepted; for the author's notes)
+
+- **Sidecar streams are pulled, on every OS:** `streams.read { streamId, maxBytes }` → `{ data, done }`. The reply waits until there is data; the host's buffer per stream stays bounded and `streams.write` waits when it is full. `streams.url` is not added.
+- **File media:** `fs.streamUrl` keeps the Range URL on macOS and Windows. On Linux the SDK's helper pulls instead: `blob:` up to a size limit (to be measured), Media Source for fragmented media, and an error that says why for anything else. This needs a way to pull a file (a stream opened on a URI, with an `offset`), to be designed in `croft-protocol`.
+- **Never loopback,** as before. A binary frame on the sidecar's stdio stays "later".
+
+The other choice is to pull on every OS and drop Range: one path to build and test, but no OS could then seek a large ordinary MP4.
+
+Also for the decision: the CSP sends `connect-src 'none'` (`croft_core::serve::CSP`), so a view likely can't `fetch` a `sprout://` URL as ADR-65 describes; not tested here. `streams.read` doesn't need it.
+
+### The check
+
+The job now fails only if `blob:` or Media Source can't play and seek, or if Range stops working off Linux. Range on Linux is recorded only, so the `milestone/l2` to `develop` PR isn't failed by it. The spike and its workflow still go once L2-4c serves streams.
