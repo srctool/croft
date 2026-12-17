@@ -6,6 +6,7 @@
 //!
 //! Spec: `docs/design/05 - Host Development/02 - Architecture.md`. Modules arrive in L1 and L2.
 
+pub mod address;
 pub mod atomic;
 pub mod commands;
 pub mod dock;

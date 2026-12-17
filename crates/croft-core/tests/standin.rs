@@ -200,3 +200,54 @@ fn roadmap_l1_notes_are_saved_in_the_project() {
     let no_parents = json!({ "uri": "croft://local/p1/missing/c.md", "content": "x" });
     assert_eq!(world.call(&id, "fs.write", no_parents), Err(-32002));
 }
+
+#[test]
+fn fr_80_no_view_facing_result_carries_an_os_path() {
+    let world = World::new();
+    let sprout = world.sprout("both", BOTH);
+    let real = fs::canonicalize(world.root.path()).unwrap();
+    let os = [
+        world.root.path().to_string_lossy().into_owned(),
+        real.to_string_lossy().into_owned(),
+    ];
+    let answer = |method: &str, params: Value| {
+        let caller = Caller {
+            sprouts: &world.sprouts,
+            field: &world.field,
+            sprout: &sprout,
+            project: Some(&world.project),
+        };
+        match caller.call(method, &params) {
+            Ok(value) => value.to_string(),
+            Err(error) => error.message,
+        }
+    };
+    let check = |method: &str, params: Value| {
+        let text = answer(method, params);
+        for path in &os {
+            assert!(
+                !text.contains(path.as_str()),
+                "{method} told the view: {text}"
+            );
+        }
+    };
+
+    check("projects.active", json!({}));
+    check("projects.roots", json!({ "projectId": "p1" }));
+    check("fs.list", uri("notes"));
+    check("fs.read", uri("notes/a.md"));
+    check("fs.read", uri("missing.md"));
+    check("fs.read", uri("notes"));
+    check("fs.write", write("notes/new.md"));
+    check(
+        "fs.write",
+        json!({ "uri": "croft://local/p1/no/such.md", "content": "x" }),
+    );
+
+    // The core's own errors name files; the view must not get those words.
+    let field = Paths::under(&world.root.path().join("croft"))
+        .field_dir(&world.field)
+        .unwrap();
+    fs::write(field.join("sprouts.toml"), "not toml [").unwrap();
+    check("fs.read", uri("notes/a.md"));
+}
