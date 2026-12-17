@@ -101,6 +101,17 @@ export const commands = {
 	sproutsSetParts: (field: string, id: string, parts: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("sprouts_set_parts", { field, id, parts }, options),
 	/**  Async: it reads and writes files. */
 	sproutCall: (field: string, project: string | null, sprout: string, method: string, params: string, options?: InvokeOptions) => __TAURI_INVOKE<CallReplyDto_Serialize>("sprout_call", { field, project, sprout, method, params }, options),
+	/**  Every sidecar that has run in this session. */
+	sidecarsState: (options?: InvokeOptions) => __TAURI_INVOKE<SidecarStatusDto_Serialize[]>("sidecars_state", undefined, options),
+	/**  Restart (recovery panel): also turns a sidecar back on after Turn off. */
+	sidecarRestart: (field: string, sprout: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("sidecar_restart", { field, sprout }, options),
+	/**
+	 *  Turn off (recovery panel): the sidecar stops and its sprout's calls to it are refused until
+	 *  Restart.
+	 */
+	sidecarTurnOff: (field: string, sprout: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("sidecar_turn_off", { field, sprout }, options),
+	/**  Show log (recovery panel): reveals the sidecar's log file in the file manager. */
+	sidecarShowLog: (field: string, sprout: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("sidecar_show_log", { field, sprout }, options),
 	permissionsAnswer: (id: number, answer: AnswerDto, options?: InvokeOptions) => __TAURI_INVOKE<null>("permissions_answer", { id, answer }, options),
 	/**  Async: it reads every sprout of the field. */
 	permissionsPage: (field: string, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<PermissionsDto_Serialize>("permissions_page", { field, project }, options),
@@ -113,6 +124,8 @@ export const commands = {
 export const events = {
 	notificationsChanged: makeEvent<NotificationsChanged_Serialize, NotificationsChanged_Deserialize>("notifications-changed"),
 	permissionAsked: makeEvent<PermissionAsked_Serialize, PermissionAsked_Deserialize>("permission-asked"),
+	sidecarChanged: makeEvent<SidecarChanged_Serialize, SidecarChanged_Deserialize>("sidecar-changed"),
+	sidecarEvent: makeEvent<SidecarEvent, SidecarEvent>("sidecar-event"),
 	sproutsChanged: makeEvent<SproutsChanged, SproutsChanged>("sprouts-changed"),
 };
 
@@ -574,6 +587,55 @@ export type RunningDto_Serialize = {
 	mb: number,
 	/**  Never frozen: no `saveState`, or `keepAlive`. */
 	always_live: boolean,
+};
+
+/**  A sidecar's state changed (FR-12): the shell shows or hides the recovery panel. */
+export type SidecarChanged = SidecarChanged_Serialize | SidecarChanged_Deserialize;
+
+/**  A sidecar's state changed (FR-12): the shell shows or hides the recovery panel. */
+export type SidecarChanged_Deserialize = {
+	status: SidecarStatusDto_Deserialize,
+};
+
+/**  A sidecar's state changed (FR-12): the shell shows or hides the recovery panel. */
+export type SidecarChanged_Serialize = {
+	status: SidecarStatusDto_Serialize,
+};
+
+/**  A sidecar published an event (`events.publish`): the shell hands it to the sprout's views. */
+export type SidecarEvent = {
+	field: string,
+	sprout: string,
+	topic: string,
+	/**  The payload as JSON text. */
+	payload: string,
+};
+
+/**  Where a sidecar stands, for the recovery panel and the status bar. */
+export type SidecarStatusDto = SidecarStatusDto_Serialize | SidecarStatusDto_Deserialize;
+
+/**  Where a sidecar stands, for the recovery panel and the status bar. */
+export type SidecarStatusDto_Deserialize = {
+	field: string,
+	sprout: string,
+	/**  `sleeping`, `running`, `restarting`, `crashed` or `off`. */
+	state: string,
+	/**  While `restarting`: which restart this is. */
+	attempt?: number | null,
+	/**  While `restarting`: milliseconds until it starts again. */
+	retry_in_ms?: number | null,
+};
+
+/**  Where a sidecar stands, for the recovery panel and the status bar. */
+export type SidecarStatusDto_Serialize = {
+	field: string,
+	sprout: string,
+	/**  `sleeping`, `running`, `restarting`, `crashed` or `off`. */
+	state: string,
+	/**  While `restarting`: which restart this is. */
+	attempt: number | null,
+	/**  While `restarting`: milliseconds until it starts again. */
+	retry_in_ms: number | null,
 };
 
 export type SproutPartsDto = SproutPartsDto_Serialize | SproutPartsDto_Deserialize;

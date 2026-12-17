@@ -22,6 +22,7 @@ pub mod paths;
 pub mod projects;
 pub mod serve;
 pub mod settings;
+pub mod sidecars;
 pub mod sprouts;
 pub mod standin;
 pub mod usage;

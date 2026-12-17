@@ -36,6 +36,7 @@ import "./palette/croft-palette.ts";
 import { createFakeInstaller } from "./fake-core/install.ts";
 import { createFakeLifecycle } from "./fake-core/lifecycle.ts";
 import { createFakePermissions } from "./fake-core/permissions.ts";
+import { createFakeSidecars } from "./fake-core/sidecars.ts";
 import { createFakeUsage } from "./fake-core/usage.ts";
 import { appInstaller, type InstalledSprout, type Installer } from "./install.ts";
 import type { SproutsAction } from "./installer/croft-sprouts-page.ts";
@@ -53,6 +54,7 @@ import {
 } from "./permissions.ts";
 import type { RunningSprout, SettingsPage } from "./settings/model.ts";
 import "./permissions/croft-permission-prompt.ts";
+import { appSidecars, type RecoveryAction, type Sidecars } from "./sidecars.ts";
 import "./settings/croft-settings.ts";
 import { registerFileIcons } from "./file-tree/icons.ts";
 import { getLayout, type Layout } from "./layout.ts";
@@ -188,6 +190,7 @@ export class CroftApp extends LitElement {
   private sproutsPort: Sprouts = appSprouts;
   private calls: Calls = appCalls;
   private permissions!: Permissions;
+  private sidecars: Sidecars = appSidecars;
   /** Questions waiting for an answer; the first is on screen. */
   @state() private asks: readonly PermissionAsk[] = [];
   /** The sprout whose parts are being configured. */
@@ -309,6 +312,12 @@ export class CroftApp extends LitElement {
     await this.permissions.watch((ask) => {
       this.asks = [...this.asks, ask];
     });
+    if (!inApp) {
+      const fake = createFakeSidecars();
+      this.sidecars = fake;
+      Object.assign(window, { croftSidecars: fake });
+    }
+    await this.watchSidecars();
     this.chrome = chrome;
     await this.updateComplete;
     await this.notices.watch((toast) => {
@@ -401,6 +410,23 @@ export class CroftApp extends LitElement {
     return new Map(
       this.running.filter((r) => r.state === "live").map((r) => [r.id.split("\n")[0] ?? "", r.mb]),
     );
+  }
+
+  /** Helpers stopping and starting, and what their sprouts publish, go to the stage (FR-12). */
+  private async watchSidecars(): Promise<void> {
+    await this.sidecars.watch(
+      (status) => this.stage?.sidecarChanged(status),
+      ({ field, sprout, topic, payload }) => this.stage?.deliver(field, sprout, topic, payload),
+    );
+    // A window that opens late still shows a helper that is already down.
+    for (const status of await this.sidecars.state()) this.stage?.sidecarChanged(status);
+  }
+
+  private recover(action: RecoveryAction, field: string, sprout: string): void {
+    this.sidecars.act(action, field, sprout).catch((error: unknown) => {
+      console.error("croft: couldn't recover the helper", error);
+      void this.notices.post("error", "Croft couldn’t do that to the helper.");
+    });
   }
 
   private async stageChanged(): Promise<void> {
@@ -699,6 +725,9 @@ export class CroftApp extends LitElement {
         ?hidden=${!this.showingSprout}
         .calls=${this.calls}
         .activeProject=${this.projectsState.active}
+        @croft-sidecar-action=${(
+          e: CustomEvent<{ action: RecoveryAction; field: string; sprout: string }>,
+        ) => this.recover(e.detail.action, e.detail.field, e.detail.sprout)}
       ></croft-stage>
       ${
         this.takeover

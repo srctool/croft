@@ -12,7 +12,9 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-croft-protocol = { path = "../croft-protocol", features = ["manifest"] }
+croft-protocol = { path = "../croft-protocol", features = ["manifest", "tokio"] }
+bytes.workspace = true
+futures-util.workspace = true
 ignore.workspace = true
 minisign-verify.workspace = true
 serde_json.workspace = true
@@ -22,10 +24,24 @@ sha2.workspace = true
 zip.workspace = true
 serde.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["sync"] }
+# Sidecars: child processes, their pipes and the idle and backoff timers.
+tokio = { workspace = true, features = ["sync", "process", "io-util", "time", "rt", "macros"] }
+tokio-util.workspace = true
 toml.workspace = true
 toml_edit.workspace = true
+
+[features]
+# Builds `croft-test-sidecar`, the sidecar the tests start. Tests turn it on themselves below.
+test-sidecar = []
+
+[[bin]]
+name = "croft-test-sidecar"
+path = "tests/support/test_sidecar.rs"
+required-features = ["test-sidecar"]
 
 [dev-dependencies]
 minisign.workspace = true
 tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util", "rt", "macros", "time"] }
+# Tests always build the test sidecar too.
+croft-core = { path = ".", features = ["test-sidecar"] }

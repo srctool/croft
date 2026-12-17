@@ -8,6 +8,7 @@ members = [
     "crates/sprout",
     "crates/sprout-cli",
     "tools/codegen",
+    "sprouts/sample-clock/helper",
 ]
 
 [workspace.package]
