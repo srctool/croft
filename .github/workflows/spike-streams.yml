@@ -1,0 +1,56 @@
+name: spike-streams
+
+# L2-4a: runs the Range playback spike (tests/perf/spike-streams) in each OS webview and publishes
+# its JSON result as an artifact and in the job log. A failing OS fails its job: ADR-65 then asks
+# for a new decision. Throwaway: removed once L2-4c serves streams for real.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "tests/perf/spike-streams/**"
+      - ".github/workflows/spike-streams.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  spike:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: tests/perf/spike-streams
+    steps:
+      - uses: actions/checkout@v4
+      # GStreamer plugins: WebKitGTK decodes H.264 MP4 with them, as a desktop install does.
+      - name: Linux system packages for Tauri and video
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf xvfb \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tests/perf/spike-streams
+      - run: cargo test --locked
+      - run: cargo build --locked
+      - name: Run (Linux, under a virtual display)
+        if: runner.os == 'Linux'
+        run: SPIKE_OUT="$RUNNER_TEMP/spike.json" xvfb-run -a target/debug/spike-streams
+      - name: Run
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          export SPIKE_OUT="$RUNNER_TEMP/spike.json"
+          if [ "$RUNNER_OS" = "Windows" ]; then target/debug/spike-streams.exe; else target/debug/spike-streams; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spike-streams-${{ matrix.os }}
+          path: ${{ runner.temp }}/spike.json
+          if-no-files-found: error
