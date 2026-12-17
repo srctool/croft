@@ -6,7 +6,7 @@
 #![allow(clippy::unwrap_used)]
 
 use std::fs;
-use std::path::Path;
+use std::path::PathBuf;
 
 use croft_core::broker::{Access, Answer, Broker, Check, Context, Reason, Request, Target};
 use croft_core::paths::Paths;
@@ -20,9 +20,12 @@ enum Expect {
 }
 use Expect::{Allow, Ask, Deny};
 
+/// Makes `/opt/data` absolute: Windows needs a drive for that.
+const DRIVE: &str = if cfg!(windows) { "C:" } else { "" };
+
 fn everything() -> Value {
     json!({
-        "fs": { "read": ["project", "storage", "/opt/data"], "write": ["storage"], "direct": ["project"] },
+        "fs": { "read": ["project", "storage", format!("{DRIVE}/opt/data")], "write": ["storage"], "direct": ["project"] },
         "system": { "open": true },
         "process": ["git", "bash"],
         "network": ["api.github.com"],
@@ -56,7 +59,7 @@ fn write(target: Target) -> Request {
     Request::Fs(Access::Write, target)
 }
 fn path(text: &str) -> Target {
-    Target::Path(Path::new(text).to_path_buf())
+    Target::Path(PathBuf::from(format!("{DRIVE}{text}")))
 }
 fn run(program: &str) -> Request {
     Request::Process(program.into())
