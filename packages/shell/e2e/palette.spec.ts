@@ -45,6 +45,8 @@ test("FR-10 @ switches project and # switches field", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(chip(page, "graft")).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Meta+Shift+KeyP");
+  // The palette loads its lists before it opens: typing earlier loses the keys.
+  await expect(input(page)).toBeFocused();
   await page.keyboard.type("#stream");
   await expect(rows(page).first()).toContainText("Streaming");
   await page.keyboard.press("Enter");
