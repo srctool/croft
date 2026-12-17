@@ -5,7 +5,8 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "build": "node ../copy-sdk.mjs"
+    "build": "node ../copy-sdk.mjs",
+    "build:helper": "node build-helper.mjs"
   },
   "devDependencies": {
     "@srctool/sprout": "workspace:*"

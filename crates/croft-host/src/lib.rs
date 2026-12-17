@@ -18,6 +18,7 @@ mod manage_cmd;
 mod notifications_cmd;
 mod projects_cmd;
 pub mod protocol;
+mod sidecar_cmd;
 mod usage_cmd;
 
 use std::sync::Mutex;
@@ -140,6 +141,10 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             manage_cmd::sprouts_parts,
             manage_cmd::sprouts_set_parts,
             calls_cmd::sprout_call,
+            sidecar_cmd::sidecars_state,
+            sidecar_cmd::sidecar_restart,
+            sidecar_cmd::sidecar_turn_off,
+            sidecar_cmd::sidecar_show_log,
             broker_cmd::permissions_answer,
             broker_cmd::permissions_page,
             broker_cmd::permissions_trust,
@@ -148,7 +153,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         .events(collect_events![
             notifications_cmd::NotificationsChanged,
             dock_cmd::SproutsChanged,
-            broker_cmd::PermissionAsked
+            broker_cmd::PermissionAsked,
+            sidecar_cmd::SidecarChanged,
+            sidecar_cmd::SidecarEvent
         ])
 }
 
@@ -185,7 +192,13 @@ pub fn run() {
                 paths: data_paths()?,
             });
             app.manage(install_cmd::InstallState(data_paths()?));
-            app.manage(broker_cmd::BrokerState::new(data_paths()?));
+            let broker = broker_cmd::BrokerState::new(data_paths()?);
+            app.manage(sidecar_cmd::SidecarState::new(
+                data_paths()?,
+                std::sync::Arc::clone(&broker.broker),
+            ));
+            app.manage(broker);
+            sidecar_cmd::forward(app.handle());
             app.manage(projects_cmd::ProjectsState::new(data_paths()?));
             app.manage(layout_cmd::LayoutState::new(data_paths()?));
             app.manage(usage_cmd::UsageState::new(data_paths()?));
@@ -211,8 +224,14 @@ pub fn run() {
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Croft");
+        .build(tauri::generate_context!())
+        .expect("error while building Croft")
+        .run(|app, event| {
+            // No sidecar outlives the app (FR-26).
+            if matches!(event, tauri::RunEvent::Exit) {
+                sidecar_cmd::stop_all(app);
+            }
+        });
 }
 
 #[cfg(test)]

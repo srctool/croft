@@ -13,6 +13,7 @@ import type { Calls } from "../calls.ts";
 import type { BridgedMessage, FrameTarget } from "../frames/bridge.ts";
 import { FrameHost } from "../frames/host.ts";
 import type { Opening, ViewInfo } from "../lifecycle.ts";
+import { type RecoveryAction, recoveryPanel, type SidecarStatus, sidecarKey } from "../sidecars.ts";
 import type { Saved, Stage } from "./controller.ts";
 
 /** The plugin API the shell speaks (`croft-protocol`). */
@@ -32,6 +33,8 @@ interface Frame {
 interface Mounted {
   readonly box: HTMLElement;
   readonly sprout: string;
+  /** What the recovery panel calls the sprout. */
+  readonly name: string;
   readonly field: string;
   /** The instance's project; `null` for state that follows the field. */
   readonly project: string | null;
@@ -114,6 +117,33 @@ export class CroftStage extends LitElement implements Stage {
       clip-path: inset(50%);
       margin: 0;
     }
+    .recovery {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 16px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--camo-color-outline-variant);
+      background: var(--camo-color-surface-container-high);
+      color: var(--camo-color-on-surface);
+      font: inherit;
+    }
+    .recovery p {
+      flex: 1 1 16em;
+      margin: 0;
+    }
+    .recovery[role="alert"] p {
+      color: var(--camo-color-error);
+    }
+    .recovery button {
+      font: inherit;
+      color: var(--camo-color-primary);
+      background: transparent;
+      border: 1px solid var(--camo-color-outline);
+      border-radius: 6px;
+      padding: 4px 12px;
+      cursor: pointer;
+    }
     .note {
       position: absolute;
       inset: 0;
@@ -132,6 +162,8 @@ export class CroftStage extends LitElement implements Stage {
   };
 
   private readonly mounted = new Map<string, Mounted>();
+  /** Where each sprout's helper stands (FR-12), by `sidecarKey`. */
+  private readonly helpers = new Map<string, SidecarStatus>();
   private host_: FrameHost | null = null;
 
   private get frameHost(): FrameHost {
@@ -170,6 +202,62 @@ export class CroftStage extends LitElement implements Stage {
       { field: mounted.field, project: mounted.project ?? this.activeProject, sprout: sproutId },
       method,
       params,
+    );
+  }
+
+  /** A sprout's helper changed state: its workbench shows or hides the recovery panel (FR-12). */
+  sidecarChanged(status: SidecarStatus): void {
+    this.helpers.set(sidecarKey(status.field, status.sprout), status);
+    for (const mounted of this.mounted.values()) {
+      if (mounted.field === status.field && mounted.sprout === status.sprout) this.paint(mounted);
+    }
+  }
+
+  /** Hands what a sidecar published to the views of its sprout that listen to the topic. */
+  deliver(field: string, sprout: string, topic: string, payload: unknown): void {
+    for (const mounted of this.mounted.values()) {
+      if (mounted.field !== field || mounted.sprout !== sprout) continue;
+      for (const [target, topics] of mounted.topics) {
+        if (topics.has(topic)) {
+          target.post({ jsonrpc: "2.0", method: "events.event", params: { topic, payload } });
+        }
+      }
+    }
+  }
+
+  /** The panel sits at the top of the main area, so the rest of the sprout keeps working. */
+  private paint(mounted: Mounted): void {
+    const area = mounted.box.querySelector(".main");
+    if (!area) return;
+    area.querySelector(".recovery")?.remove();
+    const panel = recoveryPanel(
+      mounted.name,
+      this.helpers.get(sidecarKey(mounted.field, mounted.sprout)),
+    );
+    if (!panel) return;
+    const bar = document.createElement("div");
+    bar.className = "recovery";
+    bar.setAttribute("role", panel.role);
+    const text = document.createElement("p");
+    text.textContent = panel.message;
+    bar.append(text);
+    for (const { id, label } of panel.actions) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.addEventListener("click", () => this.act(id, mounted));
+      bar.append(button);
+    }
+    area.prepend(bar);
+  }
+
+  private act(action: RecoveryAction, mounted: Mounted): void {
+    this.dispatchEvent(
+      new CustomEvent("croft-sidecar-action", {
+        detail: { action, field: mounted.field, sprout: mounted.sprout },
+        bubbles: true,
+        composed: true,
+      }),
     );
   }
 
@@ -213,6 +301,7 @@ export class CroftStage extends LitElement implements Stage {
     const mounted: Mounted = {
       box,
       sprout,
+      name: opening.name,
       field,
       project: opening.instance.project,
       frames,
@@ -221,6 +310,7 @@ export class CroftStage extends LitElement implements Stage {
       shown: false,
     };
     this.mounted.set(key, mounted);
+    this.paint(mounted);
     for (const view of opening.views) {
       const { frame, target } = this.frameHost.create(
         {

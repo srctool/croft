@@ -858,7 +858,10 @@ dependencies = [
 name = "croft-core"
 version = "0.2.0"
 dependencies = [
+ "bytes",
+ "croft-core",
  "croft-protocol",
+ "futures-util",
  "ignore",
  "minisign",
  "minisign-verify",
@@ -870,6 +873,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
+ "tokio-util",
  "toml",
  "toml_edit",
  "zip",
@@ -880,6 +884,7 @@ name = "croft-host"
 version = "0.2.0"
 dependencies = [
  "croft-core",
+ "croft-protocol",
  "serde",
  "serde_json",
  "specta",
@@ -3795,6 +3800,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "93fc1dc3aaa9bfed95e02e6eadabb4baf7e3078b0bd1b4d7b6b0b68378900502"
 dependencies = [
  "winapi-util",
+]
+
+[[package]]
+name = "sample-clock-sidecar"
+version = "0.2.0"
+dependencies = [
+ "croft-core",
+ "croft-protocol",
+ "serde",
+ "serde_json",
+ "srctool-sprout",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]

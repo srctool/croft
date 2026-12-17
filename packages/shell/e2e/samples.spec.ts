@@ -123,3 +123,52 @@ test("Roadmap-L1 the floating dock switches between the samples", async ({ page 
   await clock(page);
   await notes(page);
 });
+
+test("FR-12 a crashed helper shows the recovery panel, and what it publishes reaches the view", async ({
+  page,
+}) => {
+  await open(page);
+  await clock(page);
+  type Fake = {
+    set(status: object): void;
+    publish(event: object): void;
+    acted: [string, string, string][];
+  };
+  const field = await page
+    .locator("croft-stage")
+    .evaluate(
+      (stage) =>
+        (stage as unknown as { mounted: Map<string, { sprout: string; field: string }> }).mounted
+          .values()
+          .find((m) => m.sprout === "srctool.sample-clock")?.field,
+    );
+  const set = (state: string) =>
+    page.evaluate(
+      (status) => (window as unknown as { croftSidecars: Fake }).croftSidecars.set(status),
+      { field, sprout: "srctool.sample-clock", state, attempt: null, retryInMs: null },
+    );
+
+  await set("crashed");
+  const panel = instance(page, "clock").getByRole("alert");
+  await expect(panel).toContainText("clock's helper keeps stopping");
+  for (const name of ["Restart", "Show log", "Turn the part off"]) {
+    await expect(panel.getByRole("button", { name })).toBeVisible();
+  }
+  await panel.getByRole("button", { name: "Restart" }).click();
+  expect(
+    await page.evaluate(() => (window as unknown as { croftSidecars: Fake }).croftSidecars.acted),
+  ).toEqual([["restart", field, "srctool.sample-clock"]]);
+  await set("running");
+  await expect(panel).toBeHidden();
+
+  await page.evaluate(
+    (event) => (window as unknown as { croftSidecars: Fake }).croftSidecars.publish(event),
+    {
+      field,
+      sprout: "srctool.sample-clock",
+      topic: "srctool.sample-clock.tick",
+      payload: { epochMs: 0 },
+    },
+  );
+  await expect(view(page, "clock").locator("#helper")).toHaveText(/\d{1,2}[:.]\d{2}/);
+});

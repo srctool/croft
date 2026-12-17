@@ -172,7 +172,7 @@ test("NFR-8 screen readers get the roles, names and states", async ({ page, brow
     });
   for (const line of [
     "navigation Projects",
-    "button Software hasPopup=menu",
+    "button Field: Software hasPopup=menu",
     "button croft pressed=true",
     "button graft, has changes pressed=false",
     "menuitemcheckbox Software",
