@@ -291,11 +291,13 @@ fn split_command(line: &str) -> Vec<String> {
 /// The program of a sprout that is in a folder of its own: a path stays inside it.
 fn inside(dir: &Path, program: &str) -> Option<PathBuf> {
     let relative = Path::new(program);
-    if relative.is_absolute()
-        || relative
-            .components()
-            .any(|c| matches!(c, Component::ParentDir | Component::Prefix(_)))
-    {
+    // On Windows `/bin/x` isn't "absolute" (no drive) but still leaves the folder.
+    if relative.components().any(|c| {
+        matches!(
+            c,
+            Component::ParentDir | Component::Prefix(_) | Component::RootDir
+        )
+    }) {
         return None;
     }
     // A bare name (`node`) is looked up on PATH; anything with a folder is the sprout's own.

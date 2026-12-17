@@ -255,9 +255,9 @@ pub fn stop_all(app: &AppHandle) {
     if let Some(state) = app.try_state::<SidecarState>() {
         let sidecars = state.sidecars.clone();
         // A sidecar that ignores `shutdown` is killed after two seconds; don't wait longer.
-        let _ = tauri::async_runtime::block_on(tokio::time::timeout(
-            Duration::from_secs(5),
-            sidecars.stop_all(),
-        ));
+        // The timer is made inside the runtime: this runs on the main thread, outside it.
+        let _ = tauri::async_runtime::block_on(async {
+            tokio::time::timeout(Duration::from_secs(5), sidecars.stop_all()).await
+        });
     }
 }
