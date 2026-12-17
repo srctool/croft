@@ -6,6 +6,8 @@
 export interface DockPrefs {
   readonly floating: boolean;
   readonly auto_hide: boolean;
+  /** Names beside the icons; collapsed, the rail shows icons only. */
+  readonly expanded: boolean;
   readonly order: string[];
   /** The floating bar's place as fractions of the window; `null` until it was moved. */
   readonly x: number | null;
@@ -26,7 +28,7 @@ export interface DockState {
 }
 
 export const emptyDock: DockState = {
-  prefs: { floating: false, auto_hide: false, order: [], x: null, y: null },
+  prefs: { floating: false, auto_hide: false, expanded: false, order: [], x: null, y: null },
   items: [],
 };
 

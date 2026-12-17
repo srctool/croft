@@ -43,8 +43,8 @@ The host's requirements, numbered so code and tests can point at them. Design is
 | ID | Requirement |
 |---|---|
 | FR-1 | Start empty with onboarding: Welcome, Set up a field (Blank or Create your own), Add sprouts, Review and install, Open a project (Container › Startup). |
-| FR-2 | Title bar: field menu, project chips with status dots, `▾` menu, `+`, overflow; macOS overlay title bar, custom title bar on Windows and Linux. |
-| FR-3 | Sprout dock on the left: one icon per workbench sprout, reorder, badges, context menu; pinned or floating with auto-hide (`mod+shift+D`). |
+| FR-2 | Title bar: project tabs (shaped like a browser's) with status dots, `▾` menu, `+`, overflow; the field menu at the right beside notifications, its button an icon only; macOS overlay title bar, custom title bar on Windows and Linux. |
+| FR-3 | Sprout dock on the left: one icon per workbench sprout, reorder, badges, context menu; pinned or floating with auto-hide (`mod+shift+D`); collapsed to icons or expanded with names, kept per field. |
 | FR-4 | Shared file tree for the active project; a sprout can show, hide or replace it; decorations and context actions from sprouts. |
 | FR-5 | Focus switching: the focused sprout's workbench fills the main area; others stay live or frozen by the memory budget. |
 | FR-6 | Several projects per window; one active; per-project state restored on switch; Move to New Window. |

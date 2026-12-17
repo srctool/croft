@@ -283,3 +283,7 @@ Ruling: the audit log is JSON lines in `logs/audit.log`, rotated once at 1 MB; i
 - Ruling: a sidecar's own host calls are about the project of the last view that called it — a sidecar is one per sprout and field and has no window — cost if wrong: with two windows open, a call lands in the other project; revisit with L2-4b.
 - Ruling: restart delays are 1 s doubling to 30 s, Croft gives up after 5 restarts in a row, and a run of 60 s clears the count — FR-26 says "backoff" without numbers — cost if wrong: four constants.
 - Ruling: `$/progress` from a sidecar reaches the core but no view yet — views get it with `jobs` and `ui.progress` (L2-4b) — cost if wrong: a long sidecar call shows no progress until then.
+L2-15 (#125): code, tests and design notes done on `feat/125-icon-only-rail`; PR into `milestone/l2`.
+Ruling: "the rail" is the left sprout dock; the companion rail takes the same states in L2-10 — the companion rail isn't built yet — cost if wrong: move the states to the companion rail.
+Ruling: collapsed is the default, the state is kept per field with the dock's preferences, and a floating dock expands too; a button beside the project tabs toggles expanded and collapsed, its right click also offers docked or floating, as does the dock menu — cost if wrong: small changes in `croft-dock.ts`.
+Ruling: "tabs" means the project chips in the title bar; the active one keeps `▾` and gets no `×` — only the shape was asked for — cost if wrong: add a close button to the tab.

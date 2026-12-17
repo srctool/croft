@@ -3,9 +3,10 @@
 
 /**
  * The sprout dock (H8, H9; FR-3): a strip at the left edge, or a bar the user moves around that can
- * hide itself. One icon per sprout with a workbench, then Add Sprout.
+ * hide itself. One icon per sprout with a workbench, then Add Sprout. Collapsed it shows the icons
+ * only; expanded, each has its name beside it.
  *
- * The icons are plain buttons: they are 40 by 30 (UI Specification), which `camo-icon-button`,
+ * The icons are plain buttons: collapsed they are 40 by 30 (UI Specification), which `camo-icon-button`,
  * square by design, can't draw.
  */
 
@@ -15,6 +16,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { BadgeStore } from "../badges.ts";
 import type { DockItem, DockPrefs } from "../dock.ts";
+import { keepMenuOpen } from "./keep-menu-open.ts";
 import { AutoHide, clampPosition, dropIndex, edgeFor, moveItem } from "./model.ts";
 
 export type DockAction =
@@ -26,33 +28,6 @@ const DRAG_AFTER = 4;
 /** Where a floating dock starts, and how far an arrow key moves it (fraction of the window). */
 const START = { x: 0.01, y: 0.2 };
 const NUDGE = 0.02;
-
-type ContextArea = HTMLElement & { open: boolean; show(x: number, y: number): Promise<void> };
-
-/**
- * WebKit asks for a context menu when the button goes down, and the release then dismisses the
- * menu it just opened (a `camo-context-menu-area` bug). Open it again if the release closed it.
- * A new press or key means the user closed it, perhaps by choosing an entry: leave it closed, or
- * the menu comes back over whatever they do next.
- */
-function keepMenuOpen(event: PointerEvent): void {
-  if (event.button !== 2 && !(event.button === 0 && event.ctrlKey)) return;
-  const area = event.currentTarget as ContextArea;
-  const { clientX, clientY } = event;
-  const acted = new AbortController();
-  // After the `toggle` event that tells the menu it closed.
-  const timer = setTimeout(() => {
-    acted.abort();
-    if (!area.open) void area.show(clientX, clientY);
-  }, 50);
-  const stop = (): void => {
-    clearTimeout(timer);
-    acted.abort();
-  };
-  const options = { capture: true, signal: acted.signal };
-  window.addEventListener("pointerdown", stop, options);
-  window.addEventListener("keydown", stop, options);
-}
 
 @customElement("croft-dock")
 export class CroftDock extends LitElement {
@@ -72,6 +47,8 @@ export class CroftDock extends LitElement {
       width: 52px;
       padding: 6px 0;
       background: var(--camo-color-surface-container);
+      /* The file tree has the same color: the line keeps the two apart. */
+      border-right: 1px solid var(--camo-color-outline-variant);
     }
     :host([floating]) nav {
       position: fixed;
@@ -122,6 +99,41 @@ export class CroftDock extends LitElement {
     }
     button[data-dragging] {
       opacity: 0.5;
+    }
+    :host([expanded]) nav {
+      width: 180px;
+    }
+    :host([expanded]) .tools,
+    :host([expanded]) camo-context-menu-area,
+    :host([expanded]) camo-badged-box {
+      align-self: stretch;
+    }
+    :host([expanded]) .tools {
+      align-items: stretch;
+      padding: 0 6px;
+    }
+    :host([expanded]) camo-context-menu-area,
+    :host([expanded]) camo-badged-box {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+    }
+    :host([expanded]) .tools button {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 0 11px;
+    }
+    :host([expanded]) hr {
+      align-self: stretch;
+      width: auto;
+    }
+    .name {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .glyph {
       width: 18px;
@@ -175,6 +187,7 @@ export class CroftDock extends LitElement {
   @property({ attribute: false }) prefs: DockPrefs = {
     floating: false,
     auto_hide: false,
+    expanded: false,
     order: [],
     x: null,
     y: null,
@@ -238,6 +251,7 @@ export class CroftDock extends LitElement {
   protected override willUpdate(changed: PropertyValues): void {
     if (changed.has("prefs")) {
       this.toggleAttribute("floating", this.prefs.floating);
+      this.toggleAttribute("expanded", this.prefs.expanded);
       this.autoHide.setEnabled(this.prefs.floating && this.prefs.auto_hide);
     }
     if (changed.has("focused")) {
@@ -364,6 +378,12 @@ export class CroftDock extends LitElement {
     this.save(this.clamped(at.x + dx, at.y + dy));
   }
 
+  private name(text: string) {
+    return this.prefs.expanded
+      ? html`<span class="name" aria-hidden="true">${text}</span>`
+      : nothing;
+  }
+
   private glyph(item: DockItem) {
     if (!item.icon) {
       return html`<span class="letter" aria-hidden="true">${item.name.charAt(0).toUpperCase()}</span>`;
@@ -378,7 +398,7 @@ export class CroftDock extends LitElement {
   }
 
   private menu(item: DockItem) {
-    const { floating, auto_hide } = this.prefs;
+    const { floating, auto_hide, expanded } = this.prefs;
     const entry = (text: string, run: () => void, disabled = false) =>
       html`<camo-menu-item slot="items" text=${text} ?disabled=${disabled} @click=${run}></camo-menu-item>`;
     // For entries that open a dialog: let the menu hear that it closed first, or WebKit leaves it
@@ -392,6 +412,7 @@ export class CroftDock extends LitElement {
       entry("Show in Sprouts", () => this.act({ kind: "show", id: item.id })),
       entry("Check for updates", () => {}, true),
       html`<camo-menu-divider slot="items"></camo-menu-divider>`,
+      entry(expanded ? "Collapse dock" : "Expand dock", () => this.save({ expanded: !expanded })),
       entry(floating ? "Pin dock" : "Float dock", () => this.save({ floating: !floating })),
       html`<camo-menu-item
         slot="items"
@@ -437,7 +458,7 @@ export class CroftDock extends LitElement {
             }
           }}
         >
-          ${this.glyph(item)}${item.dev ? html`<span class="dev" aria-hidden="true">Dev</span>` : nothing}
+          ${this.glyph(item)}${this.name(item.name)}${item.dev ? html`<span class="dev" aria-hidden="true">Dev</span>` : nothing}
         </button>
         ${
           badge
@@ -450,12 +471,13 @@ export class CroftDock extends LitElement {
   }
 
   override render() {
-    const { floating } = this.prefs;
+    const { floating, expanded } = this.prefs;
     const at = this.place();
     const edge = edgeFor(at.x);
     const style: Record<string, string> = floating
       ? {
-          left: `${at.x * 100}vw`,
+          // A bar widened by expanding it must not leave the window.
+          left: `min(${at.x * 100}vw, calc(100vw - ${expanded ? 188 : 60}px))`,
           top: `${at.y * 100}vh`,
           "--away": edge === "left" ? "-12px" : "12px",
         }
@@ -506,7 +528,7 @@ export class CroftDock extends LitElement {
             tabindex=${this.cursor === this.items.length ? 0 : -1}
             @click=${() => this.act({ kind: "add" })}
           >
-            <camo-icon name="add"></camo-icon>
+            <camo-icon name="add"></camo-icon>${this.name("Add Sprout")}
           </button>
         </div>
       </nav>

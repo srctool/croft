@@ -223,6 +223,7 @@ export type DockPrefsDto = DockPrefsDto_Serialize | DockPrefsDto_Deserialize;
 export type DockPrefsDto_Deserialize = {
 	floating: boolean,
 	auto_hide: boolean,
+	expanded: boolean,
 	order: string[],
 	/**  The floating bar's place as fractions of the window; `null` until it was moved. */
 	x?: number | null,
@@ -232,6 +233,7 @@ export type DockPrefsDto_Deserialize = {
 export type DockPrefsDto_Serialize = {
 	floating: boolean,
 	auto_hide: boolean,
+	expanded: boolean,
 	order: string[],
 	/**  The floating bar's place as fractions of the window; `null` until it was moved. */
 	x: number | null,

@@ -23,6 +23,8 @@ pub struct DockPrefs {
     pub floating: bool,
     /// Only a floating dock hides.
     pub auto_hide: bool,
+    /// Names beside the icons; collapsed, the rail shows icons only.
+    pub expanded: bool,
     /// Sprout ids in the user's order; sprouts not listed come after, by name.
     pub order: Vec<String>,
     /// Where the floating bar is, as fractions of the window's width and height.
@@ -118,6 +120,7 @@ impl Dock {
         Ok(DockPrefs {
             floating: flag("floating"),
             auto_hide: flag("auto_hide"),
+            expanded: flag("expanded"),
             order: dock
                 .get("order")
                 .and_then(Item::as_array)
@@ -144,6 +147,7 @@ impl Dock {
         let mut dock = Table::new();
         dock["floating"] = value(prefs.floating);
         dock["auto_hide"] = value(prefs.auto_hide);
+        dock["expanded"] = value(prefs.expanded);
         dock["order"] = value(order);
         if let Some((x, y)) = prefs.position
             && x.is_finite()

@@ -77,6 +77,7 @@ There are two docks ([ADR-54](../03%20-%20Project/02%20-%20Decisions.md)): the *
 
 - One icon per installed sprout **with a workbench**, in the user's order (drag to reorder). Companion-only sprouts aren't here.
 - The dock ends with the installer icon.
+- **Collapsed or expanded:** collapsed (the default) shows icons only; expanded shows each name beside its icon. A button in the title bar beside the project tabs expands or collapses it; a right click on it offers Expanded or Collapsed, and Docked or Floating (an icon's menu offers the same); each field keeps its choice. The companion rail takes the same two states when it's built.
 - Right-click a sprout icon: Configure parts…, Disable in this field, Show in Sprouts, Check for updates, Pin or float the dock, Auto-hide, Uninstall….
 - **Floating dock:** drag it anywhere; with auto-hide on it hides after 2 seconds and comes back when the pointer reaches its edge or with `mod+shift+D`.
 - **Badges** on a dock icon come from its sprout (Graft's changed files) or the host (an update waiting, a crashed part).
@@ -148,7 +149,7 @@ Two directions: **projects along the top, sprouts down the left.** You choose wh
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│ ● ● ●  ◧ Software ▾ │ [ croft ▾ ]  [ graft • ]  [ camouflage ] + │  field menu, project switcher
+│ ● ● ●  ╭ croft ▾ ╮ graft •  camouflage  +           🔔  ◧  │  project tabs; notifications, field menu
 ├──┬────────────┬──────────────────────────────────────────┤
 │◆ │ croft      │                                          │
 │◆ │  src/      │      focused sprout's workbench             │
@@ -169,15 +170,15 @@ A window can have **several projects open**, and one is **active**. Croft doesn'
 
 | Piece | Behavior |
 |---|---|
-| **Chips** in the title bar | one per open project, in the user's order (drag to reorder); the active one is highlighted |
-| **Status dot** on a chip | set by sprouts through the API: changed files from Graft, failing tests from Tend; one dot, the most urgent wins |
-| **`▾` menu** on the active chip | all open projects (including ones that overflow), recent projects, Open Folder…, Close Project, **Move to New Window** (a second window in the same field with that project, ADR-33), Reveal in Finder |
+| **Tabs** in the title bar | one per open project, in the user's order (drag to reorder); drawn like a browser's tabs: the active one takes the content's color and flows into it, the others are flat |
+| **Status dot** on a tab | set by sprouts through the API: changed files from Graft, failing tests from Tend; one dot, the most urgent wins |
+| **`▾` menu** on the active tab | all open projects (including ones that overflow), recent projects, Open Folder…, Close Project, **Move to New Window** (a second window in the same field with that project, ADR-33), Reveal in Finder |
 | **`+`** | Open Folder… |
-| **Overflow** | when chips don't fit, the rest move into the `▾` menu |
+| **Overflow** | when tabs don't fit, the rest move into the `▾` menu |
 | **Keyboard** | `mod+P` quick switch with search; `ctrl+tab` next project |
 | **Drag a folder** onto the title bar | opens it as a project (a `.sprout` file dropped anywhere installs instead) |
 
-- On macOS the chips sit in the title bar beside the traffic lights (Tauri's overlay title bar). On Windows and Linux they sit in a custom title bar with the window buttons at the right.
+- On macOS the tabs sit in the title bar beside the traffic lights (Tauri's overlay title bar). On Windows and Linux they sit in a custom title bar with the window buttons at the right.
 - With no project open, the switcher shows only `+` and the welcome tab offers Open Folder and recent projects.
 
 ### Per-project state
@@ -207,7 +208,7 @@ Switching projects restores that project's focused sprout and its state. Sprouts
 - [ ] Dropping a `.croft-field` file on the welcome step goes straight to review and install.
 - [ ] Dropping a sample `.sprout` installs it with only the chosen parts; its icon appears in the dock.
 - [ ] Turning a part off in Configure parts removes its views and commands without reinstalling.
-- [ ] Two projects open at once as chips in the title bar; switching restores each project's focused sprout, tabs and selection.
+- [ ] Two projects open at once as tabs in the title bar; switching restores each project's focused sprout, tabs and selection.
 - [ ] Chips overflow into the `▾` menu; `mod+P` switches projects.
 - [ ] Switching between two sample sprouts keeps each one's state.
 - [ ] The dock works pinned and floating (auto-hide).

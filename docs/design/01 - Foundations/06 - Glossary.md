@@ -20,7 +20,7 @@ One meaning per term, in code, UI and docs.
 | **Focus** | which sprout the container is showing | |
 | **Welcome tab** | the first-start tab that onboards the user to install a sprout | |
 | **File tree** | the host's tree of the active project, shared by all sprouts; a sprout can hide or replace it | |
-| **Project switcher** | the chips in the title bar, one per open project, with the `▾` menu | tabs |
+| **Project switcher** | the tabs in the title bar, one per open project, with the `▾` menu | chips |
 | **Plugin API** | everything a sprout can call on the host, as a whole | tool post (the old Lathe term) |
 | **View** | a web bundle a sprout shows in an area of the window | panel (an area, not a view) |
 | **Sidecar** | a sprout's optional separate process, speaking JSON-RPC | daemon, service |

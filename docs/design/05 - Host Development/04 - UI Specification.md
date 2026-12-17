@@ -12,8 +12,10 @@ The shell's screens as built. The screen list with what each shows is [Host Scre
 
 | Element | Size | Camouflage component |
 |---|---|---|
-| Title bar | 36 px | custom; chips are `camo-chip` (24 px) |
-| Dock items | 30 px tall, 40 px wide | `camo-icon-button` (pill) |
+| Title bar | 36 px | custom; a darker frame with a 4 px strip of the content's color at its foot |
+| Project tabs | 28 px (32 px comfortable) | plain buttons; rounded top, curving into the strip |
+| Dock | 52 px wide collapsed, 180 px expanded | custom |
+| Dock items | 30 px tall, 40 px wide collapsed; full width expanded | plain buttons (pill) |
 | Companion rail items | 30 × 34 px | `camo-icon-button` |
 | Rows (file tree, lists) | 24 px | `camo-list-item` (compact) |
 | Tabs | 32 px | `camo-tabs` |
