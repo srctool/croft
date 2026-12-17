@@ -57,7 +57,7 @@ The full behavior (startup, welcome tab, drag-and-drop install, dock modes, swit
 | Area | Holds | Owned by |
 |---|---|---|
 | Sprout dock | one icon per installed sprout, plus the installer; pinned or floating | host |
-| Project switcher | chips in the title bar, one per open project | host |
+| Project switcher | tabs in the title bar, one per open project | host |
 | File tree | the active project; badges and actions from sprouts; a sprout can hide or replace it | host |
 | Container | the focused sprout's workbench: its side, main and bottom areas | the focused sprout |
 | Status bar | small items: branch, test summary | sprouts |

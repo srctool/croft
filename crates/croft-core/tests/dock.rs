@@ -122,7 +122,7 @@ fn fr3_reorder_persists_per_field_and_new_sprouts_go_last() {
 }
 
 #[test]
-fn fr3_mode_auto_hide_and_position_are_kept_with_the_sprouts() {
+fn fr3_mode_auto_hide_width_and_position_are_kept_with_the_sprouts() {
     let world = World::new();
     let id = world.sprout("Clock", "", &[]);
     assert_eq!(
@@ -133,6 +133,7 @@ fn fr3_mode_auto_hide_and_position_are_kept_with_the_sprouts() {
     let prefs = DockPrefs {
         floating: true,
         auto_hide: true,
+        expanded: true,
         order: vec![id.clone()],
         position: Some((0.25, 0.5)),
     };

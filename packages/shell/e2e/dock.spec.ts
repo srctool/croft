@@ -17,11 +17,11 @@ const names = (page: Page) =>
 const entry = (page: Page, text: string) =>
   page.locator(`croft-dock camo-menu-item[text="${text}"]:visible`);
 const heading = (page: Page, name: string) => page.getByRole("heading", { name });
-const fieldButton = (page: Page) => page.locator("croft-field-menu camo-button");
+const fieldButton = (page: Page) => page.locator("croft-field-menu camo-icon-button");
 const switchField = async (page: Page, name: string) => {
   await fieldButton(page).click();
   await page.locator(`camo-menu-item[text="${name}"]`).click();
-  await expect(fieldButton(page)).toHaveAttribute("text", name);
+  await expect(fieldButton(page)).toHaveAttribute("label", `Field: ${name}`);
 };
 
 const open = async (page: Page) => {
@@ -203,4 +203,29 @@ test("NFR-8 the dock passes axe", async ({ page }) => {
   await icon(page, "Graft").click();
   const results = await new AxeBuilder({ page }).include(["croft-app", "croft-dock"]).analyze();
   expect(results.violations).toEqual([]);
+});
+
+test("FR-3 the rail is icons only until expanded, then shows names too", async ({ page }) => {
+  await open(page);
+  const toggle = bar(page).getByRole("button", { name: /^(Expand|Collapse) dock$/ });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(icon(page, "Graft").getByText("Graft")).toHaveCount(0);
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(icon(page, "Graft").getByText("Graft")).toBeVisible();
+  await expect(bar(page).getByText("Add Sprout")).toBeVisible();
+  expect((await bar(page).boundingBox())?.width).toBe(180);
+
+  await toggle.click();
+  await expect(icon(page, "Graft").getByText("Graft")).toHaveCount(0);
+  expect((await bar(page).boundingBox())?.width).toBe(52);
+});
+
+test("FR-3 each field keeps its rail expanded or collapsed", async ({ page }) => {
+  await open(page);
+  await bar(page).getByRole("button", { name: "Expand dock" }).click();
+  await switchField(page, "Streaming");
+  await switchField(page, "Software");
+  await expect(bar(page).getByRole("button", { name: "Collapse dock" })).toBeVisible();
 });

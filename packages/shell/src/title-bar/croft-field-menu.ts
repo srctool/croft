@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Croft contributors
 
-/** H10, the field menu: switch, New, New Window with Field, Duplicate, Edit, Export, Import, Delete. */
+/**
+ * H10, the field menu: switch, New, New Window with Field, Duplicate, Edit, Export, Import, Delete.
+ * Its button works like a browser's profile button: only the field's icon, with the names in the menu.
+ */
 
 import { css, html, LitElement } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
@@ -29,7 +32,7 @@ export class CroftFieldMenu extends LitElement {
     show(): Promise<void>;
     hide(): void;
   };
-  @query("camo-button") anchor!: HTMLElement;
+  @query("camo-icon-button") anchor!: HTMLElement;
 
   show(): void {
     void this.menu.show();
@@ -64,15 +67,22 @@ export class CroftFieldMenu extends LitElement {
     // Deleting the shown field switches this window to another one first, so one must exist,
     // and no other window may be showing it.
     const canDelete = current !== null && this.fields.length > 1 && !this.elsewhere(current);
+    const label = current ? `Field: ${current.spec.name}` : "No field";
     return html`<camo-menu>
-      <camo-button slot="anchor" appearance="ghost" text=${current?.spec.name ?? "No field"}>
+      <!-- The role and name are repeated as attributes: the menu puts aria-expanded on this
+           element, and tools that can't read ElementInternals would see it on nothing. -->
+      <camo-icon-button
+        slot="anchor"
+        role="button"
+        aria-label=${label}
+        label=${label}
+        title=${label}
+      >
         <camo-icon
-          slot="prefix-icon"
           name=${current?.spec.icon ?? "folder"}
           tint=${this.tint(current?.spec.color)}
         ></camo-icon>
-        <camo-icon slot="suffix-icon" name="keyboard_arrow_down"></camo-icon>
-      </camo-button>
+      </camo-icon-button>
       ${this.fields.map(
         (field) => html`<camo-menu-item
           text=${field.spec.name}

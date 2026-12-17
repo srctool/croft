@@ -10,9 +10,9 @@ const button = (page: Page, text: string) => page.locator(`camo-button[text="${t
 const heading = (page: Page, name: string) => page.getByRole("heading", { name });
 const option = (page: Page, headline: string) =>
   page.locator(`camo-list-item[headline="${headline}"]`);
-const chips = (page: Page) => page.locator("camo-chip");
+const chips = (page: Page) => page.locator("croft-project-chips .tab");
 const tree = (page: Page) => page.locator("croft-file-tree");
-const fieldButton = (page: Page) => page.locator("croft-field-menu camo-button");
+const fieldButton = (page: Page) => page.locator("croft-field-menu camo-icon-button");
 
 const first = async (page: Page) => {
   await page.goto("/?platform=mac&first");
@@ -60,7 +60,7 @@ test("FR-1 Create your own field with three dropped sprouts installs all three",
   await expect(heading(page, "Open a project")).toBeVisible();
   await expect(page.getByText("Installed: Notes, Clock, Board.")).toBeVisible();
   await button(page, "Skip").click();
-  await expect(fieldButton(page)).toHaveAttribute("text", "Software");
+  await expect(fieldButton(page)).toHaveAttribute("label", "Field: Software");
   await expect(page.getByText("Sprouts in this field: Notes, Clock, Board.")).toBeVisible();
 });
 
@@ -68,7 +68,7 @@ test("FR-1 Blank ends at once with an empty field that offers a first sprout", a
   await first(page);
   await button(page, "Get started").click();
   await option(page, "Blank").click();
-  await expect(fieldButton(page)).toHaveAttribute("text", "My field");
+  await expect(fieldButton(page)).toHaveAttribute("label", "Field: My field");
   await expect(button(page, "Add your first sprout")).toBeVisible();
   await expect(chips(page)).toHaveCount(0);
 });
@@ -103,7 +103,7 @@ test("FR-1 a dropped .croft-field goes to its sprouts and waits for their files"
   await expect(page.getByRole("checkbox", { name: "Sync" })).not.toBeChecked();
   await button(page, "Install").click();
   await button(page, "Skip").click();
-  await expect(fieldButton(page)).toHaveAttribute("text", "Streaming kit");
+  await expect(fieldButton(page)).toHaveAttribute("label", "Field: Streaming kit");
 });
 
 test("FR-1 a file that isn't a sprout says so", async ({ page }) => {

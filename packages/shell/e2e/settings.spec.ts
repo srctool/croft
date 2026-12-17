@@ -35,7 +35,7 @@ test("FR-11 changing density and theme applies at once", async ({ page }) => {
 test("FR-11 comfortable chips fit in the title bar", async ({ page }) => {
   await open(page);
   await settings(page).getByRole("radio", { name: "Comfortable" }).check();
-  const chip = page.locator('camo-chip[label="graft"]');
+  const chip = page.locator('croft-project-chips .tab[data-name="graft"]');
   await expect.poll(async () => (await chip.boundingBox())?.height).toBeGreaterThan(28);
   const row = await page.locator("croft-project-chips nav").boundingBox();
   const box = await chip.boundingBox();

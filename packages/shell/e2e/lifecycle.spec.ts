@@ -74,7 +74,7 @@ test("FR-27 a sprout without the hooks stays live over budget", async ({ page })
 });
 
 test("FR-5 each project keeps its sprout and what was in it", async ({ page }) => {
-  const chip = (name: string) => page.locator(`camo-chip[label="${name}"]`);
+  const chip = (name: string) => page.locator(`croft-project-chips .tab[data-name="${name}"]`);
   await open(page);
   await focus(page, "Graft");
   await note(page, "graft").fill("croft's");

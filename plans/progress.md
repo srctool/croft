@@ -277,3 +277,7 @@ Ruling: a kept grant is per sprout and project (not per field), "this session" l
 Ruling: `localhost` is free only under `network = ["user-approved"]`; a named host matches exactly (no subdomains, no ports) — ADR-32 — cost if wrong: one line in `broker::rule`.
 Ruling: executable and script types (the list in `broker.rs`, or the executable bit) offer only Allow once and Don't allow — ADR-67 "always ask again" — cost if wrong: extend the list.
 Ruling: the audit log is JSON lines in `logs/audit.log`, rotated once at 1 MB; it holds denials and the user's answers, a host or program name, never a path or file name — FR-41 "without its content" — cost if wrong: add fields.
+L2-15 (#125): code, tests and design notes done on `feat/125-icon-only-rail`; PR into `milestone/l2`.
+Ruling: "the rail" is the left sprout dock; the companion rail takes the same states in L2-10 — the companion rail isn't built yet — cost if wrong: move the states to the companion rail.
+Ruling: collapsed is the default, the state is kept per field with the dock's preferences, and a floating dock expands too; the button is at the bottom of the dock and in its menu — cost if wrong: small changes in `croft-dock.ts`.
+Ruling: "tabs" means the project chips in the title bar; the active one keeps `▾` and gets no `×` — only the shape was asked for — cost if wrong: add a close button to the tab.

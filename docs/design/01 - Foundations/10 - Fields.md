@@ -66,7 +66,7 @@ A `field` sprout may still save into the active project when the user asks (for 
 
 | Piece | Behavior |
 |---|---|
-| **Field menu** (title bar, left of the project chips) | shows the active field's icon and name. Icons come from a fixed set (Material Symbols) with a color. Menu: switch field, New Field… (`mod+alt+N`), New Window with Field… (`mod+shift+N`), Duplicate, Edit (name, icon, color, look), Export…, Import a .croft-field…, Delete…. Fields open in another window are marked. |
+| **Field menu** (title bar, at the right beside notifications) | its button works like a browser's profile button: only the active field's icon, with the names in the menu. Icons come from a fixed set (Material Symbols) with a color. Menu: switch field, New Field… (`mod+alt+N`), New Window with Field… (`mod+shift+N`), Duplicate, Edit (name, icon, color, look), Export…, Import a .croft-field…, Delete…. Fields open in another window are marked. |
 | **Switching** | swaps the dock, settings, look, keymap and open projects in place; sprouts only enabled in the old field stop unless another window uses them |
 | **Window-scoped sprouts** | a sprout with `scope = "window"` (Farmhand) isn't part of any field's dock settings and keeps running across switches; its chats stay pinned to their own field's project ([ADR-62](../03%20-%20Project/02%20-%20Decisions.md)) |
 | **One field per window** | two kinds of work at once means two windows: "New Window with Field…". This is the one case where Croft opens another window. |

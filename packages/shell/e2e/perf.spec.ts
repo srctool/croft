@@ -35,7 +35,8 @@ test.skip(!process.env.CROFT_PERF, "timings are measured with CROFT_PERF=1 (pnpm
 
 const icon = (page: Page, name: string) =>
   page.getByRole("toolbar", { name: "Sprouts" }).getByRole("button", { name, exact: true });
-const chip = (page: Page, name: string) => page.locator(`camo-chip[label="${name}"]`);
+const chip = (page: Page, name: string) =>
+  page.locator(`croft-project-chips .tab[data-name="${name}"]`);
 
 async function open(page: Page, budget?: number) {
   expect(csp, "the policy was found in serve.rs").toContain("default-src 'none'");

@@ -85,7 +85,7 @@ const SIDE = { width: 240, min: 160, max: 480 };
 
 const inApp = "__TAURI_INTERNALS__" in window;
 /** The pinned dock's width (px), which the file tree and workbench don't have. */
-const DOCK_WIDTH = 52;
+const DOCK_WIDTH = { collapsed: 52, expanded: 180 };
 /** How long closing a window waits for sprouts to hand over their state. */
 const CLOSE_WAIT_MS = 3000;
 /** `?first` shows a browser the first start; `?empty` a field with no sprouts. */
@@ -340,10 +340,10 @@ export class CroftApp extends LitElement {
     // The first start has no field menu; onboarding's own button stands in for it.
     const owner: LitElement | null = this.titleBar.fieldMenu ?? this.onboarding;
     await owner?.updateComplete;
-    const button = owner?.renderRoot.querySelector("camo-button") as
+    const button = owner?.renderRoot.querySelector("camo-icon-button, camo-button") as
       | (HTMLElement & { updateComplete?: Promise<unknown> })
       | null;
-    if (!button || !customElements.get("camo-button")) return false;
+    if (!button || !customElements.get(button.localName)) return false;
     // No requestAnimationFrame here: it never fires in an occluded window, and
     // getBoundingClientRect forces the layout it needs.
     await button.updateComplete;
@@ -759,7 +759,8 @@ export class CroftApp extends LitElement {
     const hidden =
       !project || this.treeMode === "hide" || (this.showingSprout && this.benchTree !== "show");
     const pinned = this.dock.items.length > 0 && !this.dock.prefs.floating;
-    const size = this.sideSize || SIDE.width / (window.innerWidth - (pinned ? DOCK_WIDTH : 0));
+    const dockWidth = DOCK_WIDTH[this.dock.prefs.expanded ? "expanded" : "collapsed"];
+    const size = this.sideSize || SIDE.width / (window.innerWidth - (pinned ? dockWidth : 0));
     return html`<camo-split-pane
       ?data-tree-hidden=${hidden}
       @camo-resize=${(e: CustomEvent<{ fractions: number[] }>) => {

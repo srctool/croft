@@ -5,7 +5,8 @@
 
 import { expect, type Page, test } from "@playwright/test";
 
-const chip = (page: Page, name: string) => page.locator(`camo-chip[label="${name}"]`);
+const chip = (page: Page, name: string) =>
+  page.locator(`croft-project-chips .tab[data-name="${name}"]`);
 const tree = (page: Page) => page.locator("croft-file-tree");
 const row = (page: Page, name: string) => tree(page).getByText(name, { exact: true });
 
@@ -66,10 +67,13 @@ test("FR-2 chips are reordered by dragging, and a drag doesn't switch projects",
   await page.mouse.down();
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 5 });
   await page.mouse.up();
-  await expect(page.locator("camo-chip").first()).toHaveAttribute("label", "camouflage");
-  await expect(chip(page, "croft")).toHaveAttribute("selected", "");
+  await expect(page.locator("croft-project-chips .tab").first()).toHaveAttribute(
+    "data-name",
+    "camouflage",
+  );
+  await expect(chip(page, "croft")).toHaveAttribute("aria-pressed", "true");
   await chip(page, "graft").click();
-  await expect(chip(page, "graft")).toHaveAttribute("selected", "");
+  await expect(chip(page, "graft")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("FR-6 closing the last project removes the tree", async ({ page }) => {
