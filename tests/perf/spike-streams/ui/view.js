@@ -71,19 +71,31 @@ function once(video, event) {
 
 /**
  * The time of the picture actually shown near `to`, where the engine can say. A picture decoded
- * before the seek can still be delivered after it, so wait for one from the right place.
+ * before the seek can still be delivered after it, so wait for one from the right place. A paused
+ * video may then send no further callback (seen on a macOS runner), so after a second without one,
+ * play until a picture arrives.
  */
 const frameNear = (video, to) =>
   new Promise((resolve) => {
     if (!video.requestVideoFrameCallback) return resolve(null);
     let last = null;
-    const timer = setTimeout(() => resolve(last), 3000);
+    let nudged = false;
+    const done = () => {
+      clearTimeout(nudge);
+      clearTimeout(timer);
+      if (nudged) video.pause();
+      resolve(last);
+    };
+    const nudge = setTimeout(() => {
+      nudged = true;
+      video.play().catch(() => {});
+    }, 1000);
+    const timer = setTimeout(done, 3000);
     const next = () =>
       video.requestVideoFrameCallback((_now, meta) => {
         last = meta.mediaTime;
         if (Math.abs(last - to) > 0.5) return next();
-        clearTimeout(timer);
-        resolve(last);
+        done();
       });
     next();
   });
