@@ -12,6 +12,7 @@ use specta::Type;
 use tauri::{AppHandle, State};
 use tauri_specta::Event as _;
 
+use crate::broker_cmd::BrokerState;
 use crate::fields_cmd::CommandError;
 use crate::install_cmd::InstallState;
 use crate::lifecycle_cmd;
@@ -121,12 +122,14 @@ pub fn sprouts_disable(
 pub async fn sprouts_uninstall(
     app: AppHandle,
     state: State<'_, InstallState>,
+    broker: State<'_, BrokerState>,
     id: String,
 ) -> Result<(), CommandError> {
     // Nothing stores secrets yet; the keychain store replaces this with the `secrets` API (L2).
     Sprouts::new(state.0.clone())
         .uninstall(&id, &NoSecrets)
         .map_err(fail)?;
+    broker.broker.forget_sprout(&id)?;
     lifecycle_cmd::forget(&app, &id);
     sprouts_changed(&app);
     Ok(())

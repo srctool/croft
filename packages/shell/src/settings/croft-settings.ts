@@ -9,6 +9,7 @@
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { Core, FieldDto, LookDto } from "../core.ts";
+import type { Permissions, PermissionsPage } from "../permissions.ts";
 import { ACCENTS, schemeFor } from "../theme/compact.ts";
 import type { MemoryReport, Storage, Usage } from "../usage.ts";
 import { formatBytes, GROUPS, LATER, type RunningSprout, type SettingsPage } from "./model.ts";
@@ -127,6 +128,10 @@ export class CroftSettings extends LitElement {
   @property({ attribute: false }) core!: Core;
   @property({ attribute: false }) usage!: Usage;
   @property({ attribute: false }) field: FieldDto | null = null;
+  @property({ attribute: false }) permissions!: Permissions;
+  /** The project on screen, whose trust and grants Permissions shows. */
+  @property({ attribute: false }) project: { id: string; name: string } | null = null;
+  @state() private allowed: PermissionsPage | null = null;
   @property() page: SettingsPage = "look";
   @property({ attribute: false }) running: readonly RunningSprout[] = [];
   @property() version = "";
@@ -136,7 +141,8 @@ export class CroftSettings extends LitElement {
   @state() private error = "";
 
   override updated(changed: PropertyValues): void {
-    if (changed.has("page")) void this.load();
+    const moved = this.page === "permissions" && (changed.has("field") || changed.has("project"));
+    if (changed.has("page") || moved) void this.load();
   }
 
   private async load(): Promise<void> {
@@ -146,6 +152,9 @@ export class CroftSettings extends LitElement {
         this.fieldNames = new Map((await this.core.fieldsList()).map((f) => [f.id, f.spec.name]));
         this.storage = await this.usage.storage();
       } else if (this.page === "memory") this.memory = await this.usage.memory();
+      else if (this.page === "permissions" && this.field) {
+        this.allowed = await this.permissions.page(this.field.id, this.project?.id ?? null);
+      }
     } catch (error) {
       this.error = (error as { message?: string }).message ?? String(error);
     }
@@ -374,8 +383,54 @@ export class CroftSettings extends LitElement {
       }`;
   }
 
+  private permissionsPage() {
+    if (!this.field) return html`<p>Make or pick a field first; sprouts are turned on in it.</p>`;
+    const page = this.allowed;
+    if (!page) return html`<p>Reading…</p>`;
+    const project = this.project;
+    return html`${
+      project && page.trusted !== null
+        ? html`<p>
+              “${project.name}” is ${page.trusted ? "trusted" : "not trusted"}. Sprouts can run
+              programs only in a folder you trust.
+            </p>
+            <camo-button
+              appearance="ghost"
+              text=${page.trusted ? "Stop trusting this folder" : "Trust this folder"}
+              @click=${() => void this.act(() => this.permissions.trust(project.id, !page.trusted))}
+            ></camo-button>`
+        : html`<p>Open a project to choose whether to trust its folder.</p>`
+    }
+    ${
+      page.sprouts.length
+        ? page.sprouts.map(
+            (sprout) => html`<h2>${sprout.name}</h2>
+              ${
+                sprout.permissions.length
+                  ? html`<ul aria-label=${`${sprout.name} may`}>
+                      ${sprout.permissions.map((line) => html`<li>${line}</li>`)}
+                    </ul>`
+                  : html`<p>Nothing outside its own window.</p>`
+              }
+              ${sprout.grants.map(
+                (grant) => html`<p>
+                  You always allow: ${grant.words}${grant.here ? "" : " (in another project)"}
+                  <camo-button
+                    appearance="ghost"
+                    text="Revoke"
+                    aria-label=${`Revoke ${grant.words} for ${sprout.name}`}
+                    @click=${() => void this.act(() => this.permissions.revoke(grant))}
+                  ></camo-button>
+                </p>`,
+              )}`,
+          )
+        : html`<p>No sprouts are on in this field.</p>`
+    }`;
+  }
+
   private body() {
     if (this.page === "look") return this.look();
+    if (this.page === "permissions") return this.permissionsPage();
     if (this.page === "storage") return this.storagePage();
     if (this.page === "memory") return this.memoryPage();
     if (this.page === "about") return html`<p>Croft ${this.version}. Apache-2.0.</p>`;

@@ -35,6 +35,7 @@ import type { CroftPalette, PaletteChoice } from "./palette/croft-palette.ts";
 import "./palette/croft-palette.ts";
 import { createFakeInstaller } from "./fake-core/install.ts";
 import { createFakeLifecycle } from "./fake-core/lifecycle.ts";
+import { createFakePermissions } from "./fake-core/permissions.ts";
 import { createFakeUsage } from "./fake-core/usage.ts";
 import { appInstaller, type InstalledSprout, type Installer } from "./install.ts";
 import type { SproutsAction } from "./installer/croft-sprouts-page.ts";
@@ -44,7 +45,14 @@ import type { CroftOnboarding, FlowMode } from "./onboarding/croft-onboarding.ts
 import { appSprouts, type Sprouts } from "./sprouts.ts";
 import "./onboarding/croft-drop-overlay.ts";
 import "./onboarding/croft-onboarding.ts";
+import {
+  appPermissions,
+  type PermissionAnswer,
+  type PermissionAsk,
+  type Permissions,
+} from "./permissions.ts";
 import type { RunningSprout, SettingsPage } from "./settings/model.ts";
+import "./permissions/croft-permission-prompt.ts";
 import "./settings/croft-settings.ts";
 import { registerFileIcons } from "./file-tree/icons.ts";
 import { getLayout, type Layout } from "./layout.ts";
@@ -179,6 +187,9 @@ export class CroftApp extends LitElement {
   private lifecycle: Lifecycle = appLifecycle;
   private sproutsPort: Sprouts = appSprouts;
   private calls: Calls = appCalls;
+  private permissions!: Permissions;
+  /** Questions waiting for an answer; the first is on screen. */
+  @state() private asks: readonly PermissionAsk[] = [];
   /** The sprout whose parts are being configured. */
   @state() private configuring: string | null = null;
   /** Bumped when sprouts change, for the Sprouts page. */
@@ -289,6 +300,15 @@ export class CroftApp extends LitElement {
     this.notices = inApp ? appNotices(chrome.label) : createFakeNotices();
     // Lets `pnpm shell:dev` and the browser tests play a sprout or the host posting.
     if (!inApp) Object.assign(window, { croftNotices: this.notices });
+    if (inApp) this.permissions = appPermissions(chrome.label);
+    else {
+      const fake = createFakePermissions();
+      this.permissions = fake;
+      Object.assign(window, { croftPermissions: fake });
+    }
+    await this.permissions.watch((ask) => {
+      this.asks = [...this.asks, ask];
+    });
     this.chrome = chrome;
     await this.updateComplete;
     await this.notices.watch((toast) => {
@@ -466,6 +486,19 @@ export class CroftApp extends LitElement {
         this.configuring = null;
       }}
     ></croft-configure>`;
+  }
+
+  /** H18, over whatever the window shows. */
+  private permissionPrompt() {
+    const [ask] = this.asks;
+    if (!ask) return nothing;
+    return html`<croft-permission-prompt
+      .ask=${ask}
+      @croft-permission-answer=${(e: CustomEvent<{ id: number; answer: PermissionAnswer }>) => {
+        this.asks = this.asks.filter((a) => a.id !== e.detail.id);
+        void this.permissions.answer(e.detail.id, e.detail.answer);
+      }}
+    ></croft-permission-prompt>`;
   }
 
   /** H15: installing into the field on screen is a dialog over it, not a page. */
@@ -674,6 +707,10 @@ export class CroftApp extends LitElement {
             ? html`<croft-settings
                 .core=${this.core}
                 .usage=${this.usage}
+                .permissions=${this.permissions}
+                .project=${
+                  this.projectsState.open.find((p) => p.id === this.projectsState.active) ?? null
+                }
                 .field=${this.field}
                 .page=${this.settingsPage}
                 .version=${this.version}
@@ -796,7 +833,7 @@ export class CroftApp extends LitElement {
           }}
         ></croft-title-bar>
         <div class="body">${this.dockView()}${this.body()}</div>
-        ${this.uninstallDialog()} ${this.installDialog()} ${this.configureDialog()}
+        ${this.uninstallDialog()} ${this.installDialog()} ${this.configureDialog()} ${this.permissionPrompt()}
         <croft-status-bar
           .status=${this.status}
           @croft-open-settings=${(e: CustomEvent<SettingsPage>) => {

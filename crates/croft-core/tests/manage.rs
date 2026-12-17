@@ -211,3 +211,16 @@ fn fr21_an_installed_package_shows_the_key_it_was_signed_with_and_its_icon() {
     let page = manage::page(&world.paths, &field).unwrap();
     assert!(matches!(&page.here[0].signer, Signer::Key(k) if !k.is_empty()));
 }
+
+#[test]
+fn us_6_a_grant_is_shown_in_plain_words() {
+    assert_eq!(
+        manage::grant_words("network:api.example.com"),
+        "Connect to api.example.com"
+    );
+    assert_eq!(manage::grant_words("process:cargo"), "Run cargo");
+    assert_eq!(
+        manage::grant_words("system.open"),
+        "Open files in your computer's default apps"
+    );
+}

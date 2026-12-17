@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use crate::dock;
 use crate::fields::Fields;
-use crate::installer::{InstallerError, ReviewPart, review_part};
+use crate::installer::{InstallerError, ReviewPart, plain_permissions, review_part};
 use crate::package::TrustStore;
 use crate::paths::Paths;
 use crate::sprouts::{InstalledSprout, Sprouts};
@@ -172,4 +172,51 @@ pub fn set_parts(
         return Err(error.into());
     }
     Ok(())
+}
+
+/// What one sprout may do in a field, in plain words (US-6, Settings › Permissions).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Allowed {
+    pub id: String,
+    pub name: String,
+    pub permissions: Vec<String>,
+}
+
+/// The declared permissions of every sprout that is on in `field`, parts that are on only.
+///
+/// # Errors
+///
+/// Files that can't be read.
+pub fn allowed(paths: &Paths, field: &str) -> Result<Vec<Allowed>, InstallerError> {
+    let sprouts = Sprouts::new(paths.clone());
+    let mut all = Vec::new();
+    for enabled in sprouts.enabled_in(field)? {
+        let sprout = sprouts.get(&enabled.id)?;
+        let mut words = Vec::new();
+        for (_, permissions) in sprouts.permissions(field, &enabled.id)? {
+            for line in plain_permissions(&permissions) {
+                if !words.contains(&line) {
+                    words.push(line);
+                }
+            }
+        }
+        all.push(Allowed {
+            id: sprout.id,
+            name: sprout.name,
+            permissions: words,
+        });
+    }
+    all.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(all)
+}
+
+/// A run-time grant (`Request::grant_key`) in plain words.
+#[must_use]
+pub fn grant_words(what: &str) -> String {
+    match what.split_once(':') {
+        Some(("network", host)) => format!("Connect to {host}"),
+        Some(("process", program)) => format!("Run {program}"),
+        _ if what == "system.open" => "Open files in your computer's default apps".to_owned(),
+        _ => what.to_owned(),
+    }
 }

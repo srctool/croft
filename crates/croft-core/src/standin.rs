@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 
 use crate::address::{Address, LOCAL};
 use crate::atomic;
+use crate::broker::{Access, Broker, Check, Context, Request, Target};
 use crate::projects::Project;
 use crate::sprouts::Sprouts;
 
@@ -66,29 +67,43 @@ pub struct Caller<'a> {
     pub sprout: &'a str,
     /// The project the view belongs to; `None` when no project is open.
     pub project: Option<&'a Project>,
+    pub broker: &'a Broker,
 }
 
 impl Caller<'_> {
-    /// Whether a part that is on declares `fs.<access>` for the project.
-    fn may(&self, access: &str) -> Result<(), CallError> {
-        let allowed = self
+    /// The permissions of the parts that are on.
+    fn declared(&self) -> Result<Vec<Value>, CallError> {
+        Ok(self
             .sprouts
             .permissions(self.field, self.sprout)
             // The core's words can name a file on this device; a view never gets them (ADR-58).
             .map_err(|_| denied("Croft couldn't check what this sprout may do."))?
-            .iter()
-            .any(|(_, permissions)| {
-                permissions
-                    .pointer(&format!("/fs/{access}"))
-                    .and_then(Value::as_array)
-                    .is_some_and(|scopes| scopes.iter().any(|s| s == "project"))
-            });
-        if allowed {
-            Ok(())
-        } else {
-            Err(denied(format!(
-                "This sprout didn't ask to {access} files in your project."
-            )))
+            .into_iter()
+            .map(|(_, permissions)| permissions)
+            .collect())
+    }
+
+    fn context<'c>(&'c self, permissions: &'c [Value]) -> Context<'c> {
+        Context {
+            sprout: self.sprout,
+            field: self.field,
+            project: self.project.map(|p| p.id.as_str()),
+            permissions,
+        }
+    }
+
+    /// Asks the broker for `fs.<access>` on the project.
+    fn may(&self, access: Access) -> Result<(), CallError> {
+        let permissions = self.declared()?;
+        let request = Request::Fs(access, Target::Project);
+        match self.broker.check(&self.context(&permissions), &request) {
+            Check::Allowed => Ok(()),
+            Check::Denied(denial) => Err(fail(denial.code(), denial.detail(), denial.message)),
+            // File calls never ask; a prompt here would have nobody to answer it.
+            Check::Waiting { prompt, .. } => {
+                self.broker.cancel(prompt.id);
+                Err(denied("A sprout can't do that."))
+            }
         }
     }
 
@@ -148,7 +163,7 @@ impl Caller<'_> {
     }
 
     fn list(&self, params: &Value) -> Result<Value, CallError> {
-        self.may("read")?;
+        self.may(Access::Read)?;
         let (address, relative) = self.address(params)?;
         let dir = self.resolve(&relative)?;
         let base = address.to_string();
@@ -177,7 +192,7 @@ impl Caller<'_> {
     }
 
     fn read(&self, params: &Value) -> Result<Value, CallError> {
-        self.may("read")?;
+        self.may(Access::Read)?;
         let path = self.resolve(&self.address(params)?.1)?;
         let mut bytes = Vec::new();
         fs::File::open(&path)
@@ -192,7 +207,7 @@ impl Caller<'_> {
     }
 
     fn write(&self, params: &Value) -> Result<Value, CallError> {
-        self.may("write")?;
+        self.may(Access::Write)?;
         let (_, relative) = self.address(params)?;
         let content = params
             .get("content")
@@ -237,6 +252,18 @@ impl Caller<'_> {
     ///
     /// `-32601` for a method the stand-in doesn't serve; permission, address and file errors.
     pub fn call(&self, method: &str, params: &Value) -> Result<Value, CallError> {
+        let result = self.serve(method, params);
+        // The broker logs its own denials; this logs the ones about an address (FR-41).
+        if result
+            .as_ref()
+            .is_err_and(|e| e.detail == "croft-standin-call-denied")
+        {
+            self.broker.record_refusal(&self.context(&[]), method);
+        }
+        result
+    }
+
+    fn serve(&self, method: &str, params: &Value) -> Result<Value, CallError> {
         match method {
             "projects.active" => Ok(json!({
                 "project": self.project.map(|p| json!({ "id": p.id, "name": p.name }))

@@ -678,6 +678,14 @@ const SHELLS_AND_INTERPRETERS: &[&str] = &[
     "lua",
 ];
 
+/// Whether a program, named or by path, can run anything it is handed.
+#[must_use]
+pub fn is_shell_or_interpreter(program: &str) -> bool {
+    let name = program.rsplit(['/', '\\']).next().unwrap_or(program);
+    let name = name.to_ascii_lowercase();
+    SHELLS_AND_INTERPRETERS.contains(&name.trim_end_matches(".exe"))
+}
+
 /// Wide permissions are flagged at install (Security and Permissions); `sprout validate` says so first.
 fn wide_permissions(report: &mut Report, at: &str, permissions: Option<&Value>) {
     let Some(permissions) = permissions else {
@@ -702,12 +710,7 @@ fn wide_permissions(report: &mut Report, at: &str, permissions: Option<&Value>) 
         );
     }
     for program in strings(permissions.get("process")) {
-        let name = program
-            .rsplit(['/', '\\'])
-            .next()
-            .unwrap_or(program)
-            .trim_end_matches(".exe");
-        if SHELLS_AND_INTERPRETERS.contains(&name) {
+        if is_shell_or_interpreter(program) {
             report.warning(format!("{at}.process"), format!("`{program}` is a shell or interpreter: the installer flags it, because it can run anything"));
         }
     }
