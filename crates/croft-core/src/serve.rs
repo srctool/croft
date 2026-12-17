@@ -4,8 +4,9 @@
 //! Serving a sprout's views (FR-25, NFR-5, ADR-18).
 //!
 //! A view is a web page loaded from `sprout://<id>/<path>` into a sandboxed frame. Windows' WebView2
-//! can't give every custom scheme its own origin, so there the same request is
-//! `http://sprout.localhost/<id>/<path>` (R-2): [`parse_url`] reads both forms.
+//! can't give every custom scheme its own origin, so there the frame asks for
+//! `http://sprout.localhost/<id>/<path>` (R-2), and wry hands that to the app as
+//! `sprout://localhost/<id>/<path>`: [`parse_url`] reads all three forms.
 //!
 //! [`serve`] answers one request from one sprout's folder and nothing else:
 //!
@@ -49,13 +50,22 @@ pub struct Target {
     pub path: String,
 }
 
-/// Reads `sprout://<id>/<path>` and `http(s)://sprout.localhost/<id>/<path>`; anything else is
-/// not a sprout request. Query and fragment are dropped.
+/// Reads `sprout://<id>/<path>`, `sprout://localhost/<id>/<path>` (what the protocol handler
+/// receives on Windows) and `http(s)://sprout.localhost/<id>/<path>` (what a `Referer` says
+/// there); anything else is not a sprout request. Query and fragment are dropped. A sprout id
+/// always has a dot, so `localhost` is never one.
 pub fn parse_url(uri: &str) -> Option<Target> {
     let (scheme, rest) = uri.split_once("://")?;
     let rest = rest.split(['?', '#']).next().unwrap_or("");
     let (id, path) = match scheme {
-        "sprout" => rest.split_once('/').unwrap_or((rest, "")),
+        "sprout" => {
+            let (host, tail) = rest.split_once('/').unwrap_or((rest, ""));
+            if host.eq_ignore_ascii_case("localhost") {
+                tail.split_once('/').unwrap_or((tail, ""))
+            } else {
+                (host, tail)
+            }
+        }
         "http" | "https" => {
             let (host, tail) = rest.split_once('/').unwrap_or((rest, ""));
             if !host.eq_ignore_ascii_case(WINDOWS_HOST) {
@@ -303,6 +313,24 @@ mod tests {
             parse_url("sprout://a.b/my%20file.txt"),
             want("a.b", "my file.txt")
         );
+    }
+
+    // wry turns `http://sprout.localhost/<id>/<path>` back into this before the app sees it.
+    #[test]
+    fn fr25_the_windows_request_form_names_the_sprout_after_localhost() {
+        let want = |id: &str, path: &str| {
+            Some(Target {
+                id: id.to_owned(),
+                path: path.to_owned(),
+            })
+        };
+        assert_eq!(
+            parse_url("sprout://localhost/srctool.tend/views/a.js?x=1"),
+            want("srctool.tend", "views/a.js")
+        );
+        assert_eq!(parse_url("sprout://LOCALHOST/a.b"), want("a.b", ""));
+        assert_eq!(parse_url("sprout://localhost/"), None);
+        assert_eq!(parse_url("sprout://localhost"), None);
     }
 
     #[test]

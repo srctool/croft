@@ -4,7 +4,8 @@
 //! The `sprout` protocol (FR-25): how a sprout's views reach the webview.
 //!
 //! `sprout://<id>/<path>` on macOS and Linux, and `http://sprout.localhost/<id>/<path>` on
-//! Windows, where WebView2 maps a custom scheme to that host (R-2). This is only the Tauri wiring:
+//! Windows, where WebView2 maps a custom scheme to that host (R-2) and wry turns the request back
+//! into `sprout://localhost/<id>/<path>` before it gets here. This is only the Tauri wiring:
 //! the rules (paths, the CSP, what is never served) are in `croft_core::serve`, and which folder a
 //! sprout id means is `croft_core::sprouts`.
 
@@ -93,6 +94,7 @@ mod tests {
         for uri in [
             "sprout://acme.notes/views/index.html",
             "http://sprout.localhost/acme.notes/views/index.html",
+            "sprout://localhost/acme.notes/views/index.html",
         ] {
             let response = respond(&paths, uri, None, None);
             assert_eq!(
@@ -146,6 +148,17 @@ mod tests {
             200
         );
         assert_eq!(respond(&paths, uri, None, None).status, 200);
+        // Windows: the request comes rewritten, the Referer doesn't.
+        let windows = "sprout://localhost/acme.notes/views/index.html";
+        let from = |page| respond(&paths, windows, Some(page), None).status;
+        assert_eq!(
+            from("http://sprout.localhost/acme.other/views/index.html"),
+            403
+        );
+        assert_eq!(
+            from("http://sprout.localhost/acme.notes/views/index.html"),
+            200
+        );
     }
 
     #[test]
