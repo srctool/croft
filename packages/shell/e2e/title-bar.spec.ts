@@ -127,7 +127,8 @@ test("FR-2 Windows and Linux get window buttons, macOS doesn't", async ({ page }
 test("FR-2 in full screen macOS keeps its own buttons, and the bar takes their space", async ({
   page,
 }) => {
-  const left = async () => (await chip(page, "croft").boundingBox())?.x ?? 0;
+  const left = async () =>
+    (await page.locator("croft-title-bar .dock-button").boundingBox())?.x ?? 0;
   await open(page);
   expect(await left()).toBeGreaterThanOrEqual(80);
   await open(page, "?platform=mac&fullscreen");
@@ -207,6 +208,12 @@ test("FR-2 the field switcher is an icon, and its menu carries the names", async
   await expect(page.locator("croft-field-menu [slot=anchor]")).toHaveText("");
   const box = await fieldButton(page).boundingBox();
   expect(box?.width).toBe(box?.height);
+  // Software is blue: a filled circle in One Dark's blue.
+  const avatar = page.locator("croft-field-menu .avatar");
+  await expect(avatar).toHaveCSS("background-color", "rgb(97, 175, 239)");
+  await expect(avatar).toHaveCSS("border-radius", "50%");
+  // The icon is cut out of the circle in the surface color, not the button's grey.
+  await expect(avatar.locator("camo-icon")).toHaveAttribute("tint", "var(--camo-color-surface)");
   await fieldButton(page).click();
   await expect(item(page, "Streaming")).toBeVisible();
 });

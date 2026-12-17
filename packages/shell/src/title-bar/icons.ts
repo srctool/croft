@@ -5,8 +5,6 @@
 
 import add from "@material-symbols/svg-400/outlined/add.svg?raw";
 import brush from "@material-symbols/svg-400/outlined/brush.svg?raw";
-import chevron_left from "@material-symbols/svg-400/outlined/chevron_left.svg?raw";
-import chevron_right from "@material-symbols/svg-400/outlined/chevron_right.svg?raw";
 import close from "@material-symbols/svg-400/outlined/close.svg?raw";
 import code from "@material-symbols/svg-400/outlined/code.svg?raw";
 import crop_square from "@material-symbols/svg-400/outlined/crop_square.svg?raw";
@@ -14,6 +12,8 @@ import edit_note from "@material-symbols/svg-400/outlined/edit_note.svg?raw";
 import folder from "@material-symbols/svg-400/outlined/folder.svg?raw";
 import home from "@material-symbols/svg-400/outlined/home.svg?raw";
 import keyboard_arrow_down from "@material-symbols/svg-400/outlined/keyboard_arrow_down.svg?raw";
+import left_panel_close from "@material-symbols/svg-400/outlined/left_panel_close.svg?raw";
+import left_panel_open from "@material-symbols/svg-400/outlined/left_panel_open.svg?raw";
 import minimize from "@material-symbols/svg-400/outlined/minimize.svg?raw";
 import movie from "@material-symbols/svg-400/outlined/movie.svg?raw";
 import music_note from "@material-symbols/svg-400/outlined/music_note.svg?raw";
@@ -67,9 +67,9 @@ const sources: Record<string, string> = {
   home,
   rocket_launch,
   add,
-  chevron_left,
-  chevron_right,
   keyboard_arrow_down,
+  left_panel_close,
+  left_panel_open,
   minimize,
   crop_square,
   close,

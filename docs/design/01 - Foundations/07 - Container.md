@@ -77,7 +77,7 @@ There are two docks ([ADR-54](../03%20-%20Project/02%20-%20Decisions.md)): the *
 
 - One icon per installed sprout **with a workbench**, in the user's order (drag to reorder). Companion-only sprouts aren't here.
 - The dock ends with the installer icon.
-- **Collapsed or expanded:** collapsed (the default) shows icons only; expanded shows each name beside its icon. A button at the foot of the dock, or an icon's menu, switches; each field keeps its choice. The companion rail takes the same two states when it's built.
+- **Collapsed or expanded:** collapsed (the default) shows icons only; expanded shows each name beside its icon. A button in the title bar beside the project tabs expands or collapses it; a right click on it offers Expanded or Collapsed, and Docked or Floating (an icon's menu offers the same); each field keeps its choice. The companion rail takes the same two states when it's built.
 - Right-click a sprout icon: Configure parts…, Disable in this field, Show in Sprouts, Check for updates, Pin or float the dock, Auto-hide, Uninstall….
 - **Floating dock:** drag it anywhere; with auto-hide on it hides after 2 seconds and comes back when the pointer reaches its edge or with `mod+shift+D`.
 - **Badges** on a dock icon come from its sprout (Graft's changed files) or the host (an update waiting, a crashed part).

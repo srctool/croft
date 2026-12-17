@@ -3,11 +3,13 @@
 
 /**
  * H10, the field menu: switch, New, New Window with Field, Duplicate, Edit, Export, Import, Delete.
- * Its button works like a browser's profile button: only the field's icon, with the names in the menu.
+ * Its button works like a browser's profile button: a circle in the field's color with its icon, and
+ * the names in the menu.
  */
 
 import { css, html, LitElement } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
+import { styleMap } from "lit/directives/style-map.js";
 import type { FieldDto } from "../core.ts";
 import { ACCENTS, schemeFor } from "../theme/compact.ts";
 
@@ -20,6 +22,13 @@ export class CroftFieldMenu extends LitElement {
   static override styles = css`
     :host {
       display: inline-flex;
+    }
+    .avatar {
+      display: grid;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
     }
   `;
 
@@ -78,10 +87,12 @@ export class CroftFieldMenu extends LitElement {
         label=${label}
         title=${label}
       >
-        <camo-icon
-          name=${current?.spec.icon ?? "folder"}
-          tint=${this.tint(current?.spec.color)}
-        ></camo-icon>
+        <span class="avatar" style=${styleMap({ background: this.tint(current?.spec.color) })}>
+          <camo-icon
+            name=${current?.spec.icon ?? "folder"}
+            tint="var(--camo-color-surface)"
+          ></camo-icon>
+        </span>
       </camo-icon-button>
       ${this.fields.map(
         (field) => html`<camo-menu-item

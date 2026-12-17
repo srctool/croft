@@ -24,6 +24,14 @@ const switchField = async (page: Page, name: string) => {
   await expect(fieldButton(page)).toHaveAttribute("label", `Field: ${name}`);
 };
 
+const dockButton = (page: Page) => page.locator("croft-title-bar .dock-button button");
+const option = (page: Page, text: string) =>
+  page.locator(`croft-title-bar camo-menu-item[text="${text}"]`);
+const choose = async (page: Page, text: string) => {
+  await dockButton(page).click({ button: "right" });
+  await option(page, text).click();
+};
+
 const open = async (page: Page) => {
   await page.goto("/?platform=mac");
   await expect(icon(page, "Graft")).toBeVisible();
@@ -207,25 +215,41 @@ test("NFR-8 the dock passes axe", async ({ page }) => {
 
 test("FR-3 the rail is icons only until expanded, then shows names too", async ({ page }) => {
   await open(page);
-  const toggle = bar(page).getByRole("button", { name: /^(Expand|Collapse) dock$/ });
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(icon(page, "Graft").getByText("Graft")).toHaveCount(0);
+  expect(await bar(page).evaluate((el) => getComputedStyle(el).borderRightWidth)).toBe("1px");
 
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await dockButton(page).click();
+  await expect(dockButton(page)).toHaveAttribute("aria-expanded", "true");
   await expect(icon(page, "Graft").getByText("Graft")).toBeVisible();
   await expect(bar(page).getByText("Add Sprout")).toBeVisible();
   expect((await bar(page).boundingBox())?.width).toBe(180);
+  expect((await bar(page).locator("hr").boundingBox())?.width).toBe(167);
+  const button = await dockButton(page).boundingBox();
+  const tab = await page.locator("croft-project-chips .tab").first().boundingBox();
+  expect((button?.x ?? 0) + (button?.width ?? 0)).toBeLessThanOrEqual(tab?.x ?? 0);
 
-  await toggle.click();
+  await dockButton(page).click();
   await expect(icon(page, "Graft").getByText("Graft")).toHaveCount(0);
   expect((await bar(page).boundingBox())?.width).toBe(52);
 });
 
+test("FR-3 a right click on the dock button offers its options and ticks what's in use", async ({
+  page,
+}) => {
+  await open(page);
+  await dockButton(page).click({ button: "right" });
+  await expect(option(page, "Collapsed")).toHaveAttribute("checked", "");
+  await expect(option(page, "Docked")).toHaveAttribute("checked", "");
+  await option(page, "Floating").click();
+  await expect(dock(page)).toHaveAttribute("floating", "");
+  await choose(page, "Docked");
+  await expect(dock(page)).not.toHaveAttribute("floating", "");
+});
+
 test("FR-3 each field keeps its rail expanded or collapsed", async ({ page }) => {
   await open(page);
-  await bar(page).getByRole("button", { name: "Expand dock" }).click();
+  await choose(page, "Expanded");
   await switchField(page, "Streaming");
   await switchField(page, "Software");
-  await expect(bar(page).getByRole("button", { name: "Collapse dock" })).toBeVisible();
+  await expect(icon(page, "Graft").getByText("Graft")).toBeVisible();
 });

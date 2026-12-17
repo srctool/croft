@@ -70,7 +70,7 @@ import "./notifications/croft-toasts.ts";
 import "./status-bar/croft-status-bar.ts";
 import { noProjects, type Projects, type ProjectsState } from "./projects.ts";
 import { fontStack, schemeFor, themeFor } from "./theme/compact.ts";
-import type { CroftTitleBar } from "./title-bar/croft-title-bar.ts";
+import type { CroftTitleBar, DockView } from "./title-bar/croft-title-bar.ts";
 import { registerTitleBarIcons } from "./title-bar/icons.ts";
 import { nextRegion, type Shortcut, shortcutFor } from "./title-bar/model.ts";
 import { type Drag, getWindowChrome, type WindowChrome } from "./window-chrome.ts";
@@ -841,6 +841,9 @@ export class CroftApp extends LitElement {
           .notices=${this.notices}
           ?bare=${this.flow === "first"}
           .showProjects=${this.hasSprouts}
+          .dock=${this.dock.items.length > 0 ? this.dock.prefs : null}
+          @croft-dock-view=${(e: CustomEvent<DockView>) =>
+            void this.saveDock({ ...this.dock.prefs, ...e.detail })}
           @croft-new-field=${() => {
             this.settingsPage = null;
             this.flow = "new";

@@ -16,6 +16,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { BadgeStore } from "../badges.ts";
 import type { DockItem, DockPrefs } from "../dock.ts";
+import { keepMenuOpen } from "./keep-menu-open.ts";
 import { AutoHide, clampPosition, dropIndex, edgeFor, moveItem } from "./model.ts";
 
 export type DockAction =
@@ -27,33 +28,6 @@ const DRAG_AFTER = 4;
 /** Where a floating dock starts, and how far an arrow key moves it (fraction of the window). */
 const START = { x: 0.01, y: 0.2 };
 const NUDGE = 0.02;
-
-type ContextArea = HTMLElement & { open: boolean; show(x: number, y: number): Promise<void> };
-
-/**
- * WebKit asks for a context menu when the button goes down, and the release then dismisses the
- * menu it just opened (a `camo-context-menu-area` bug). Open it again if the release closed it.
- * A new press or key means the user closed it, perhaps by choosing an entry: leave it closed, or
- * the menu comes back over whatever they do next.
- */
-function keepMenuOpen(event: PointerEvent): void {
-  if (event.button !== 2 && !(event.button === 0 && event.ctrlKey)) return;
-  const area = event.currentTarget as ContextArea;
-  const { clientX, clientY } = event;
-  const acted = new AbortController();
-  // After the `toggle` event that tells the menu it closed.
-  const timer = setTimeout(() => {
-    acted.abort();
-    if (!area.open) void area.show(clientX, clientY);
-  }, 50);
-  const stop = (): void => {
-    clearTimeout(timer);
-    acted.abort();
-  };
-  const options = { capture: true, signal: acted.signal };
-  window.addEventListener("pointerdown", stop, options);
-  window.addEventListener("keydown", stop, options);
-}
 
 @customElement("croft-dock")
 export class CroftDock extends LitElement {
@@ -73,6 +47,8 @@ export class CroftDock extends LitElement {
       width: 52px;
       padding: 6px 0;
       background: var(--camo-color-surface-container);
+      /* The file tree has the same color: the line keeps the two apart. */
+      border-right: 1px solid var(--camo-color-outline-variant);
     }
     :host([floating]) nav {
       position: fixed;
@@ -150,16 +126,14 @@ export class CroftDock extends LitElement {
       padding: 0 11px;
     }
     :host([expanded]) hr {
-      align-self: center;
+      align-self: stretch;
+      width: auto;
     }
     .name {
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-    }
-    .toggle {
-      margin-top: 4px;
     }
     .glyph {
       width: 18px;
@@ -498,7 +472,6 @@ export class CroftDock extends LitElement {
 
   override render() {
     const { floating, expanded } = this.prefs;
-    const toggle = expanded ? "Collapse dock" : "Expand dock";
     const at = this.place();
     const edge = edgeFor(at.x);
     const style: Record<string, string> = floating
@@ -558,16 +531,6 @@ export class CroftDock extends LitElement {
             <camo-icon name="add"></camo-icon>${this.name("Add Sprout")}
           </button>
         </div>
-        <button
-          type="button"
-          class="toggle"
-          aria-label=${toggle}
-          title=${toggle}
-          aria-expanded=${expanded}
-          @click=${() => this.save({ expanded: !expanded })}
-        >
-          <camo-icon name=${expanded ? "chevron_left" : "chevron_right"}></camo-icon>
-        </button>
       </nav>
       ${
         floating && this.hidden_

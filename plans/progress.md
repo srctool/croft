@@ -285,5 +285,5 @@ Ruling: the audit log is JSON lines in `logs/audit.log`, rotated once at 1 MB; i
 - Ruling: `$/progress` from a sidecar reaches the core but no view yet — views get it with `jobs` and `ui.progress` (L2-4b) — cost if wrong: a long sidecar call shows no progress until then.
 L2-15 (#125): code, tests and design notes done on `feat/125-icon-only-rail`; PR into `milestone/l2`.
 Ruling: "the rail" is the left sprout dock; the companion rail takes the same states in L2-10 — the companion rail isn't built yet — cost if wrong: move the states to the companion rail.
-Ruling: collapsed is the default, the state is kept per field with the dock's preferences, and a floating dock expands too; the button is at the bottom of the dock and in its menu — cost if wrong: small changes in `croft-dock.ts`.
+Ruling: collapsed is the default, the state is kept per field with the dock's preferences, and a floating dock expands too; a button beside the project tabs toggles expanded and collapsed, its right click also offers docked or floating, as does the dock menu — cost if wrong: small changes in `croft-dock.ts`.
 Ruling: "tabs" means the project chips in the title bar; the active one keeps `▾` and gets no `×` — only the shape was asked for — cost if wrong: add a close button to the tab.
