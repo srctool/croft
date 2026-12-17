@@ -101,15 +101,31 @@ export const commands = {
 	sproutsSetParts: (field: string, id: string, parts: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("sprouts_set_parts", { field, id, parts }, options),
 	/**  Async: it reads and writes files. */
 	sproutCall: (field: string, project: string | null, sprout: string, method: string, params: string, options?: InvokeOptions) => __TAURI_INVOKE<CallReplyDto_Serialize>("sprout_call", { field, project, sprout, method, params }, options),
+	permissionsAnswer: (id: number, answer: AnswerDto, options?: InvokeOptions) => __TAURI_INVOKE<null>("permissions_answer", { id, answer }, options),
+	/**  Async: it reads every sprout of the field. */
+	permissionsPage: (field: string, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<PermissionsDto_Serialize>("permissions_page", { field, project }, options),
+	/**  The user trusts, or stops trusting, a folder that is open in this window. */
+	permissionsTrust: (project: string, trusted: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("permissions_trust", { project, trusted }, options),
+	permissionsRevoke: (sprout: string, project: string, what: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("permissions_revoke", { sprout, project, what }, options),
 };
 
 /** Events */
 export const events = {
 	notificationsChanged: makeEvent<NotificationsChanged_Serialize, NotificationsChanged_Deserialize>("notifications-changed"),
+	permissionAsked: makeEvent<PermissionAsked_Serialize, PermissionAsked_Deserialize>("permission-asked"),
 	sproutsChanged: makeEvent<SproutsChanged, SproutsChanged>("sprouts-changed"),
 };
 
 /* Types */
+export type AllowedDto = {
+	id: string,
+	name: string,
+	permissions: string[],
+	grants: GrantDto[],
+};
+
+export type AnswerDto = "once" | "session" | "always" | "no";
+
 /**  What the shell may ask about the app itself. */
 export type AppInfo = {
 	name: string,
@@ -281,6 +297,16 @@ export type FieldUsageDto = {
 	bytes: number | null,
 };
 
+export type GrantDto = {
+	sprout: string,
+	project: string,
+	/**  What `permissions_revoke` takes back. */
+	what: string,
+	words: string,
+	/**  Given in the project on screen. */
+	here: boolean,
+};
+
 export type InstalledDto = {
 	id: string,
 	name: string,
@@ -399,6 +425,45 @@ export type OpeningDto_Serialize = {
 	was: string,
 	/**  What `saveState` returned last time, as JSON. */
 	state: string | null,
+};
+
+/**  A question for the window labelled `window` (H18). */
+export type PermissionAsked = PermissionAsked_Serialize | PermissionAsked_Deserialize;
+
+/**  A question for the window labelled `window` (H18). */
+export type PermissionAsked_Deserialize = {
+	window: string,
+	id: number,
+	/**  The sprout's name. */
+	sprout: string,
+	permission: string,
+	subject?: string | null,
+	once_only: boolean,
+};
+
+/**  A question for the window labelled `window` (H18). */
+export type PermissionAsked_Serialize = {
+	window: string,
+	id: number,
+	/**  The sprout's name. */
+	sprout: string,
+	permission: string,
+	subject: string | null,
+	once_only: boolean,
+};
+
+export type PermissionsDto = PermissionsDto_Serialize | PermissionsDto_Deserialize;
+
+export type PermissionsDto_Deserialize = {
+	/**  Whether the project on screen is trusted; `null` without one. */
+	trusted?: boolean | null,
+	sprouts: AllowedDto[],
+};
+
+export type PermissionsDto_Serialize = {
+	/**  Whether the project on screen is trusted; `null` without one. */
+	trusted: boolean | null,
+	sprouts: AllowedDto[],
 };
 
 export type ProjectDto = {

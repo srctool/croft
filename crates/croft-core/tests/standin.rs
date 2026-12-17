@@ -8,6 +8,7 @@
 use std::fs;
 use std::path::PathBuf;
 
+use croft_core::broker::Broker;
 use croft_core::fields::{FieldSpec, Fields};
 use croft_core::paths::Paths;
 use croft_core::projects::Project;
@@ -18,6 +19,7 @@ use serde_json::{Value, json};
 struct World {
     root: tempfile::TempDir,
     sprouts: Sprouts,
+    broker: Broker,
     field: String,
     project: Project,
 }
@@ -42,6 +44,7 @@ impl World {
                 kinds: Vec::new(),
                 nested: Vec::new(),
             },
+            broker: Broker::new(paths.clone()),
             sprouts: Sprouts::new(paths),
             field,
             root,
@@ -72,6 +75,7 @@ impl World {
             field: &self.field,
             sprout,
             project: Some(&self.project),
+            broker: &self.broker,
         }
         .call(method, &params)
         .map_err(|e| e.code)
@@ -112,6 +116,21 @@ fn nfr5_a_call_needs_the_permission_its_part_declares() {
         "# a"
     );
     assert!(!world.project.root.join("notes/b.md").exists());
+}
+
+#[test]
+fn fr_41_a_refused_call_is_in_the_audit_log_without_its_address() {
+    let world = World::new();
+    let none = world.sprout("none", "");
+    let notes = world.sprout("notes", BOTH);
+    world.call(&none, "fs.read", uri("notes/a.md")).unwrap_err();
+    world
+        .call(&notes, "fs.read", uri("../outside.txt"))
+        .unwrap_err();
+    let log = fs::read_to_string(world.root.path().join("croft/logs/audit.log")).unwrap();
+    assert_eq!(log.lines().count(), 2, "{log}");
+    assert!(log.contains("denied-undeclared") && log.contains("denied-address"));
+    assert!(!log.contains("outside") && !log.contains("a.md"), "{log}");
 }
 
 #[test]
@@ -216,6 +235,7 @@ fn fr_80_no_view_facing_result_carries_an_os_path() {
             field: &world.field,
             sprout: &sprout,
             project: Some(&world.project),
+            broker: &world.broker,
         };
         match caller.call(method, &params) {
             Ok(value) => value.to_string(),

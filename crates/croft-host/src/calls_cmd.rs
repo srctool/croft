@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Croft contributors
 
 //! A sprout view's call, as the shell's bridge forwards it. The bridge decides which sprout it
-//! came from; this finds the window's project and asks `croft_core::standin` (L2 puts the
-//! permission broker here).
+//! came from; this finds the window's project and asks `croft_core::standin`, which checks each
+//! call with the permission broker.
 
 use croft_core::sprouts::Sprouts;
 use croft_core::standin::Caller;
@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{State, Window};
 
+use crate::broker_cmd::BrokerState;
 use crate::fields_cmd::CommandError;
 use crate::install_cmd::InstallState;
 use crate::projects_cmd::ProjectsState;
@@ -39,6 +40,7 @@ pub async fn sprout_call(
     window: Window,
     install: State<'_, InstallState>,
     projects: State<'_, ProjectsState>,
+    broker: State<'_, BrokerState>,
     field: String,
     project: Option<String>,
     sprout: String,
@@ -56,6 +58,7 @@ pub async fn sprout_call(
         field: &field,
         sprout: &sprout,
         project: open.as_ref(),
+        broker: &broker.broker,
     };
     Ok(match caller.call(&method, &params) {
         Ok(value) => CallReplyDto {

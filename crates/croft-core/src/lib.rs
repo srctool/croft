@@ -8,6 +8,7 @@
 
 pub mod address;
 pub mod atomic;
+pub mod broker;
 pub mod commands;
 pub mod dock;
 pub mod field_file;

@@ -75,7 +75,50 @@ test("FR-11 unbuilt pages say so, and Close returns to the workbench", async ({ 
   await expect(page.getByText("No sprout focused.")).toBeVisible();
 });
 
-for (const name of ["Look", "Storage", "Memory"]) {
+test("US-6 Permissions shows what a sprout may do, trusts a folder and revokes", async ({
+  page,
+}) => {
+  await open(page);
+  await nav(page, "Permissions").click();
+  await expect(settings(page).getByRole("list", { name: "Pollen may" })).toContainText(
+    "Read files in your project",
+  );
+  await settings(page).locator('camo-button[text="Trust this folder"]').click();
+  await expect(settings(page).getByText("is trusted.")).toBeVisible();
+  await settings(page)
+    .locator('camo-button[aria-label="Revoke Connect to api.example.com for Pollen"]')
+    .click();
+  await expect(settings(page).getByText("You always allow")).toHaveCount(0);
+});
+
+test("FR-42 a sprout's question is asked over the window and answered", async ({ page }) => {
+  await open(page);
+  const prompt = page.locator("croft-permission-prompt");
+  await page.evaluate(() => {
+    const fake = (window as unknown as { croftPermissions: { ask(ask: object): void } })
+      .croftPermissions;
+    const ask = { sprout: "Pollen", permission: "network", once_only: false };
+    fake.ask({ ...ask, id: 1, subject: "a.example" });
+    fake.ask({ ...ask, id: 2, subject: "b.example", once_only: true });
+  });
+  await expect(prompt.getByText("Pollen wants to connect to a.example.")).toBeVisible();
+  await prompt.locator('camo-button[text="Always for this project"]').click();
+  // The next one, which can't be kept.
+  await expect(prompt.getByText("asks every time")).toBeVisible();
+  await expect(prompt.locator('camo-button[text="Always for this project"]')).toHaveCount(0);
+  await prompt.locator('camo-button[text="Don’t allow"]').click();
+  await expect(prompt).toHaveCount(0);
+  const answers = await page.evaluate(
+    () =>
+      (window as unknown as { croftPermissions: { answers: unknown } }).croftPermissions.answers,
+  );
+  expect(answers).toEqual([
+    [1, "always"],
+    [2, "no"],
+  ]);
+});
+
+for (const name of ["Look", "Permissions", "Storage", "Memory"]) {
   test(`NFR-8 axe finds nothing in Settings › ${name}`, async ({ page }) => {
     await open(page);
     await nav(page, name).click();

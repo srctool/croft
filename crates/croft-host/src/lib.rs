@@ -6,6 +6,7 @@
 //! The shell talks to the core only through the commands and events collected here (ADR-58), and
 //! `tauri-specta` generates their TypeScript types so the two sides cannot drift.
 
+pub mod broker_cmd;
 mod calls_cmd;
 mod commands_cmd;
 mod dock_cmd;
@@ -139,10 +140,15 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             manage_cmd::sprouts_parts,
             manage_cmd::sprouts_set_parts,
             calls_cmd::sprout_call,
+            broker_cmd::permissions_answer,
+            broker_cmd::permissions_page,
+            broker_cmd::permissions_trust,
+            broker_cmd::permissions_revoke,
         ])
         .events(collect_events![
             notifications_cmd::NotificationsChanged,
-            dock_cmd::SproutsChanged
+            dock_cmd::SproutsChanged,
+            broker_cmd::PermissionAsked
         ])
 }
 
@@ -166,6 +172,7 @@ pub fn run() {
                 fields_cmd::window_closed(window.app_handle(), window.label());
                 projects_cmd::window_closed(window.app_handle(), window.label());
                 lifecycle_cmd::window_closed(window.app_handle(), window.label());
+                broker_cmd::window_closed(window.app_handle(), window.label());
             }
         })
         .setup(move |app| {
@@ -178,6 +185,7 @@ pub fn run() {
                 paths: data_paths()?,
             });
             app.manage(install_cmd::InstallState(data_paths()?));
+            app.manage(broker_cmd::BrokerState::new(data_paths()?));
             app.manage(projects_cmd::ProjectsState::new(data_paths()?));
             app.manage(layout_cmd::LayoutState::new(data_paths()?));
             app.manage(usage_cmd::UsageState::new(data_paths()?));
