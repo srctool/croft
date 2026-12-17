@@ -32,16 +32,21 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf xvfb \
-            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-tools
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: tests/perf/spike-streams
       - run: cargo test --locked
       - run: cargo build --locked
+      # Control: the runner can decode the clip, so a failure below isn't a missing codec.
+      - name: Decode the clip from a file (Linux)
+        if: runner.os == 'Linux'
+        run: gst-launch-1.0 -q filesrc location=fixture/clip.mp4 ! decodebin ! fakesink
+      # GST_DEBUG: GStreamer's errors and warnings say why it refuses a source.
       - name: Run (Linux, under a virtual display)
         if: runner.os == 'Linux'
-        run: SPIKE_OUT="$RUNNER_TEMP/spike.json" xvfb-run -a target/debug/spike-streams
+        run: GST_DEBUG=2 GST_DEBUG_NO_COLOR=1 SPIKE_OUT="$RUNNER_TEMP/spike.json" xvfb-run -a target/debug/spike-streams
       - name: Run
         if: runner.os != 'Linux'
         shell: bash

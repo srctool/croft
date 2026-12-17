@@ -20,9 +20,14 @@ const CHUNK: usize = 256 * 1024;
 const VIEW: &str = include_str!("../ui/view.html");
 const VIEW_JS: &str = include_str!("../ui/view.js");
 
-/// What the webview asked the stream route for, in order.
+/// What the webview asked for, in order.
 #[derive(Default)]
-struct Asked(Mutex<Vec<Value>>);
+struct Asked {
+    /// The stream route's ranges.
+    ranges: Mutex<Vec<Value>>,
+    /// The first few URIs exactly as the handler got them.
+    uris: Mutex<Vec<String>>,
+}
 
 /// The part of the clip a `Range` header names, as inclusive bounds. `None`: not satisfiable (or
 /// not a single byte range, which no media player sends).
@@ -71,14 +76,26 @@ fn stream(request: &http::Request<Vec<u8>>, asked: &Asked) -> http::Response<Vec
             Vec::new(),
         ),
     };
-    if let Ok(mut list) = asked.0.lock() {
+    if let Ok(mut list) = asked.ranges.lock() {
         list.push(json!({ "range": header, "status": status, "bytes": body.len() }));
     }
     builder.status(status).body(body).unwrap_or_default()
 }
 
+/// The URI in the form `serve::parse_url` reads. On Windows wry hands the handler
+/// `sprout://localhost/<id>/<path>` for a frame's `http://sprout.localhost/<id>/<path>`.
+fn sprout_uri(uri: &str) -> String {
+    uri.replacen("sprout://localhost/", "sprout://", 1)
+}
+
 fn respond(request: &http::Request<Vec<u8>>, asked: &Asked) -> http::Response<Vec<u8>> {
-    let path = serve::parse_url(&request.uri().to_string())
+    let raw = request.uri().to_string();
+    if let Ok(mut list) = asked.uris.lock()
+        && list.len() < 4
+    {
+        list.push(raw.clone());
+    }
+    let path = serve::parse_url(&sprout_uri(&raw))
         .filter(|target| target.id == ID)
         .map(|target| target.path);
     let (body, mime) = match path.as_deref() {
@@ -100,7 +117,17 @@ fn respond(request: &http::Request<Vec<u8>>, asked: &Asked) -> http::Response<Ve
 /// 0 when every seek landed and at least one 206 was served, 1 otherwise.
 #[tauri::command]
 fn finish(app: AppHandle, asked: State<'_, std::sync::Arc<Asked>>, mut result: Value) {
-    let requests = asked.0.lock().map(|list| list.clone()).unwrap_or_default();
+    let requests = asked
+        .ranges
+        .lock()
+        .map(|list| list.clone())
+        .unwrap_or_default();
+    result["uris"] = asked
+        .uris
+        .lock()
+        .map(|list| list.clone())
+        .unwrap_or_default()
+        .into();
     let ranged = requests.iter().filter(|r| r["status"] == 206).count();
     let pass = ranged > 0 && result["pass"] == true;
     result["pass"] = pass.into();
@@ -135,6 +162,20 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fr25_the_windows_form_of_a_uri_names_the_sprout_not_localhost() {
+        for uri in [
+            "sprout://localhost/spike.streams/view.html",
+            "sprout://spike.streams/view.html",
+        ] {
+            let target = serve::parse_url(&sprout_uri(uri)).expect("a sprout URI");
+            assert_eq!(
+                (target.id.as_str(), target.path.as_str()),
+                (ID, "view.html")
+            );
+        }
+    }
 
     #[test]
     fn fr49_range_headers_name_a_bounded_part_of_the_clip() {
