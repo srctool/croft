@@ -324,7 +324,7 @@ size: number
  */
 export interface FsStreamUrlResult {
 /**
- * A URL on the sprout's own origin (sprout://<id>/.croft/stream/<token>) for a media element or fetch; supports Range requests. The token is unguessable, tied to the sprout and expires.
+ * A URL on the sprout's own origin (sprout://<id>/.croft/stream/<token>) for a media element; supports Range requests. The token is unguessable, tied to the sprout and to this one file, and expires.
  */
 url: string
 }
@@ -871,6 +871,14 @@ export interface StreamsOpenParams {
  * What the stream carries, for example thumbnail or video.
  */
 kind: string
+/**
+ * With uri: the first byte to read. To seek, close the stream and open another at the new offset.
+ */
+offset?: number
+/**
+ * A resource address: croft://<device>/<project>/<path>, with the local device implied (ADR-58). Views never see OS paths.
+ */
+uri?: string
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
@@ -881,13 +889,28 @@ streamId: string
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
- * via the `definition` "StreamsUrlResult".
+ * via the `definition` "StreamsReadParams".
  */
-export interface StreamsUrlResult {
+export interface StreamsReadParams {
 /**
- * A URL on the sprout's own origin (sprout://<id>/.croft/stream/<token>) whose body is the stream's bytes as they arrive. The token is unguessable, tied to the sprout and expires.
+ * At most this many bytes; 65536 when left out, and never more than 1 MiB.
  */
-url: string
+maxBytes?: number
+streamId: string
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "StreamsReadResult".
+ */
+export interface StreamsReadResult {
+/**
+ * The next bytes, base64. Empty only when done, or when the wait ran out with the stream still open.
+ */
+data: string
+/**
+ * The stream is closed (or the file ended) and nothing is left to read.
+ */
+done: boolean
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
@@ -1316,7 +1339,7 @@ export const METHODS = {
   "storage.usage": { kind: "request", direction: "sproutToHost", result: "StorageUsageResult" },
   "streams.close": { kind: "request", direction: "sproutToHost", params: "StreamsIdParams", result: "Null" },
   "streams.open": { kind: "request", direction: "sproutToHost", params: "StreamsOpenParams", result: "StreamsOpenResult" },
-  "streams.url": { kind: "request", direction: "sproutToHost", params: "StreamsIdParams", result: "StreamsUrlResult" },
+  "streams.read": { kind: "request", direction: "sproutToHost", params: "StreamsReadParams", result: "StreamsReadResult" },
   "streams.write": { kind: "request", direction: "sproutToHost", params: "StreamsWriteParams", result: "Null" },
   "switchers.selected": { kind: "notification", direction: "hostToSprout", params: "SwitchersSetCurrentParams" },
   "switchers.setCurrent": { kind: "request", direction: "sproutToHost", params: "SwitchersSetCurrentParams", result: "Null" },
@@ -1419,7 +1442,7 @@ export interface MethodTypes {
   "storage.usage": { params: undefined; result: StorageUsageResult };
   "streams.close": { params: StreamsIdParams; result: Null };
   "streams.open": { params: StreamsOpenParams; result: StreamsOpenResult };
-  "streams.url": { params: StreamsIdParams; result: StreamsUrlResult };
+  "streams.read": { params: StreamsReadParams; result: StreamsReadResult };
   "streams.write": { params: StreamsWriteParams; result: Null };
   "switchers.selected": { params: SwitchersSetCurrentParams; result: undefined };
   "switchers.setCurrent": { params: SwitchersSetCurrentParams; result: Null };

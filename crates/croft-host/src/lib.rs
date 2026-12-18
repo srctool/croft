@@ -179,8 +179,14 @@ pub fn run() {
     let sprout_paths = data_paths().expect("Croft's data folder");
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .register_uri_scheme_protocol("sprout", move |_ctx, request| {
-            protocol::handle(&sprout_paths, &request)
+        .register_uri_scheme_protocol("sprout", move |ctx, request| {
+            // The API state is managed during setup, which is before any view asks for a page.
+            let api = ctx.app_handle().try_state::<api_cmd::ApiState>();
+            protocol::handle(
+                &sprout_paths,
+                api.as_ref().map(|state| state.api.as_ref()),
+                &request,
+            )
         })
         .invoke_handler(builder.invoke_handler())
         .on_window_event(|window, event| {

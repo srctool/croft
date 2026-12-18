@@ -15,8 +15,10 @@ workspace = true
 croft-protocol = { path = "../croft-protocol", features = ["manifest", "tokio"] }
 bytes.workspace = true
 futures-util.workspace = true
+getrandom.workspace = true
 ignore.workspace = true
 minisign-verify.workspace = true
+notify.workspace = true
 serde_json.workspace = true
 semver.workspace = true
 sysinfo.workspace = true
@@ -24,6 +26,7 @@ sha2.workspace = true
 zip.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+trash.workspace = true
 # Sidecars: child processes, their pipes and the idle and backoff timers.
 tokio = { workspace = true, features = ["sync", "process", "io-util", "time", "rt", "macros"] }
 tokio-util.workspace = true

@@ -113,7 +113,7 @@
   "streams.open": { "params": { "kind": "thumbnail" }, "result": { "streamId": "s1" } },
   "streams.write": { "params": { "streamId": "s1", "data": "AAEC" }, "result": null },
   "streams.close": { "params": { "streamId": "s1" }, "result": null },
-  "streams.url": { "params": { "streamId": "s1" }, "result": { "url": "sprout://srctool.bloom/.croft/stream/q8Zr4Lm1" } },
+  "streams.read": { "params": { "streamId": "s1", "maxBytes": 65536 }, "result": { "data": "AAEC", "done": false } },
 
   "openers.open": { "params": { "uri": "croft://local/p1/a.png", "target": "sprout", "preferSprout": "srctool.bloom" }, "result": { "opened": true, "sproutId": "srctool.bloom" } },
   "openers.handle": { "params": { "uris": ["croft://local/p1/a.png"], "openerId": "image", "viewId": "viewer", "layoutId": "carousel", "reason": "open" }, "result": { "handled": true } },

@@ -35,6 +35,7 @@ fn permissions(names: &[&str]) -> String {
         match *name {
             "fs.read" => fs.push("read = [\"project\"]"),
             "fs.write" => fs.push("write = [\"project\"]"),
+            "fs.direct" => fs.push("direct = [\"project\"]"),
             other => panic!("the contract host doesn't declare `{other}` yet"),
         }
     }

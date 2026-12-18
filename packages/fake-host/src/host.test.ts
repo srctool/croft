@@ -449,23 +449,44 @@ test("FR-40 fs.reveal needs fs.read and records the file", async () => {
   );
 });
 
-test("FR-40 streams.url serves a closed stream and refuses an open one", async () => {
+test("FR-49 streams.read pulls a sidecar's bytes in pieces and says when it is done", async () => {
   const host = withManifest([]);
   const { streamId } = (await host.call(sidecar, "streams.open", { kind: "thumbnail" })) as {
     streamId: string;
   };
   await host.call(sidecar, "streams.write", { streamId, data: "AAEC" });
-  assert.equal(await code(host.call(view, "streams.url", { streamId })), ErrorCode.Conflict);
+  assert.deepEqual(await host.call(view, "streams.read", { streamId, maxBytes: 2 }), {
+    data: "AAE=",
+    done: false,
+  });
+  // Still open: the rest is there, but the sidecar may write more.
+  assert.deepEqual(await host.call(view, "streams.read", { streamId }), {
+    data: "Ag==",
+    done: false,
+  });
   await host.call(sidecar, "streams.close", { streamId });
-  const { url } = (await host.call(view, "streams.url", { streamId })) as { url: string };
-  assert.deepEqual(
-    new Uint8Array(await (await fetch(url)).arrayBuffer()),
-    new Uint8Array([0, 1, 2]),
-  );
+  assert.deepEqual(await host.call(view, "streams.read", { streamId }), { data: "", done: true });
   assert.equal(
-    await code(host.call(view, "streams.url", { streamId: "nope" })),
+    await code(host.call(view, "streams.read", { streamId: "nope" })),
     ErrorCode.InvalidParams,
   );
+});
+
+test("FR-49 a stream opened on a file is read from the offset", async () => {
+  const host = new FakeHost({
+    manifest: manifest(["fs.read"]),
+    binaryFiles: { "clip.bin": "AAECAwQF" },
+  });
+  const { streamId } = (await host.call(view, "streams.open", {
+    kind: "video",
+    uri: `${root}clip.bin`,
+    offset: 2,
+  })) as { streamId: string };
+  assert.deepEqual(await host.call(view, "streams.read", { streamId }), {
+    data: "AgMEBQ==",
+    done: true,
+  });
+  assert.equal(await host.call(view, "streams.close", { streamId }), null);
 });
 
 test("FR-40 ui.setFullScreen records the state and tells the view, for views only", async () => {

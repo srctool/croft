@@ -6,9 +6,9 @@
 
 use serde_json::{Value, json};
 
+use super::CallError;
 use super::{Api, Notice, Origin, fail, invalid, text};
 use crate::settings::{Change, Scope, SettingValue, Settings, SettingsError};
-use crate::standin::CallError;
 
 fn to_json(value: &SettingValue) -> Value {
     match value {

@@ -10,6 +10,12 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 - **`workbench.setSide({ open })` → `{ open }`** (srctool/croft#145): a sprout opens or closes the side area of its own workbench. A closed side area takes no space, and neither does its divider; the views in it keep running. `-32004` when the sprout has no view in `side`. No permission; it changes only the caller's own workbench. The file tree is the sprout's own, drawn in that area (ADR pending).
 - **`workbench.side()` → `{ open, width }` and the `workbench.sideChanged` notification `{ open, width }`** (srctool/croft#146): a sprout view learns how wide the side area of its own workbench is, and is told when that changes (a drag, the arrow keys, `workbench.setSide`). `width` is in CSS px and stays what the area has when open while it is closed, so a view can lay itself out for the width it will get back. No permission; `-32004` when the sprout has no view in `side`.
 
+- **`streams.read({ streamId, maxBytes? })` → `{ data, done }`** (ADR-70, srctool/croft#29): a view pulls a stream's bytes, base64, on every OS. The reply waits until there is data (or a short time passes, then `data` is empty and `done` false); `done` is true once the stream is closed and drained. `maxBytes` defaults to 65536 and is capped at 1 MiB.
+- **`streams.open` takes `uri` and `offset`**: a stream the host fills from a file (needs `fs.read` covering the URI), read from the offset with `streams.read`. To seek, close it and open another. A sidecar writes only to a stream it opened without a `uri`.
+
+### Removed
+- **`streams.url`** (ADR-65, added in 0.2.0, superseded by ADR-70): no host ever served it. Pull with `streams.read`. `fs.streamUrl` stays, with Range support, where the webview plays it (macOS and Windows); on Linux it answers `-32004` and the SDK's media helper pulls the file instead.
+
 ## [0.2.0], 2026-12-10
 
 The Bloom gaps (srctool/croft#96 to #104) and the rulings behind them (ADR-64 to ADR-68), in one minor bump so a sprout changes its `api` range once. **Under 1.0 a minor may break: `api = "^0.1"` no longer matches, declare `"^0.2"`.** Nothing that worked in 0.1.1 changed its meaning, except where noted under Changed. The real host serves all of this in L2; the fake host and the SDKs serve it from now (L1).

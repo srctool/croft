@@ -7,9 +7,9 @@
 
 use serde_json::{Value, json};
 
+use super::CallError;
 use super::{Api, Origin, invalid, missing, project_json, text};
 use crate::address::{Address, LOCAL};
-use crate::standin::CallError;
 
 impl Api {
     pub(super) fn projects(
