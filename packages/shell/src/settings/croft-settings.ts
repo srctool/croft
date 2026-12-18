@@ -10,7 +10,6 @@ import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { Core, FieldDto, LookDto } from "../core.ts";
 import type { Permissions, PermissionsPage } from "../permissions.ts";
-import { DOCK_EDGES, type DockView } from "../status-bar/croft-status-bar.ts";
 import { ACCENTS, schemeFor } from "../theme/compact.ts";
 import type { MemoryReport, Storage, Usage } from "../usage.ts";
 import { formatBytes, GROUPS, LATER, type RunningSprout, type SettingsPage } from "./model.ts";
@@ -133,8 +132,8 @@ export class CroftSettings extends LitElement {
   @property({ attribute: false }) core!: Core;
   @property({ attribute: false }) usage!: Usage;
   @property({ attribute: false }) field: FieldDto | null = null;
-  /** Where the sprout dock is; `null` while there is no dock. */
-  @property({ attribute: false }) dock: DockView | null = null;
+  /** Sprouts with a live view; shown on the About page. */
+  @property({ type: Number }) liveSprouts = 0;
   @property({ attribute: false }) permissions!: Permissions;
   /** The project on screen, whose trust and grants Permissions shows. */
   @property({ attribute: false }) project: { id: string; name: string } | null = null;
@@ -219,32 +218,6 @@ export class CroftSettings extends LitElement {
     </fieldset>`;
   }
 
-  /** One choice of where the dock is: an edge of the window, or floating. */
-  private dockPlace() {
-    const dock = this.dock;
-    if (!dock) return nothing;
-    const current = dock.floating ? "floating" : dock.edge;
-    const places = [...DOCK_EDGES, ["floating", "Floating"]] as const;
-    return html`<fieldset>
-      <legend>Sprout dock</legend>
-      ${places.map(
-        ([value, label]) => html`<label>
-          <input
-            type="radio"
-            name="dock"
-            .checked=${current === value}
-            @change=${() =>
-              this.emit(
-                "croft-dock-view",
-                value === "floating" ? { floating: true } : { edge: value, floating: false },
-              )}
-          />
-          ${label}
-        </label>`,
-      )}
-    </fieldset>`;
-  }
-
   private look() {
     if (!this.field) return html`<p>Make or pick a field first; the look belongs to it.</p>`;
     const accents = Object.keys(ACCENTS.dark).map(
@@ -260,7 +233,6 @@ export class CroftSettings extends LitElement {
         ["comfortable", "Comfortable"],
       ])}
       ${this.choices("Accent", "accent", [["", "The theme’s"], ...accents])}
-      ${this.dockPlace()}
       <camo-text-field
         label="Interface font"
         label-placement="above"
@@ -467,7 +439,9 @@ export class CroftSettings extends LitElement {
     if (this.page === "permissions") return this.permissionsPage();
     if (this.page === "storage") return this.storagePage();
     if (this.page === "memory") return this.memoryPage();
-    if (this.page === "about") return html`<p>Croft ${this.version}. Apache-2.0.</p>`;
+    if (this.page === "about")
+      return html`<p>Croft ${this.version}. Apache-2.0.</p>
+        <p>${this.liveSprouts} live ${this.liveSprouts === 1 ? "sprout" : "sprouts"}.</p>`;
     // The app puts the Sprouts page here: it has its own data and actions.
     if (this.page === "sprouts") return html`<slot name="sprouts"></slot>`;
     return html`<p>${LATER[this.page]}</p>`;

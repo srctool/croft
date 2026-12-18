@@ -24,6 +24,7 @@ import podcasts from "@material-symbols/svg-400/outlined/podcasts.svg?raw";
 import rocket_launch from "@material-symbols/svg-400/outlined/rocket_launch.svg?raw";
 import school from "@material-symbols/svg-400/outlined/school.svg?raw";
 import science from "@material-symbols/svg-400/outlined/science.svg?raw";
+import spa from "@material-symbols/svg-400/outlined/spa.svg?raw";
 import sports_esports from "@material-symbols/svg-400/outlined/sports_esports.svg?raw";
 import terminal from "@material-symbols/svg-400/outlined/terminal.svg?raw";
 import work from "@material-symbols/svg-400/outlined/work.svg?raw";
@@ -70,6 +71,7 @@ const sources: Record<string, string> = {
   keyboard_arrow_down,
   left_panel_close,
   left_panel_open,
+  spa,
   minimize,
   crop_square,
   close,

@@ -71,11 +71,11 @@ export type Shortcut =
   | "newWindowWithField"
   | "nextRegion"
   | "previousRegion"
-  | "showDock"
+  | "showSprouts"
   | "nextSprout"
   | "previousSprout"
   | "lastSprout"
-  /** The nth sprout of the dock, from 1. */
+  /** The nth sprout of the picker, from 1. */
   | `sprout:${number}`;
 
 export interface KeyLike {
@@ -103,7 +103,7 @@ export function shortcutFor(event: KeyLike, mac: boolean): Shortcut | null {
   if (code === "KeyS" && altKey && !shiftKey) return "fieldSwitcher";
   if (code === "KeyN" && altKey && !shiftKey) return "newField";
   if (code === "KeyN" && shiftKey && !altKey) return "newWindowWithField";
-  if (code === "KeyD" && shiftKey && !altKey) return "showDock";
+  if (code === "KeyD" && shiftKey && !altKey) return "showSprouts";
   if (altKey && !shiftKey) {
     if (code === "BracketRight") return "nextSprout";
     if (code === "BracketLeft") return "previousSprout";
@@ -115,20 +115,14 @@ export function shortcutFor(event: KeyLike, mac: boolean): Shortcut | null {
 }
 
 /** F6 order (UI Specification, Keyboard and focus). Only the regions on screen take part. */
-export const REGIONS = ["title-bar", "dock", "side", "main", "companion", "status-bar"] as const;
+export const REGIONS = ["title-bar", "side", "main", "companion", "sprout-button"] as const;
 
 export function nextRegion(
   present: readonly string[],
   current: string | null,
   step: 1 | -1,
-  edge: "left" | "right" | "top" | "bottom" = "left",
 ): string | null {
-  // A dock at the right or the bottom comes after the work it is beside.
-  const spec: readonly string[] =
-    edge === "right" || edge === "bottom"
-      ? REGIONS.filter((r) => r !== "dock").flatMap((r) => (r === "status-bar" ? ["dock", r] : [r]))
-      : REGIONS;
-  const order = spec.filter((r) => present.includes(r));
+  const order = REGIONS.filter((r) => present.includes(r));
   if (order.length === 0) return null;
   const at = order.findIndex((r) => r === current);
   if (at < 0) return (step === 1 ? order[0] : order.at(-1)) ?? null;

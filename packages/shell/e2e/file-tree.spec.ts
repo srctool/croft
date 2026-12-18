@@ -4,6 +4,7 @@
 /** The shared file tree and the project chips in a real browser, against the fake core. */
 
 import { expect, type Page, test } from "@playwright/test";
+import { fab } from "./picker.ts";
 
 const chip = (page: Page, name: string) =>
   page.locator(`croft-project-chips .tab[data-name="${name}"]`);
@@ -86,15 +87,15 @@ test("FR-6 closing the last project removes the tree", async ({ page }) => {
   await expect(page.getByText("No project open.")).toBeVisible();
 });
 
-test("NFR-8 F6 reaches the file tree between the dock and the workbench", async ({ page }) => {
+test("NFR-8 F6 reaches the file tree, the workbench, then the sprout button", async ({ page }) => {
   await open(page);
   await page.keyboard.press("F6");
-  await page.keyboard.press("F6");
-  await expect(page.locator('croft-dock button[aria-label="Graft"]')).toBeFocused();
   await page.keyboard.press("F6");
   await expect(tree(page)).toBeFocused();
   await page.keyboard.press("F6");
   await expect(page.locator("main")).toBeFocused();
+  await page.keyboard.press("F6");
+  await expect(fab(page)).toBeFocused();
 });
 
 const width = async (page: Page) => (await tree(page).boundingBox())?.width ?? 0;
@@ -160,8 +161,8 @@ test("FR-4 a hidden tree leaves the whole width to the workbench", async ({ page
   await tree(page).evaluate((el) => el.setAttribute("mode", "hide"));
   await expect(divider(page)).toBeHidden();
   const main = async () => (await page.locator("main").boundingBox())?.width;
-  // Everything beside the 52 px dock and the three 6 px gaps around them.
-  await expect.poll(main).toBe((page.viewportSize()?.width ?? 0) - 52 - 18);
+  // Everything inside the frame's two 6 px gaps.
+  await expect.poll(main).toBe((page.viewportSize()?.width ?? 0) - 12);
   await tree(page).evaluate((el) => el.setAttribute("mode", "show"));
   await expect.poll(async () => Math.abs((await width(page)) - 240)).toBeLessThan(3);
 });
