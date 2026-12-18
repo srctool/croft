@@ -269,9 +269,24 @@ export class CroftStage extends LitElement implements Stage {
     if (!mounted) throw { code: METHOD_NOT_FOUND, message: "Not available yet" };
     const { method, params } = message as { method: string; params?: unknown };
     const { topic, payload } = (params ?? {}) as { topic?: string; payload?: unknown };
+    // The core keeps the topics too, so other sprouts hear what this one publishes; the views
+    // of one sprout hear each other here, which is why the core's copy skips the publisher.
+    const context = {
+      field: mounted.field,
+      project: mounted.project ?? this.activeProject,
+      sprout: sproutId,
+    };
+    const tell = (): void =>
+      void Promise.resolve(this.calls(context, method, params)).catch(() => {});
     if (method === "events.subscribe" && topic) {
       const topics = mounted.topics.get(frame) ?? new Set<string>();
       mounted.topics.set(frame, topics.add(topic));
+      tell();
+      return null;
+    }
+    if (method === "events.unsubscribe" && topic) {
+      mounted.topics.get(frame)?.delete(topic);
+      tell();
       return null;
     }
     if (method === "events.publish" && topic?.startsWith(`${sproutId}.`)) {
@@ -280,6 +295,7 @@ export class CroftStage extends LitElement implements Stage {
           target.post({ jsonrpc: "2.0", method: "events.event", params: { topic, payload } });
         }
       }
+      tell();
       return null;
     }
     if (method === "workbench.setSide") return this.setSide(mounted, params);
@@ -352,6 +368,14 @@ export class CroftStage extends LitElement implements Stage {
           target.post({ jsonrpc: "2.0", method: "events.event", params: { topic, payload } });
         }
       }
+    }
+  }
+
+  /** Hands a notification of the plugin API (`settings.changed`, `jobs.cancel`) to the sprout's views. */
+  notify(field: string, sprout: string, method: string, params: unknown): void {
+    for (const mounted of this.mounted.values()) {
+      if (mounted.field !== field || mounted.sprout !== sprout) continue;
+      for (const { target } of mounted.frames) target.post({ jsonrpc: "2.0", method, params });
     }
   }
 

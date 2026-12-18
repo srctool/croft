@@ -1,0 +1,350 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Croft contributors
+
+//! The plugin API router (L2-4b): one handler per namespace, every call checked first.
+//!
+//! A call arrives with an [`Origin`] the host stamped (which sprout, in which field, from a view
+//! or its sidecar, about which project), never one the sprout wrote. The router refuses what
+//! can't be called from a sprout (a method that goes the other way), asks the broker whether the
+//! sprout may call at all, and then hands the call to its namespace. `fs` stays with
+//! [`crate::standin`] until L2-4c replaces it; namespaces nobody serves yet answer `-32601`.
+//!
+//! The in-host namespaces here (`commands`, `projects`, `events`, `settings`, `storage`,
+//! `tools`, `jobs`) take no manifest permission: each works on the sprout's own things only
+//! (its topics, its settings, its folders, its jobs), and that is enforced in the handler.
+//! Whatever must reach a sprout (an event, a changed setting, a cancelled job) leaves as a
+//! [`Notice`] for the host to deliver, so the core stays free of windows and processes.
+
+mod commands;
+mod events;
+mod jobs;
+mod projects;
+mod settings;
+mod storage;
+mod tools;
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use serde_json::{Value, json};
+use tokio::sync::broadcast;
+
+use crate::broker::{Broker, Context};
+use crate::paths::Paths;
+use crate::projects::Project;
+use crate::sprouts::Sprouts;
+use crate::standin::{CallError, Caller};
+
+pub use jobs::Job;
+
+/// What a cache may grow to before the oldest files go (`storage`, FR-40).
+pub const CACHE_CAP: u64 = 200 * 1024 * 1024;
+
+/// Which half of a sprout is calling.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Endpoint {
+    View,
+    Sidecar,
+}
+
+/// Who is calling, and about what. The host fills it in from where the call came from.
+#[derive(Debug, Clone, Copy)]
+pub struct Origin<'a> {
+    pub field: &'a str,
+    pub sprout: &'a str,
+    pub endpoint: Endpoint,
+    /// The project the call is about; `None` when no project is open.
+    pub project: Option<&'a Project>,
+    /// Every project open in the window, the active one included.
+    pub open: &'a [Project],
+}
+
+/// Something for a sprout (or the shell) that a call or the host caused.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Notice {
+    /// A notification for one sprout in one field: `events.event`, `settings.changed`,
+    /// `jobs.cancel`. The shell hands it to the sprout's views and its sidecar.
+    Deliver {
+        field: String,
+        sprout: String,
+        method: &'static str,
+        params: Value,
+        /// The sprout that caused it (the publisher of an event), when one did.
+        from: Option<String>,
+    },
+    /// The jobs in the status area changed; read them with [`Api::jobs`].
+    JobsChanged,
+    /// A sprout registered a command; read them with [`Api::commands`].
+    CommandsChanged,
+}
+
+/// Runs a command that another half of the host or a sprout owns (`commands.execute`).
+pub trait Runner: Send + Sync + 'static {
+    /// # Errors
+    ///
+    /// Whatever the owner answers; `-32004` when it can't be reached.
+    fn execute(&self, field: &str, owner: &str, id: &str, args: &Value)
+    -> Result<Value, CallError>;
+}
+
+pub(crate) fn fail(code: i32, detail: &'static str, message: impl Into<String>) -> CallError {
+    CallError {
+        code,
+        message: message.into(),
+        detail,
+    }
+}
+
+pub(crate) fn invalid(detail: &'static str, message: impl Into<String>) -> CallError {
+    fail(-32602, detail, message)
+}
+
+pub(crate) fn denied(detail: &'static str, message: impl Into<String>) -> CallError {
+    fail(-32000, detail, message)
+}
+
+pub(crate) fn missing(detail: &'static str, message: impl Into<String>) -> CallError {
+    fail(-32002, detail, message)
+}
+
+/// A string parameter that must be there and not empty.
+pub(crate) fn text<'a>(params: &'a Value, key: &str) -> Result<&'a str, CallError> {
+    params
+        .get(key)
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| invalid("croft-api-call-invalid", format!("`{key}` is missing.")))
+}
+
+#[derive(Default)]
+pub(crate) struct State {
+    /// `(field, command id)` to the sprout that registered it and its title.
+    pub commands: BTreeMap<(String, String), (String, String)>,
+    /// `(field, sprout)` to the topics it listens to.
+    pub subscriptions: BTreeMap<(String, String), BTreeSet<String>>,
+    pub jobs: BTreeMap<String, Job>,
+    pub next_job: u64,
+    /// The file tree's selection, per field and project.
+    pub selections: BTreeMap<(String, String), Vec<String>>,
+    /// Kinds sprouts added to a project, per project.
+    pub kinds: BTreeMap<String, BTreeSet<String>>,
+}
+
+/// The plugin API of one running Croft.
+pub struct Api {
+    pub(crate) paths: Paths,
+    pub(crate) broker: Arc<Broker>,
+    pub(crate) state: Mutex<State>,
+    notices: broadcast::Sender<Notice>,
+    pub(crate) cache_cap: u64,
+    runner: Mutex<Option<Arc<dyn Runner>>>,
+}
+
+impl Api {
+    #[must_use]
+    pub fn new(paths: Paths, broker: Arc<Broker>) -> Self {
+        let (notices, _) = broadcast::channel(256);
+        Self {
+            paths,
+            broker,
+            state: Mutex::new(State::default()),
+            notices,
+            cache_cap: CACHE_CAP,
+            runner: Mutex::new(None),
+        }
+    }
+
+    /// A different cache cap, for tests.
+    #[must_use]
+    pub const fn with_cache_cap(mut self, bytes: u64) -> Self {
+        self.cache_cap = bytes;
+        self
+    }
+
+    /// Who runs the commands sprouts and the host own.
+    pub fn set_runner(&self, runner: Arc<dyn Runner>) {
+        *self
+            .runner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(runner);
+    }
+
+    pub(crate) fn runner(&self) -> Option<Arc<dyn Runner>> {
+        self.runner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// What the host delivers: events, changed settings, cancelled jobs.
+    #[must_use]
+    pub fn subscribe(&self) -> broadcast::Receiver<Notice> {
+        self.notices.subscribe()
+    }
+
+    pub(crate) fn notify(&self, notice: Notice) {
+        // Nobody listening is fine: a headless core, or a test.
+        let _ = self.notices.send(notice);
+    }
+
+    pub(crate) fn lock(&self) -> MutexGuard<'_, State> {
+        self.state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Forgets everything a sprout left in a field: its commands, topics and jobs. The host
+    /// calls it when the sprout is turned off, uninstalled or its sidecar is gone.
+    pub fn forget(&self, field: &str, sprout: &str) {
+        let had_jobs;
+        let had_commands;
+        {
+            let mut state = self.lock();
+            state
+                .subscriptions
+                .remove(&(field.to_owned(), sprout.to_owned()));
+            let before = state.commands.len();
+            state
+                .commands
+                .retain(|(f, _), (owner, _)| !(f == field && owner == sprout));
+            had_commands = state.commands.len() != before;
+            let before = state.jobs.len();
+            state
+                .jobs
+                .retain(|_, job| !(job.field == field && job.sprout == sprout));
+            had_jobs = state.jobs.len() != before;
+        }
+        if had_jobs {
+            self.notify(Notice::JobsChanged);
+        }
+        if had_commands {
+            self.notify(Notice::CommandsChanged);
+        }
+    }
+
+    /// Whether the sprout may call at all: it is installed and on in the field, and its
+    /// permissions can be read. Every call asks, so no call path exists without a check.
+    fn admit(&self, origin: &Origin<'_>, method: &str) -> Result<Vec<Value>, CallError> {
+        let permissions = Sprouts::new(self.paths.clone())
+            .permissions(origin.field, origin.sprout)
+            .map(|parts| {
+                parts
+                    .into_iter()
+                    .map(|(_, value)| value)
+                    .collect::<Vec<_>>()
+            });
+        permissions.map_err(|_| {
+            self.broker
+                .record_refusal(&self.context(origin, &[]), method);
+            // The core's words can name a file on this device; a view never gets them (ADR-58).
+            denied(
+                "croft-api-call-denied",
+                "Croft couldn't check what this sprout may do.",
+            )
+        })
+    }
+
+    fn context<'c>(&self, origin: &'c Origin<'_>, permissions: &'c [Value]) -> Context<'c> {
+        Context {
+            sprout: origin.sprout,
+            field: origin.field,
+            project: origin.project.map(|p| p.id.as_str()),
+            permissions,
+        }
+    }
+
+    /// Answers one call from a sprout.
+    ///
+    /// # Errors
+    ///
+    /// `-32601` for a method a sprout can't call or nobody serves yet, `-32000` when the
+    /// broker or the namespace refuses, `-32602` for parameters that break the contract, and the
+    /// namespace's own codes.
+    pub fn call(
+        &self,
+        origin: &Origin<'_>,
+        method: &str,
+        params: &Value,
+    ) -> Result<Value, CallError> {
+        let Some((namespace, _)) = method.split_once('.') else {
+            return Err(not_served(method));
+        };
+        if !SERVED.contains(&method) {
+            return Err(not_served(method));
+        }
+        let permissions = self.admit(origin, method)?;
+        let result = match namespace {
+            "fs" => Caller {
+                sprouts: &Sprouts::new(self.paths.clone()),
+                field: origin.field,
+                sprout: origin.sprout,
+                project: origin.project,
+                broker: &self.broker,
+            }
+            .call(method, params),
+            "commands" => self.commands(origin, method, params),
+            "projects" => self.projects(origin, method, params),
+            "events" => self.events(origin, method, params),
+            "settings" => self.settings(origin, method, params),
+            "storage" => self.storage(origin, method),
+            "tools" => self.tools(origin, params),
+            "jobs" => self.jobs(origin, method, params),
+            _ => Err(not_served(method)),
+        };
+        if result
+            .as_ref()
+            .is_err_and(|e| e.code == -32000 && namespace != "fs")
+        {
+            self.broker
+                .record_refusal(&self.context(origin, &permissions), method);
+        }
+        result
+    }
+}
+
+fn not_served(method: &str) -> CallError {
+    fail(
+        -32601,
+        "croft-api-call-notServed",
+        format!("`{method}` isn't available to a sprout here."),
+    )
+}
+
+/// The sprout-to-host methods of the namespaces this router serves. A method the schema has
+/// the other way round (`lifecycle.saveState`, `jobs.cancel`) is not in the list, so a sprout
+/// can't call the host's own half.
+const SERVED: &[&str] = &[
+    "commands.register",
+    "commands.execute",
+    "projects.list",
+    "projects.active",
+    "projects.roots",
+    "projects.selection",
+    "projects.setSelection",
+    "projects.addKind",
+    "events.subscribe",
+    "events.unsubscribe",
+    "events.publish",
+    "fs.list",
+    "fs.read",
+    "fs.write",
+    "settings.get",
+    "storage.path",
+    "storage.cachePath",
+    "storage.usage",
+    "tools.ensure",
+    "jobs.start",
+    "jobs.update",
+    "jobs.finish",
+];
+
+/// A project as the schema's `Project` has it.
+pub(crate) fn project_json(project: &Project, added: Option<&BTreeSet<String>>) -> Value {
+    let mut kinds = project.kinds.clone();
+    for kind in added.into_iter().flatten() {
+        if !kinds.contains(kind) {
+            kinds.push(kind.clone());
+        }
+    }
+    json!({ "id": project.id, "name": project.name, "kinds": kinds })
+}
