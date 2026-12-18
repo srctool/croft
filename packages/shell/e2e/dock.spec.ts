@@ -24,9 +24,9 @@ const switchField = async (page: Page, name: string) => {
   await expect(fieldButton(page)).toHaveAttribute("label", `Field: ${name}`);
 };
 
-const dockButton = (page: Page) => page.locator("croft-title-bar .dock-button button");
+const dockButton = (page: Page) => page.locator("croft-status-bar .dock-button button");
 const option = (page: Page, text: string) =>
-  page.locator(`croft-title-bar camo-menu-item[text="${text}"]`);
+  page.locator(`croft-status-bar camo-menu-item[text="${text}"]`);
 const choose = async (page: Page, text: string) => {
   await dockButton(page).click({ button: "right" });
   await option(page, text).click();
@@ -108,7 +108,7 @@ test("FR-3 reorder persists per field", async ({ page }) => {
 
 test("FR-3 the dock works pinned and floating", async ({ page }) => {
   await open(page);
-  expect((await bar(page).boundingBox())?.x).toBe(0);
+  expect((await bar(page).boundingBox())?.x).toBe(6); // the panel gap
   await icon(page, "Graft").click({ button: "right" });
   await expect(entry(page, "Auto-hide")).toHaveAttribute("disabled", "");
   await expect(entry(page, "Check for updates")).toHaveAttribute("disabled", "");
@@ -131,7 +131,7 @@ test("FR-3 the dock works pinned and floating", async ({ page }) => {
   await expect(heading(page, "Tend")).toBeVisible();
   await menu(page, "Graft", "Pin dock");
   await expect(grip).toHaveCount(0);
-  expect((await bar(page).boundingBox())?.x).toBe(0);
+  expect((await bar(page).boundingBox())?.x).toBe(6); // the panel gap
 });
 
 test("FR-3 auto-hide hides after 2 s and returns on edge hover or mod+shift+D", async ({
@@ -216,17 +216,20 @@ test("NFR-8 the dock passes axe", async ({ page }) => {
 test("FR-3 the rail is icons only until expanded, then shows names too", async ({ page }) => {
   await open(page);
   await expect(icon(page, "Graft").getByText("Graft")).toHaveCount(0);
-  expect(await bar(page).evaluate((el) => getComputedStyle(el).borderRightWidth)).toBe("1px");
+  expect(await bar(page).evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe("10px");
 
   await dockButton(page).click();
   await expect(dockButton(page)).toHaveAttribute("aria-expanded", "true");
   await expect(icon(page, "Graft").getByText("Graft")).toBeVisible();
   await expect(bar(page).getByText("Add Sprout")).toBeVisible();
   expect((await bar(page).boundingBox())?.width).toBe(180);
-  expect((await bar(page).locator("hr").boundingBox())?.width).toBe(167);
+  expect((await bar(page).locator("hr").boundingBox())?.width).toBe(168);
   const button = await dockButton(page).boundingBox();
-  const tab = await page.locator("croft-project-chips .tab").first().boundingBox();
-  expect((button?.x ?? 0) + (button?.width ?? 0)).toBeLessThanOrEqual(tab?.x ?? 0);
+  // At the bottom left, in the status bar.
+  const status = await page.locator("croft-status-bar").boundingBox();
+  expect(button?.x).toBe(0);
+  expect(button?.y ?? 0).toBeGreaterThanOrEqual(status?.y ?? Infinity);
+  await expect(page.locator("croft-title-bar .dock-button")).toHaveCount(0);
 
   await dockButton(page).click();
   await expect(icon(page, "Graft").getByText("Graft")).toHaveCount(0);

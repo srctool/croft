@@ -38,6 +38,8 @@ export const COMPACT_COMPONENTS = {
     shape: "10px",
   },
   dialog: { shape: "16px", padding: "24px", maxWidth: "440px", sectionGap: "16px" },
+  // The divider fills the gap between two panels.
+  splitPane: { thickness: "6px" },
 } as const;
 
 const text = (size: number, line: number) => ({
@@ -117,6 +119,7 @@ export const COMFORTABLE_COMPONENTS = {
   chip: { height: "32px" },
   menu: { minWidth: "320px", maxWidth: "360px" },
   dialog: { maxWidth: "440px" },
+  splitPane: { thickness: "6px" },
 } as const;
 
 /** The 8 accents in each scheme: One Dark's hues, and darker ones that stay readable on light. */

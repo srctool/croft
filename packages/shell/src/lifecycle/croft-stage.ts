@@ -15,6 +15,13 @@ import { FrameHost } from "../frames/host.ts";
 import type { Opening, ViewInfo } from "../lifecycle.ts";
 import { type RecoveryAction, recoveryPanel, type SidecarStatus, sidecarKey } from "../sidecars.ts";
 import type { Saved, Stage } from "./controller.ts";
+import {
+  clampStageSize,
+  createDivider,
+  type DividerHost,
+  STAGE_LIMITS,
+  type StageArea,
+} from "./divider.ts";
 
 /** The plugin API the shell speaks (`croft-protocol`). */
 const API_VERSION = "0.2.0";
@@ -74,8 +81,9 @@ export class CroftStage extends LitElement implements Stage {
       inset: 0;
       display: grid;
       grid-template:
-        "side main" minmax(0, 1fr)
-        "side bottom" auto / auto minmax(0, 1fr);
+        "side side-divider main" minmax(0, 1fr)
+        "side side-divider bottom-divider" auto
+        "side side-divider bottom" auto / auto auto minmax(0, 1fr);
     }
     .instance[hidden] {
       display: none;
@@ -87,20 +95,51 @@ export class CroftStage extends LitElement implements Stage {
       flex-direction: column;
       min-width: 0;
       min-height: 0;
+      overflow: hidden;
+      border-radius: var(--croft-panel-radius, 10px);
+      background: var(--camo-color-surface);
     }
     .side {
       grid-area: side;
-      width: 240px;
+      width: var(--croft-stage-side, 240px);
     }
     .main {
       grid-area: main;
     }
     .bottom {
       grid-area: bottom;
-      height: 200px;
+      height: var(--croft-stage-bottom, 200px);
     }
+    .divider {
+      border-radius: 3px;
+      touch-action: none;
+      outline: none;
+    }
+    .side-divider {
+      grid-area: side-divider;
+      width: var(--croft-panel-gap, 6px);
+      cursor: col-resize;
+    }
+    .bottom-divider {
+      grid-area: bottom-divider;
+      height: var(--croft-panel-gap, 6px);
+      cursor: row-resize;
+    }
+    .divider:hover,
+    .divider:focus-visible,
+    .divider[data-dragging] {
+      background: var(--camo-color-primary);
+    }
+    /* A frame under the pointer would take it from the divider being dragged. */
+    :host([data-resizing]) iframe,
+    .instance:has(> .divider[data-dragging]) iframe {
+      pointer-events: none;
+    }
+    /* An area with no view takes no space, and neither does its divider. */
     .side:empty,
-    .bottom:empty {
+    .side:empty + .divider,
+    .bottom:empty,
+    .instance:has(> .bottom:empty) > .bottom-divider {
       display: none;
     }
     iframe {
@@ -149,6 +188,8 @@ export class CroftStage extends LitElement implements Stage {
       inset: 0;
       display: grid;
       place-content: center;
+      margin: 0;
+      border-radius: var(--croft-panel-radius, 10px);
       background: var(--camo-color-surface);
     }
   `;
@@ -160,6 +201,43 @@ export class CroftStage extends LitElement implements Stage {
   @property({ attribute: false }) calls: Calls = async () => {
     throw { code: METHOD_NOT_FOUND, message: "Not available yet" };
   };
+
+  /** The side and bottom areas' sizes in px, shared by every sprout; `null` if never set. */
+  @property({ attribute: false }) sizes: Record<StageArea, number | null> = {
+    side: null,
+    bottom: null,
+  };
+
+  private readonly dividers: DividerHost = {
+    size: (area) => this.sizes[area] ?? STAGE_LIMITS[area].size,
+    resize: (area, size) => {
+      this.sizes = { ...this.sizes, [area]: clampStageSize(area, size) };
+      this.applySizes();
+    },
+    keep: (area) => {
+      this.dispatchEvent(
+        new CustomEvent("croft-stage-resize", {
+          detail: { area, size: this.dividers.size(area) },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    },
+  };
+
+  private applySizes(): void {
+    for (const area of ["side", "bottom"] as const) {
+      const size = this.dividers.size(area);
+      this.style.setProperty(`--croft-stage-${area}`, `${size}px`);
+      for (const bar of this.shadowRoot?.querySelectorAll(`.${area}-divider`) ?? []) {
+        bar.setAttribute("aria-valuenow", String(size));
+      }
+    }
+  }
+
+  override updated(): void {
+    this.applySizes();
+  }
 
   private readonly mounted = new Map<string, Mounted>();
   /** Where each sprout's helper stands (FR-12), by `sidecarKey`. */
@@ -285,7 +363,14 @@ export class CroftStage extends LitElement implements Stage {
         return [area, element];
       }),
     ) as Record<ViewInfo["area"], HTMLDivElement>;
-    box.append(title, areas.side, areas.main, areas.bottom);
+    box.append(
+      title,
+      areas.side,
+      createDivider("side", this.dividers),
+      areas.main,
+      createDivider("bottom", this.dividers),
+      areas.bottom,
+    );
     const note = document.createElement("p");
     note.className = "note";
     note.setAttribute("role", "status");

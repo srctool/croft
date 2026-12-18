@@ -45,6 +45,8 @@ export const commands = {
 	/**  The file tree's share of the window's width, or `None` until the user has resized it. */
 	layoutSideSize: (options?: InvokeOptions) => __TAURI_INVOKE<number | null>("layout_side_size", undefined, options),
 	layoutSetSideSize: (size: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_side_size", { size }, options),
+	layoutStageSizes: (options?: InvokeOptions) => __TAURI_INVOKE<StageSizes_Serialize>("layout_stage_sizes", undefined, options),
+	layoutSetStageSize: (area: StageArea, size: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_stage_size", { area, size }, options),
 	notificationsList: (options?: InvokeOptions) => __TAURI_INVOKE<NoticeDto_Serialize[]>("notifications_list", undefined, options),
 	/**  A notice from Croft's own shell. Sprouts post through the `ui` API, behind the broker (L2). */
 	notificationsPost: (level: LevelDto, title: string | null, message: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("notifications_post", { level, title, message }, options),
@@ -723,6 +725,24 @@ export type SproutsPageDto_Deserialize = {
 export type SproutsPageDto_Serialize = {
 	here: SproutRowDto_Serialize[],
 	others: SproutRowDto_Serialize[],
+};
+
+/**  The areas of a sprout's workbench whose size the user sets. */
+export type StageArea = "side" | "bottom";
+
+/**  The stage's sizes in px; `None` for one the user hasn't set. */
+export type StageSizes = StageSizes_Serialize | StageSizes_Deserialize;
+
+/**  The stage's sizes in px; `None` for one the user hasn't set. */
+export type StageSizes_Deserialize = {
+	side?: number | null,
+	bottom?: number | null,
+};
+
+/**  The stage's sizes in px; `None` for one the user hasn't set. */
+export type StageSizes_Serialize = {
+	side: number | null,
+	bottom: number | null,
 };
 
 export type StorageDto = StorageDto_Serialize | StorageDto_Deserialize;
