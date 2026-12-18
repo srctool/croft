@@ -52,7 +52,7 @@ The host's milestones from the [Roadmap](../03%20-%20Project/01%20-%20Roadmap.md
 | L2-1 | Core and shell split enforced; device in resource addresses; no local paths in views | FR-80 |
 | L2-2 | `sidecars`: spawn, framing, routing, idle stop, `keepAlive`, crash and backoff, recovery panel | FR-26, FR-12 |
 | L2-3 | `broker`: checks, grants, run-time prompts H18, project trust, audit log; `system.open` with the extra confirmation for executable types (ADR-67) | FR-41, FR-42 |
-| L2-4 | First a spike: video Range playback through `sprout://…/.croft/stream/` on WKWebView, WebView2 and WebKitGTK (ADR-65; if it fails, a new decision, never loopback). Then API namespaces: commands, projects, events, fs (+ watch, stream URLs, `localPath`), process, terminal (PTY), http (+ per-host approval, cookies), secrets, ui (+ full screen, resource menu, ADR-67), fs `reveal`, clipboard, settings, storage, lifecycle, tools, jobs, streams (+ `url`) | FR-40, FR-49 |
+| L2-4 | First the stream spikes (done: ADR-65's Range spike and its pull follow-up, giving ADR-70). Then API namespaces: commands, projects, events, fs (+ watch, stream URLs, `localPath`), process, terminal (PTY), http (+ per-host approval, cookies), secrets, ui (+ full screen, resource menu, ADR-67), fs `reveal`, clipboard, settings, storage, lifecycle, tools, jobs, streams (+ `read`); pulling a file for Linux media and the SDK's media helper (ADR-70) | FR-40, FR-49 |
 | L2-5 | `resources` and openers; defaults; `openers.open` targets `system` and `ask` (Open With picker); `openers.handle` to the opener's view, held until `initialized`, with the grant on hand-off; opener keys `view` and `access` (ADR-67) | FR-43 |
 | L2-6 | `providers`: interface registry, versioned, calls between sprouts | FR-44 |
 | L2-7 | `mcp`: `croft mcp` shim, socket and token, tool registry, allowed agents, activity log, Agents page H22 | FR-45 |
@@ -73,7 +73,7 @@ The host's milestones from the [Roadmap](../03%20-%20Project/01%20-%20Roadmap.md
 | L5 | Tend | PTYs at speed; Terminal companion; MCP `act` tools asking per session |
 | L6 | Pollen | `http` complete for API clients (redirects, TLS options, cookies, timing) |
 | L7 | Greenhouse | binary streams at video rates; companion pop-out; per-sprout `os` parts |
-| any | Bloom, Bale | stream URLs with ranges; jobs with per-job write grants; system actions later |
+| any | Bloom, Bale | stream URLs with ranges (pulled on Linux, ADR-70); jobs with per-job write grants; system actions later |
 
 ## L8 Website and public beta · L9 1.0
 
