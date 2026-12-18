@@ -20,6 +20,7 @@ mod notifications_cmd;
 mod projects_cmd;
 pub mod protocol;
 mod sidecar_cmd;
+pub mod ui_cmd;
 mod usage_cmd;
 
 use std::sync::Mutex;
@@ -153,6 +154,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             sidecar_cmd::sidecar_turn_off,
             sidecar_cmd::sidecar_show_log,
             broker_cmd::permissions_answer,
+            ui_cmd::ui_answer,
+            ui_cmd::ui_exit_full_screen,
             broker_cmd::permissions_page,
             broker_cmd::permissions_trust,
             broker_cmd::permissions_revoke,
@@ -164,7 +167,10 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             sidecar_cmd::SidecarChanged,
             sidecar_cmd::SidecarEvent,
             api_cmd::ApiNotice,
-            api_cmd::JobsChanged
+            api_cmd::JobsChanged,
+            ui_cmd::UiAsked,
+            ui_cmd::UiShown,
+            ui_cmd::FullScreenChanged
         ])
 }
 
@@ -179,6 +185,7 @@ pub fn run() {
     let sprout_paths = data_paths().expect("Croft's data folder");
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .register_uri_scheme_protocol("sprout", move |ctx, request| {
             // The API state is managed during setup, which is before any view asks for a page.
             let api = ctx.app_handle().try_state::<api_cmd::ApiState>();
@@ -195,6 +202,7 @@ pub fn run() {
                 projects_cmd::window_closed(window.app_handle(), window.label());
                 lifecycle_cmd::window_closed(window.app_handle(), window.label());
                 broker_cmd::window_closed(window.app_handle(), window.label());
+                ui_cmd::window_closed(window.app_handle(), window.label());
             }
         })
         .setup(move |app| {
@@ -216,6 +224,8 @@ pub fn run() {
             api.api.set_asker(std::sync::Arc::new(broker_cmd::HostAsker(
                 app.handle().clone(),
             )));
+            app.manage(ui_cmd::UiState::default());
+            ui_cmd::install(app.handle(), &api);
             app.manage(api);
             app.manage(broker);
             api_cmd::forward(app.handle());
