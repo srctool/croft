@@ -9,6 +9,7 @@
 import { fs } from "./cases/fs.js";
 import { commands, events, jobs, lifecycle, settings, storage, tools } from "./cases/in-host.js";
 import { projects } from "./cases/projects.js";
+import { secrets } from "./cases/secrets.js";
 import type { Case } from "./suite.js";
 
 export interface Namespace {
@@ -24,23 +25,27 @@ export const NAMESPACES: Record<string, Namespace> = {
   companions: pending("L2-10"),
   events: { cases: events },
   fs: { cases: fs, pending: "L2-4c" },
-  http: pending("L2-4d"),
+  http: pending(
+    "L2-4d: needs a server both hosts reach; real host in crates/croft-core/tests/system.rs",
+  ),
   integrations: pending("L2-10"),
   jobs: { cases: jobs },
   lifecycle: { cases: lifecycle },
   mcp: pending("L2-7"),
   openers: pending("L2-5"),
-  process: pending("L2-4d"),
+  process: pending(
+    "L2-4d: needs a program both hosts run; real host in crates/croft-core/tests/system.rs",
+  ),
   projects: { cases: projects },
   protocol: pending("L2-2"),
   providers: pending("L2-6"),
-  secrets: pending("L2-4d"),
+  secrets: { cases: secrets },
   settings: { cases: settings },
   sidecar: pending("L2-2"),
   storage: { cases: storage },
   streams: pending("L2-4c"),
   switchers: pending("L2-8"),
-  terminal: pending("L2-4d"),
+  terminal: pending("L2-4d: needs a PTY; real host in crates/croft-core/tests/system.rs"),
   tools: { cases: tools },
   ui: pending("L2-4e"),
   workbench: pending("L2-12"),

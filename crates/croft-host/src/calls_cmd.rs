@@ -73,17 +73,24 @@ pub async fn sprout_call(
         });
     }
     let open_projects = projects.open_in(window.label(), &field)?;
-    let result = api.api.call(
-        &Origin {
-            field: &field,
-            sprout: &sprout,
-            endpoint: Endpoint::View,
-            project: open.as_ref(),
-            open: &open_projects,
-        },
-        &method,
-        &params,
-    );
+    // Some calls wait for the user's answer or for a program, so they don't run on the async
+    // workers.
+    let api = std::sync::Arc::clone(&api.api);
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        api.call(
+            &Origin {
+                field: &field,
+                sprout: &sprout,
+                endpoint: Endpoint::View,
+                project: open.as_ref(),
+                open: &open_projects,
+            },
+            &method,
+            &params,
+        )
+    })
+    .await
+    .map_err(|_| CommandError::state())?;
     Ok(match result {
         Ok(value) => CallReplyDto {
             result: Some(value.to_string()),
