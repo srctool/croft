@@ -25,6 +25,17 @@ const box = async (page: Page) => {
   if (!at) throw new Error("no button");
   return at;
 };
+/** A tile's box once it has stopped moving: the picker animates when it opens and reorders. */
+const settled = async (locator: ReturnType<typeof icon>) => {
+  let last = await locator.boundingBox();
+  for (let tries = 0; tries < 20; tries++) {
+    await locator.page().waitForTimeout(100);
+    const now = await locator.boundingBox();
+    if (now && last && now.x === last.x && now.y === last.y) return now;
+    last = now;
+  }
+  return last;
+};
 const drag = async (page: Page, to: { x: number; y: number }, steps = 8) => {
   const at = await box(page);
   await page.mouse.move(at.x + 22, at.y + 22);
@@ -184,8 +195,8 @@ test("FR-3 reorder persists per field", async ({ page }) => {
   await expect(icon(page, "Graft")).toBeFocused();
 
   // Dragging does the same, and doesn't focus the sprout dragged.
-  const from = await icon(page, "Tend").boundingBox();
-  const to = await icon(page, "Pollen").boundingBox();
+  const from = await settled(icon(page, "Tend"));
+  const to = await settled(icon(page, "Pollen"));
   if (!from || !to) throw new Error("no entries");
   await page.mouse.move(from.x + 42, from.y + 42);
   await page.mouse.down();
