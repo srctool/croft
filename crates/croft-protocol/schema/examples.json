@@ -106,6 +106,8 @@
   "workbench.setLayout": { "params": { "layoutId": "carousel", "params": { "selected": "croft://local/p1/a.jpg" } }, "result": null },
   "workbench.current": { "result": { "layoutId": "grid" } },
   "workbench.setSide": { "params": { "open": false }, "result": { "open": false } },
+  "workbench.side": { "result": { "open": true, "width": 240 } },
+  "workbench.sideChanged": { "params": { "open": true, "width": 320 } },
   "workbench.layoutChanged": { "params": { "layoutId": "grid" } },
 
   "streams.open": { "params": { "kind": "thumbnail" }, "result": { "streamId": "s1" } },

@@ -628,3 +628,27 @@ test("FR-4 workbench.setSide opens and closes the sprout's own side area", async
     ErrorCode.NotAvailable,
   );
 });
+
+test("FR-4 workbench.side reports the side area's width and every change reaches the views", async () => {
+  const host = withManifest([], {
+    views: [
+      { id: "main", entry: "views/index.html" },
+      { id: "folders", entry: "views/folders.html", area: "side" },
+    ],
+  });
+  const { endpoint, notified } = recorder();
+  host.attach("view", endpoint);
+  assert.deepEqual(await host.call(view, "workbench.side", {}), { open: true, width: 240 });
+  host.resizeSide(320);
+  await host.call(view, "workbench.setSide", { open: false });
+  // A closed area keeps the width it gets back.
+  assert.deepEqual(await host.call(view, "workbench.side", {}), { open: false, width: 320 });
+  assert.deepEqual(notified, [
+    { method: "workbench.sideChanged", params: { open: true, width: 320 } },
+    { method: "workbench.sideChanged", params: { open: false, width: 320 } },
+  ]);
+  assert.equal(
+    await code(withManifest([]).call(view, "workbench.side", {})),
+    ErrorCode.NotAvailable,
+  );
+});
