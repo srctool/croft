@@ -185,3 +185,30 @@ test("FR-4 setSide without a side view is not available", async ({ page }) => {
     );
   expect(reply).toMatchObject({ error: { code: -32004 } });
 });
+
+test("FR-4 a view reads the side area's width and hears when it changes", async ({ page }) => {
+  await open(page);
+  const frame = page.frameLocator('croft-stage .instance[data-sprout="acme.graft"] .side iframe');
+  const view = frame.locator("body");
+  type Win = {
+    ask: (m: string, p?: unknown) => Promise<{ result?: { open: boolean; width: number } }>;
+    sideEvents: Array<{ open: boolean; width: number }>;
+  };
+  const read = () => view.evaluate(() => (window as unknown as Win).ask("workbench.side"));
+  const heard = () => view.evaluate(() => (window as unknown as Win).sideEvents);
+  const start = (await box(area(page, "side"))).width;
+  const first = await read();
+  expect(first.result?.open).toBe(true);
+  expect(first.result?.width).toBe(Math.round(start));
+  // Arrow keys move the divider; the view is told each time.
+  await side(page).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => (await heard()).length).toBeGreaterThan(0);
+  const moved = (await read()).result?.width ?? 0;
+  expect(moved).toBeGreaterThan(Math.round(start));
+  expect((await heard()).at(-1)).toEqual({ open: true, width: moved });
+  // Closing tells it too, and the width is what it gets back.
+  await view.evaluate(() => (window as unknown as Win).ask("workbench.setSide", { open: false }));
+  await expect.poll(async () => (await heard()).at(-1)?.open).toBe(false);
+  expect((await heard()).at(-1)?.width).toBe(moved);
+});

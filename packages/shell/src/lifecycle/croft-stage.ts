@@ -218,6 +218,7 @@ export class CroftStage extends LitElement implements Stage {
     resize: (area, size) => {
       this.sizes = { ...this.sizes, [area]: clampStageSize(area, size) };
       this.applySizes();
+      if (area === "side") this.tellSide();
     },
     keep: (area) => {
       this.dispatchEvent(
@@ -298,6 +299,7 @@ export class CroftStage extends LitElement implements Stage {
       return null;
     }
     if (method === "workbench.setSide") return this.setSide(mounted, params);
+    if (method === "workbench.side") return this.sideOf(mounted);
     return this.calls(
       { field: mounted.field, project: mounted.project ?? this.activeProject, sprout: sproutId },
       method,
@@ -319,7 +321,34 @@ export class CroftStage extends LitElement implements Stage {
       throw { code: NOT_AVAILABLE, message: "This sprout has no view in the side area." };
     }
     mounted.box.toggleAttribute("data-side-closed", !open);
+    this.tellSide(mounted);
     return { open };
+  }
+
+  /**
+   * `workbench.side`: whether the sprout's side area is open and how wide it is, in CSS px. The
+   * width stays what the area has when open while it is closed, so a view can lay itself out for
+   * the width it will get back.
+   */
+  private sideOf(mounted: Mounted): { open: boolean; width: number } {
+    if (!mounted.frames.some((frame) => frame.view.area === "side")) {
+      throw { code: NOT_AVAILABLE, message: "This sprout has no view in the side area." };
+    }
+    return {
+      open: !mounted.box.hasAttribute("data-side-closed"),
+      width: Math.round(this.dividers.size("side")),
+    };
+  }
+
+  /** Tells the views of a sprout's workbench (or of every one) its side area changed. */
+  private tellSide(only?: Mounted): void {
+    for (const mounted of only ? [only] : this.mounted.values()) {
+      if (!mounted.frames.some((frame) => frame.view.area === "side")) continue;
+      const params = this.sideOf(mounted);
+      for (const frame of mounted.frames) {
+        frame.target.post({ jsonrpc: "2.0", method: "workbench.sideChanged", params });
+      }
+    }
   }
 
   /** A sprout's helper changed state: its workbench shows or hides the recovery panel (FR-12). */

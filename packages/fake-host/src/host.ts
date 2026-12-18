@@ -182,6 +182,8 @@ export class FakeHost {
     resourceMenu: Array<string | null>;
   };
   #layout: string | undefined;
+  #sideOpen = true;
+  #sideWidth = 240;
   readonly #handlers: Record<string, Handler>;
   #nextId = 1;
 
@@ -302,6 +304,24 @@ export class FakeHost {
   /** Sends a notification to one half of the sprout (`lifecycle.hidden`, `lifecycle.shown`, ...). */
   notify(name: string, method: string, params?: unknown): void {
     this.#endpoint(name).notify(method, params);
+  }
+
+  /** The user dragged the side area to `width` px: tells every view (`workbench.sideChanged`). */
+  resizeSide(width: number): void {
+    this.#sideWidth = Math.max(0, Math.round(width));
+    this.#tellSide();
+  }
+
+  #requireSideView(): void {
+    if (!this.manifest.views.some((view) => view.area === "side")) {
+      throw unavailable("side area (the manifest declares no view in it)");
+    }
+  }
+
+  #tellSide(): void {
+    for (const endpoint of this.#endpoints.values()) {
+      endpoint.notify("workbench.sideChanged", { open: this.#sideOpen, width: this.#sideWidth });
+    }
   }
 
   /** Delivers a host event (`project.activated`, `theme.changed`, ...) to its subscribers. */
@@ -858,11 +878,15 @@ export class FakeHost {
       },
       "workbench.setSide": (_context, params) => {
         if (typeof params.open !== "boolean") throw invalid("`open` must be a boolean");
-        if (!this.manifest.views.some((view) => view.area === "side")) {
-          throw unavailable("side area (the manifest declares no view in it)");
-        }
+        this.#requireSideView();
         this.sideChanges.push(params.open);
+        this.#sideOpen = params.open;
+        this.#tellSide();
         return { open: params.open };
+      },
+      "workbench.side": () => {
+        this.#requireSideView();
+        return { open: this.#sideOpen, width: this.#sideWidth };
       },
       "workbench.current": () => {
         if (!this.#layout) throw unavailable("layout (the manifest declares none)");
