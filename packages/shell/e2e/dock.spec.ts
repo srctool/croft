@@ -24,9 +24,9 @@ const switchField = async (page: Page, name: string) => {
   await expect(fieldButton(page)).toHaveAttribute("label", `Field: ${name}`);
 };
 
-const dockButton = (page: Page) => page.locator("croft-title-bar .dock-button button");
+const dockButton = (page: Page) => page.locator("croft-status-bar .dock-button button");
 const option = (page: Page, text: string) =>
-  page.locator(`croft-title-bar camo-menu-item[text="${text}"]`);
+  page.locator(`croft-status-bar camo-menu-item[text="${text}"]`);
 const choose = async (page: Page, text: string) => {
   await dockButton(page).click({ button: "right" });
   await option(page, text).click();
@@ -225,8 +225,11 @@ test("FR-3 the rail is icons only until expanded, then shows names too", async (
   expect((await bar(page).boundingBox())?.width).toBe(180);
   expect((await bar(page).locator("hr").boundingBox())?.width).toBe(168);
   const button = await dockButton(page).boundingBox();
-  const tab = await page.locator("croft-project-chips .tab").first().boundingBox();
-  expect((button?.x ?? 0) + (button?.width ?? 0)).toBeLessThanOrEqual(tab?.x ?? 0);
+  // At the bottom left, in the status bar.
+  const status = await page.locator("croft-status-bar").boundingBox();
+  expect(button?.x).toBe(0);
+  expect(button?.y ?? 0).toBeGreaterThanOrEqual(status?.y ?? Infinity);
+  await expect(page.locator("croft-title-bar .dock-button")).toHaveCount(0);
 
   await dockButton(page).click();
   await expect(icon(page, "Graft").getByText("Graft")).toHaveCount(0);
