@@ -121,13 +121,22 @@ function player(name) {
       return { duration: video.duration };
     });
 
+  const seekable = () =>
+    Array.from({ length: video.seekable.length }, (_, i) => [video.seekable.start(i), video.seekable.end(i)]);
+
   const seek = (title, to) =>
     step(title, async () => {
+      // A first seek right after the metadata once landed at 0 on a macOS runner, likely because
+      // the target wasn't seekable yet. Never becoming seekable is still a failure.
+      for (let waited = 0; !seekable().some(([from, end]) => from <= to && to <= end); waited += 100) {
+        if (waited >= 15000) throw new Error(`${to} s never seekable: ${JSON.stringify(seekable())}`);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
       const seeked = once(video, "seeked");
       const picture = frameNear(video, to);
       video.currentTime = to;
       await seeked;
-      if (Math.abs(video.currentTime - to) > 0.5) throw new Error(`asked ${to} s, at ${video.currentTime} s`);
+      if (Math.abs(video.currentTime - to) > 0.5) throw new Error(`asked ${to} s, at ${video.currentTime} s, seekable ${JSON.stringify(seekable())}`);
       const frameAt = await picture;
       if (frameAt !== null && Math.abs(frameAt - to) > 0.5) throw new Error(`asked ${to} s, shown ${frameAt} s`);
       return { asked: to, at: video.currentTime, frameAt };
