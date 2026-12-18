@@ -442,12 +442,15 @@ export class CroftSettings extends LitElement {
     if (this.page === "storage") return this.storagePage();
     if (this.page === "memory") return this.memoryPage();
     if (this.page === "general") {
-      return html`<camo-checkbox
-        label="Show the status bar"
-        ?checked=${this.statusBar}
-        @change=${(e: Event) =>
-          this.emit("croft-status-bar-changed", (e.target as HTMLInputElement).checked)}
-      ></camo-checkbox>`;
+      return html`<label>
+        <input
+          type="checkbox"
+          .checked=${this.statusBar}
+          @change=${(e: Event) =>
+            this.emit("croft-status-bar-changed", (e.target as HTMLInputElement).checked)}
+        />
+        Show the status bar
+      </label>`;
     }
     if (this.page === "about")
       return html`<p>Croft ${this.version}. Apache-2.0.</p>
