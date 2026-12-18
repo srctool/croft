@@ -28,6 +28,9 @@ const API_VERSION = "0.2.0";
 const START_TIMEOUT_MS = 5000;
 const SAVE_TIMEOUT_MS = 2000;
 const METHOD_NOT_FOUND = -32601;
+const INVALID_PARAMS = -32602;
+/** The API's "not available" (Plugin API › Errors). */
+const NOT_AVAILABLE = -32004;
 
 interface Frame {
   readonly view: ViewInfo;
@@ -138,6 +141,8 @@ export class CroftStage extends LitElement implements Stage {
     /* An area with no view takes no space, and neither does its divider. */
     .side:empty,
     .side:empty + .divider,
+    .instance[data-side-closed] > .side,
+    .instance[data-side-closed] > .side-divider,
     .bottom:empty,
     .instance:has(> .bottom:empty) > .bottom-divider {
       display: none;
@@ -292,11 +297,29 @@ export class CroftStage extends LitElement implements Stage {
       tell();
       return null;
     }
+    if (method === "workbench.setSide") return this.setSide(mounted, params);
     return this.calls(
       { field: mounted.field, project: mounted.project ?? this.activeProject, sprout: sproutId },
       method,
       params,
     );
+  }
+
+  /**
+   * `workbench.setSide`: a sprout opens or closes the side area of its own workbench. The views in
+   * it keep running; the area and its divider just take no space. The host answers it here until
+   * the API router serves the `workbench` namespace (L2-12).
+   */
+  private setSide(mounted: Mounted, params: unknown): { open: boolean } {
+    const { open } = (params ?? {}) as { open?: unknown };
+    if (typeof open !== "boolean") {
+      throw { code: INVALID_PARAMS, message: "`open` must be a boolean" };
+    }
+    if (!mounted.frames.some((frame) => frame.view.area === "side")) {
+      throw { code: NOT_AVAILABLE, message: "This sprout has no view in the side area." };
+    }
+    mounted.box.toggleAttribute("data-side-closed", !open);
+    return { open };
   }
 
   /** A sprout's helper changed state: its workbench shows or hides the recovery panel (FR-12). */

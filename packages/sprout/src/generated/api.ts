@@ -1193,6 +1193,20 @@ export interface WorkbenchSetLayoutParams {
 layoutId: string
 params?: Json
 }
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "WorkbenchSetSideParams".
+ */
+export interface WorkbenchSetSideParams {
+open: boolean
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "WorkbenchSetSideResult".
+ */
+export interface WorkbenchSetSideResult {
+open: boolean
+}
 
 /** Whether a method expects an answer. */
 export type MethodKind = "request" | "notification";
@@ -1305,6 +1319,7 @@ export const METHODS = {
   "workbench.current": { kind: "request", direction: "sproutToHost", result: "WorkbenchCurrentResult" },
   "workbench.layoutChanged": { kind: "notification", direction: "hostToSprout", params: "WorkbenchLayoutChangedParams" },
   "workbench.setLayout": { kind: "request", direction: "sproutToHost", params: "WorkbenchSetLayoutParams", result: "Null" },
+  "workbench.setSide": { kind: "request", direction: "sproutToHost", params: "WorkbenchSetSideParams", result: "WorkbenchSetSideResult" },
 } as const satisfies Record<string, MethodInfo>;
 
 /** The name of any method of the plugin API. */
@@ -1405,6 +1420,7 @@ export interface MethodTypes {
   "workbench.current": { params: undefined; result: WorkbenchCurrentResult };
   "workbench.layoutChanged": { params: WorkbenchLayoutChangedParams; result: undefined };
   "workbench.setLayout": { params: WorkbenchSetLayoutParams; result: Null };
+  "workbench.setSide": { params: WorkbenchSetSideParams; result: WorkbenchSetSideResult };
 }
 
 /** The host's own event topics and their payload types. */

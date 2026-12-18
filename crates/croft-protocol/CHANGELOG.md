@@ -4,6 +4,11 @@ Every change to the plugin API lands here, with a version bump, **before** the h
 
 A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION` has no entry below.
 
+## [Unreleased]
+
+### Added
+- **`workbench.setSide({ open })` → `{ open }`** (srctool/croft#145): a sprout opens or closes the side area of its own workbench. A closed side area takes no space, and neither does its divider; the views in it keep running. `-32004` when the sprout has no view in `side`. No permission; it changes only the caller's own workbench. The file tree is the sprout's own, drawn in that area (ADR pending).
+
 ## [0.2.0], 2026-12-10
 
 The Bloom gaps (srctool/croft#96 to #104) and the rulings behind them (ADR-64 to ADR-68), in one minor bump so a sprout changes its `api` range once. **Under 1.0 a minor may break: `api = "^0.1"` no longer matches, declare `"^0.2"`.** Nothing that worked in 0.1.1 changed its meaning, except where noted under Changed. The real host serves all of this in L2; the fake host and the SDKs serve it from now (L1).

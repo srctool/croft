@@ -80,6 +80,7 @@ const NOTE_METHODS: &[&str] = &[
     "sidecar.call",
     "workbench.setLayout",
     "workbench.current",
+    "workbench.setSide",
     "workbench.layoutChanged",
     "settings.get",
     "settings.changed",

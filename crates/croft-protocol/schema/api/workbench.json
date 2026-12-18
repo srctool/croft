@@ -2,10 +2,11 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://croft.srctool.dev/schema/api/v0/workbench.json",
   "title": "workbench",
-  "description": "A sprout's own workbench layouts, declared in the manifest under contributes.workbench.layouts and switched by the host (ADR-68). The host shows them as a switcher (picker, next and previous, a command each, checked menu items) and remembers the current layout per project. A sprout may only change its own layouts; no permission is needed.",
+  "description": "A sprout's own workbench layouts, declared in the manifest under contributes.workbench.layouts and switched by the host (ADR-68). The host shows them as a switcher (picker, next and previous, a command each, checked menu items) and remembers the current layout per project. A sprout may only change its own layouts; no permission is needed. A sprout also opens and closes the side area of its own workbench (the file tree is the sprout's own, drawn in that area).",
   "x-methods": {
     "workbench.setLayout": { "kind": "request", "direction": "sprout-to-host", "params": "WorkbenchSetLayoutParams", "result": "Null" },
     "workbench.current": { "kind": "request", "direction": "sprout-to-host", "result": "WorkbenchCurrentResult" },
+    "workbench.setSide": { "kind": "request", "direction": "sprout-to-host", "params": "WorkbenchSetSideParams", "result": "WorkbenchSetSideResult" },
     "workbench.layoutChanged": { "kind": "notification", "direction": "host-to-sprout", "params": "WorkbenchLayoutChangedParams" }
   },
   "definitions": {
@@ -16,6 +17,16 @@
         "layoutId": { "type": "string", "minLength": 1 },
         "params": { "$ref": "common.json#/definitions/Json" }
       }
+    },
+    "WorkbenchSetSideParams": {
+      "type": "object",
+      "required": ["open"],
+      "properties": { "open": { "type": "boolean" } }
+    },
+    "WorkbenchSetSideResult": {
+      "type": "object",
+      "required": ["open"],
+      "properties": { "open": { "type": "boolean" } }
     },
     "WorkbenchCurrentResult": {
       "type": "object",

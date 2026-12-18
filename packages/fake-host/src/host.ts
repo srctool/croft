@@ -20,7 +20,7 @@ export interface FakeManifest {
   api?: string;
   /** Flat permission names: `fs.read`, `fs.write`, `process`, `network`, `secrets`, `terminal`, `clipboard.read`, `clipboard.write`. */
   permissions: string[];
-  views: Array<{ id: string; entry: string }>;
+  views: Array<{ id: string; entry: string; area?: "side" | "main" | "bottom" }>;
   /** `[[contributes.commands]]`: registered for the sprout, as the `commands` schema says. */
   commands?: Array<{ id: string; title: string }>;
   /** Whether the manifest declares a sidecar. */
@@ -157,6 +157,8 @@ export class FakeHost {
   /** Resources `openers.open` handed to the OS (`target: "system"`). */
   readonly openedBySystem: string[] = [];
   /** The layout ids `workbench.setLayout` switched to, in order, with their params. */
+  /** The `open` values `workbench.setSide` was given, in order. */
+  readonly sideChanges: boolean[] = [];
   readonly layoutChanges: Array<{ layoutId: string; params?: unknown }> = [];
   /** The text clipboard (`text/plain`). */
   clipboardText: string | undefined;
@@ -853,6 +855,14 @@ export class FakeHost {
           });
         }
         return null;
+      },
+      "workbench.setSide": (_context, params) => {
+        if (typeof params.open !== "boolean") throw invalid("`open` must be a boolean");
+        if (!this.manifest.views.some((view) => view.area === "side")) {
+          throw unavailable("side area (the manifest declares no view in it)");
+        }
+        this.sideChanges.push(params.open);
+        return { open: params.open };
       },
       "workbench.current": () => {
         if (!this.#layout) throw unavailable("layout (the manifest declares none)");
