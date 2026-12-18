@@ -10,6 +10,7 @@ import { fs } from "./cases/fs.js";
 import { commands, events, jobs, lifecycle, settings, storage, tools } from "./cases/in-host.js";
 import { projects } from "./cases/projects.js";
 import { secrets } from "./cases/secrets.js";
+import { clipboard, ui } from "./cases/ui.js";
 import type { Case } from "./suite.js";
 
 export interface Namespace {
@@ -20,7 +21,7 @@ export interface Namespace {
 const pending = (task: string): Namespace => ({ cases: [], pending: task });
 
 export const NAMESPACES: Record<string, Namespace> = {
-  clipboard: pending("L2-4e"),
+  clipboard: { cases: clipboard },
   commands: { cases: commands },
   companions: pending("L2-10"),
   events: { cases: events },
@@ -47,6 +48,10 @@ export const NAMESPACES: Record<string, Namespace> = {
   switchers: pending("L2-8"),
   terminal: pending("L2-4d: needs a PTY; real host in crates/croft-core/tests/system.rs"),
   tools: { cases: tools },
-  ui: pending("L2-4e"),
+  ui: {
+    cases: ui,
+    pending:
+      "L2-4e: pick, input, confirm, full screen and the menu need a person; real host in crates/croft-core/tests/ui.rs",
+  },
   workbench: pending("L2-12"),
 };

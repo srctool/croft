@@ -84,6 +84,18 @@ pub fn forward(app: &AppHandle) {
                 Notice::JobsChanged => JobsChanged.emit(&app),
                 // The palette lists run-time commands when it asks the core again.
                 Notice::CommandsChanged => Ok(()),
+                Notice::Ui {
+                    field,
+                    sprout,
+                    kind,
+                    params,
+                } => crate::ui_cmd::UiShown {
+                    field,
+                    sprout,
+                    kind: kind.to_owned(),
+                    params: params.to_string(),
+                }
+                .emit(&app),
             };
             if let Err(e) = sent {
                 tracing::warn!("couldn't tell the shell about the API: {e}");

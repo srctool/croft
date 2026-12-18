@@ -33,14 +33,20 @@ const SPROUT: &str = "test.contract";
 fn permissions(names: &[&str]) -> String {
     let mut fs = Vec::new();
     let mut other = Vec::new();
+    let mut clipboard = Vec::new();
     for name in names {
         match *name {
             "fs.read" => fs.push("read = [\"project\"]"),
             "fs.write" => fs.push("write = [\"project\"]"),
             "secrets" => other.push("secrets = [\"contract-token\", \"other-token\"]".to_owned()),
             "fs.direct" => fs.push("direct = [\"project\"]"),
+            "clipboard.read" => clipboard.push("\"read\""),
+            "clipboard.write" => clipboard.push("\"write\""),
             other => panic!("the contract host doesn't declare `{other}` yet"),
         }
+    }
+    if !clipboard.is_empty() {
+        other.push(format!("clipboard = [{}]", clipboard.join(", ")));
     }
     if !fs.is_empty() {
         other.push(format!("fs = {{ {} }}", fs.join(", ")));
@@ -101,6 +107,7 @@ fn main() {
     let api = Api::new(paths.clone(), Arc::new(Broker::new(paths)));
     // Never the real keychain: a run of the suite leaves nothing behind.
     api.set_vault(Arc::new(croft_core::api::MemoryVault::default()));
+    api.set_clipboard(Arc::new(croft_core::api::MemoryClipboard::default()));
     let mut notices = api.subscribe();
     let open = std::slice::from_ref(&project);
 

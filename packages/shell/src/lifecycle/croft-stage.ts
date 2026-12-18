@@ -298,6 +298,22 @@ export class CroftStage extends LitElement implements Stage {
       tell();
       return null;
     }
+    if (method === "ui.resourceMenu") {
+      // `at` is in the view's own pixels; the host draws the menu over the window.
+      const rect = mounted.frames.find((f) => f.target === frame)?.element.getBoundingClientRect();
+      const at = (params as { at?: { x?: unknown; y?: unknown } } | null)?.at;
+      if (rect && at && typeof at.x === "number" && typeof at.y === "number") {
+        return this.calls(
+          {
+            field: mounted.field,
+            project: mounted.project ?? this.activeProject,
+            sprout: sproutId,
+          },
+          method,
+          { ...(params as object), at: { x: at.x + rect.left, y: at.y + rect.top } },
+        );
+      }
+    }
     if (method === "workbench.setSide") return this.setSide(mounted, params);
     if (method === "workbench.side") return this.sideOf(mounted);
     return this.calls(

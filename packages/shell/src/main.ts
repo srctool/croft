@@ -55,6 +55,8 @@ import {
 import type { RunningSprout, SettingsPage } from "./settings/model.ts";
 import "./permissions/croft-permission-prompt.ts";
 import { type Api, appApi, noApi } from "./api.ts";
+import { appUi, noUi, type Ui, type UiAsk, type UiShown } from "./ui.ts";
+import "./ui/croft-ui-ask.ts";
 import { emptyStatus, type StatusData } from "./status-bar/model.ts";
 import "./status-bar/croft-status-bar.ts";
 import { appSidecars, type RecoveryAction, type Sidecars } from "./sidecars.ts";
@@ -226,6 +228,13 @@ export class CroftApp extends LitElement {
   @state() private statusBarShown = true;
   /** Questions waiting for an answer; the first is on screen. */
   @state() private asks: readonly PermissionAsk[] = [];
+  private ui: Ui = noUi;
+  @state() private uiAsks: readonly UiAsk[] = [];
+  @state() private fullScreen = false;
+  /** Jobs the API runs and progress items sprouts show, which the status bar lists together. */
+  private apiJobs: StatusData["jobs"] = [];
+  private readonly progress = new Map<string, StatusData["jobs"][number]>();
+  private readonly statusItems = new Map<string, StatusData["items"][number]>();
   /** The sprout whose parts are being configured. */
   @state() private configuring: string | null = null;
   /** Bumped when sprouts change, for the Sprouts page. */
@@ -255,6 +264,11 @@ export class CroftApp extends LitElement {
   private projects: Projects = inApp ? appProjects : noProjects;
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === "Escape" && this.fullScreen) {
+      event.preventDefault();
+      void this.ui.exitFullScreen();
+      return;
+    }
     const shortcut = shortcutFor(event, this.chrome?.mac ?? false);
     if (shortcut && this.dockShortcut(shortcut)) {
       event.preventDefault();
@@ -357,6 +371,7 @@ export class CroftApp extends LitElement {
     }
     await this.watchSidecars();
     await this.watchApi();
+    await this.watchUi(chrome.label);
     this.chrome = chrome;
     await this.updateComplete;
     await this.notices.watch((toast) => {
@@ -461,19 +476,88 @@ export class CroftApp extends LitElement {
     for (const status of await this.sidecars.state()) this.stage?.sidecarChanged(status);
   }
 
+  /** The status bar lists API jobs, sprouts' progress items and their status items. */
+  private showStatus(): void {
+    this.status = {
+      ...this.status,
+      items: [...this.statusItems.values()],
+      jobs: [...this.apiJobs, ...this.progress.values()],
+    };
+  }
+
+  /** `ui` (L2-4e): toasts, badges, progress and status items arrive; questions wait for the user. */
+  private async watchUi(label: string): Promise<void> {
+    this.ui = inApp ? appUi(label) : noUi;
+    await this.ui.watch(
+      (ask) => {
+        if (ask.kind !== "fullScreen") {
+          this.uiAsks = [...this.uiAsks, ask];
+          return;
+        }
+        // The view must be the one on screen and in focus.
+        const here = this.stageAt;
+        const may =
+          ask.params.on === false
+            ? this.fullScreen
+            : here.field === ask.field && this.focused === ask.sprout && !document.hidden;
+        void this.ui.answer(ask.id, may ? {} : null);
+      },
+      (shown) => this.uiShown(shown),
+      (on) => {
+        this.fullScreen = on;
+      },
+    );
+  }
+
+  private uiShown({ field, sprout, kind, params }: UiShown): void {
+    const text = (key: string): string | undefined =>
+      typeof params[key] === "string" ? (params[key] as string) : undefined;
+    if (kind === "notify") {
+      const level = text("level") as "info" | "success" | "warning" | "error";
+      void this.notices.post(level, text("message") ?? "", text("title"));
+    } else if (kind === "badge") {
+      const count = typeof params.count === "number" ? params.count : undefined;
+      this.badges.set(sprout, {
+        ...(count === undefined ? {} : { count }),
+        ...(params.dot === true ? { dot: true } : {}),
+      });
+    } else if (kind === "progress") {
+      const key = `${field}\n${sprout}\n${text("id") ?? ""}`;
+      if (params.done === true) this.progress.delete(key);
+      else {
+        this.progress.set(key, {
+          id: key,
+          title: text("title") ?? "",
+          ...(typeof params.fraction === "number" ? { fraction: params.fraction } : {}),
+        });
+      }
+      this.showStatus();
+    } else {
+      const key = `${field}\n${sprout}\n${text("id") ?? ""}`;
+      if (params.hidden === true || !text("text")) this.statusItems.delete(key);
+      else {
+        const tooltip = text("tooltip");
+        this.statusItems.set(key, {
+          id: key,
+          text: text("text") ?? "",
+          ...(tooltip === undefined ? {} : { tooltip }),
+        });
+      }
+      this.showStatus();
+    }
+  }
+
   /** What the plugin API tells sprouts, and the jobs it runs, which the status bar shows. */
   private async watchApi(): Promise<void> {
     const showJobs = async (): Promise<void> => {
       const jobs = await this.api.running();
-      this.status = {
-        ...this.status,
-        jobs: jobs.map((job) => ({
-          id: job.token,
-          title: job.title,
-          cancellable: job.cancellable,
-          ...(job.fraction === null ? {} : { fraction: job.fraction }),
-        })),
-      };
+      this.apiJobs = jobs.map((job) => ({
+        id: job.token,
+        title: job.title,
+        cancellable: job.cancellable,
+        ...(job.fraction === null ? {} : { fraction: job.fraction }),
+      }));
+      this.showStatus();
     };
     await this.api.watch(
       ({ field, sprout, method, params, from }) => {
@@ -592,6 +676,31 @@ export class CroftApp extends LitElement {
         void this.permissions.answer(e.detail.id, e.detail.answer);
       }}
     ></croft-permission-prompt>`;
+  }
+
+  /** What a sprout asked the host to draw and wait on (L2-4e). */
+  private uiPrompt() {
+    const [ask] = this.uiAsks;
+    if (!ask) return nothing;
+    return html`<croft-ui-ask
+      .ask=${ask}
+      @croft-ui-answer=${(e: CustomEvent<{ id: number; answer: unknown }>) => {
+        this.uiAsks = this.uiAsks.filter((a) => a.id !== e.detail.id);
+        void this.ui.answer(e.detail.id, e.detail.answer);
+      }}
+    ></croft-ui-ask>`;
+  }
+
+  /** The way out of full screen, drawn by the host, never by the view. */
+  private fullScreenHint() {
+    if (!this.fullScreen) return nothing;
+    return html`<button
+      type="button"
+      style="position:fixed;top:8px;left:50%;translate:-50% 0;z-index:2000;padding:4px 12px;border-radius:12px;border:0;font:inherit;font-size:12px;opacity:0.85;cursor:pointer"
+      @click=${() => void this.ui.exitFullScreen()}
+    >
+      Esc to exit full screen
+    </button>`;
   }
 
   /** H15: installing into the field on screen is a dialog over it, not a page. */
@@ -955,7 +1064,7 @@ export class CroftApp extends LitElement {
         ></croft-title-bar>
         <div class="body">${this.body()}</div>
         ${this.dockView()}
-        ${this.uninstallDialog()} ${this.installDialog()} ${this.configureDialog()} ${this.permissionPrompt()}
+        ${this.uninstallDialog()} ${this.installDialog()} ${this.configureDialog()} ${this.permissionPrompt()} ${this.uiPrompt()} ${this.fullScreenHint()}
         ${
           this.statusBarShown
             ? html`<croft-status-bar
