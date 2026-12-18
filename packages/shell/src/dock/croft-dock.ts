@@ -47,15 +47,14 @@ export class CroftDock extends LitElement {
       width: 52px;
       padding: 6px 0;
       background: var(--camo-color-surface-container);
-      /* The file tree has the same color: the line keeps the two apart. */
-      border-right: 1px solid var(--camo-color-outline-variant);
+      border-radius: var(--croft-panel-radius, 10px);
     }
     :host([floating]) nav {
       position: fixed;
       z-index: 20;
       max-height: calc(100vh - 16px);
       border: 1px solid var(--camo-color-outline);
-      border-radius: 14px;
+      border-radius: var(--croft-panel-radius, 10px);
       box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
       transition: opacity 120ms, translate 120ms;
     }

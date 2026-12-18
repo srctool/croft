@@ -49,7 +49,7 @@ export class CroftProjectChips extends LitElement {
       background: color-mix(in srgb, var(--camo-color-on-surface) 8%, transparent);
     }
     .chip[data-active] {
-      background: var(--camo-color-surface-container-low);
+      background: var(--camo-color-surface-container-high);
       color: var(--camo-color-on-surface);
     }
     /* The curves where the active tab meets the strip. */
@@ -66,7 +66,7 @@ export class CroftProjectChips extends LitElement {
       background: radial-gradient(
         circle at 0 0,
         transparent 8px,
-        var(--camo-color-surface-container-low) 8.5px
+        var(--camo-color-surface-container-high) 8.5px
       );
     }
     .chip[data-active]::after {
@@ -74,7 +74,7 @@ export class CroftProjectChips extends LitElement {
       background: radial-gradient(
         circle at 100% 0,
         transparent 8px,
-        var(--camo-color-surface-container-low) 8.5px
+        var(--camo-color-surface-container-high) 8.5px
       );
     }
     .tab {

@@ -53,7 +53,7 @@ export class CroftTitleBar extends LitElement {
       position: absolute;
       inset: auto 0 0;
       height: 4px;
-      background: var(--camo-color-surface-container-low);
+      background: var(--camo-color-surface-container-high);
     }
     croft-project-chips {
       align-self: flex-end;

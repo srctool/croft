@@ -60,6 +60,7 @@ import { registerFileIcons } from "./file-tree/icons.ts";
 import { getLayout, type Layout } from "./layout.ts";
 import { Controller, keyOf } from "./lifecycle/controller.ts";
 import type { CroftStage } from "./lifecycle/croft-stage.ts";
+import type { StageArea } from "./lifecycle/divider.ts";
 import { appLifecycle, type Lifecycle } from "./lifecycle.ts";
 import "./lifecycle/croft-stage.ts";
 import { appNotices, type Notices } from "./notices.ts";
@@ -88,15 +89,20 @@ const SIDE = { width: 240, min: 160, max: 480 };
 const inApp = "__TAURI_INTERNALS__" in window;
 /** The pinned dock's width (px), which the file tree and workbench don't have. */
 const DOCK_WIDTH = { collapsed: 52, expanded: 180 };
+/** `--croft-panel-gap` and the tree's divider, which the width arithmetic counts (px). */
+const PANEL_GAP = 6;
 /** How long closing a window waits for sprouts to hand over their state. */
 const CLOSE_WAIT_MS = 3000;
-/** `?first` shows a browser the first start; `?empty` a field with no sprouts. */
+/** `?first` shows a browser the first start; `?empty` a field with no sprouts, `?areas` side and bottom views. */
 const flags = new URLSearchParams(location.search);
 
 @customElement("croft-app")
 export class CroftApp extends LitElement {
   static override styles = css`
     .window {
+      /* Panels (UI Specification): inherited by every component inside. */
+      --croft-panel-radius: 10px;
+      --croft-panel-gap: 6px;
       display: flex;
       flex-direction: column;
       height: 100vh;
@@ -105,14 +111,29 @@ export class CroftApp extends LitElement {
       font-family: system-ui, sans-serif;
       font-size: 13px;
     }
+    /* The frame: its color shows in the gap between the panels. */
     .body {
       flex: 1;
       display: flex;
+      gap: var(--croft-panel-gap);
+      padding: var(--croft-panel-gap);
       min-height: 0;
+      background: var(--camo-color-surface-container-high);
     }
     croft-file-tree {
       height: 100%;
+      overflow: hidden;
+      border-radius: var(--croft-panel-radius);
       background: var(--camo-color-surface-container-low);
+    }
+    /* The tree's divider is the gap itself; it lights up under the pointer. */
+    camo-pane::part(line) {
+      background: transparent;
+      border-radius: 3px;
+    }
+    camo-pane::part(line):hover,
+    camo-pane::part(line):active {
+      background: var(--camo-color-primary);
     }
     /* A workbench that hides the tree takes its space, divider included. */
     camo-split-pane[data-tree-hidden] > camo-pane:first-of-type {
@@ -137,6 +158,13 @@ export class CroftApp extends LitElement {
       display: grid;
       place-content: center;
       overflow: hidden;
+      border-radius: var(--croft-panel-radius);
+      background: var(--camo-color-surface);
+    }
+    /* A workbench and the settings draw their own panels. */
+    main[data-sprout],
+    main:has(croft-settings) {
+      background: transparent;
     }
     .welcome {
       display: flex;
@@ -170,6 +198,7 @@ export class CroftApp extends LitElement {
   @state() private projectsState: ProjectsState = { open: [], active: null, recent: [] };
   /** The file tree's share of the room beside the dock; 0 until the user has resized it. */
   @state() private sideSize = 0;
+  @state() private stageSizes: Record<StageArea, number | null> = { side: null, bottom: null };
   @state() private status: StatusData = emptyStatus;
   @state() private settingsPage: SettingsPage | null = null;
   @state() private version = "";
@@ -284,7 +313,10 @@ export class CroftApp extends LitElement {
           "srctool.sample-clock": { folder: "sample-clock", scope: "field" },
         },
         600,
-        (field, sprout) => installed[field]?.find((s) => s.id === sprout)?.parts ?? [],
+        (field, sprout) => [
+          ...(installed[field]?.find((s) => s.id === sprout)?.parts ?? []),
+          ...(flags.has("areas") ? ["history", "sync"] : []),
+        ],
       );
       const fakeDock = createFakeDock(installed);
       this.dockPort = fakeDock;
@@ -298,6 +330,7 @@ export class CroftApp extends LitElement {
     }
     this.flow = (await this.core.fieldsList()).length === 0 ? "first" : null;
     this.sideSize = (await this.layout.sideSize()) ?? 0;
+    this.stageSizes = await this.layout.stageSizes();
     const chrome = await getWindowChrome();
     this.version = (await this.core.appInfo()).version;
     this.notices = inApp ? appNotices(chrome.label) : createFakeNotices();
@@ -722,6 +755,11 @@ export class CroftApp extends LitElement {
       ?data-sprout=${this.showingSprout}
     >
       <croft-stage
+        .sizes=${this.stageSizes}
+        @croft-stage-resize=${(e: CustomEvent<{ area: StageArea; size: number }>) => {
+          this.stageSizes = { ...this.stageSizes, [e.detail.area]: e.detail.size };
+          void this.layout.setStageSize(e.detail.area, e.detail.size);
+        }}
         ?hidden=${!this.showingSprout}
         .calls=${this.calls}
         .activeProject=${this.projectsState.active}
@@ -777,6 +815,17 @@ export class CroftApp extends LitElement {
     </main>`;
   }
 
+  /** A sprout's frames would take the pointer from the tree's divider while it's dragged over them. */
+  private holdFrames(event: PointerEvent): void {
+    const on = event.composedPath()[0];
+    if (!(on instanceof Element) || !on.closest(".divider")) return;
+    const stage = this.stage;
+    stage?.toggleAttribute("data-resizing", true);
+    const release = () => stage?.removeAttribute("data-resizing");
+    window.addEventListener("pointerup", release, { once: true });
+    window.addEventListener("pointercancel", release, { once: true });
+  }
+
   /**
    * The file tree beside the workbench, once a project is open, with a divider to drag or move
    * with the arrow keys. The split stays when there's no tree to show: replacing it would remake
@@ -789,9 +838,13 @@ export class CroftApp extends LitElement {
       !project || this.treeMode === "hide" || (this.showingSprout && this.benchTree !== "show");
     const pinned = this.dock.items.length > 0 && !this.dock.prefs.floating;
     const dockWidth = DOCK_WIDTH[this.dock.prefs.expanded ? "expanded" : "collapsed"];
-    const size = this.sideSize || SIDE.width / (window.innerWidth - (pinned ? dockWidth : 0));
+    // The split is the window less the frame's padding, the dock and the gap after it.
+    const room = window.innerWidth - 2 * PANEL_GAP - (pinned ? dockWidth + PANEL_GAP : 0);
+    // A pane's width includes the divider after it.
+    const size = this.sideSize || (SIDE.width + PANEL_GAP) / room;
     return html`<camo-split-pane
       ?data-tree-hidden=${hidden}
+      @pointerdown=${(e: PointerEvent) => this.holdFrames(e)}
       @camo-resize=${(e: CustomEvent<{ fractions: number[] }>) => {
         this.sideSize = e.detail.fractions[0] ?? this.sideSize;
         void this.layout.setSideSize(this.sideSize);
@@ -799,8 +852,8 @@ export class CroftApp extends LitElement {
     >
       <camo-pane
         size=${size}
-        min-size=${SIDE.min}
-        max-size=${SIDE.max}
+        min-size=${SIDE.min + PANEL_GAP}
+        max-size=${SIDE.max + PANEL_GAP}
         label="Resize file tree"
       >
         ${

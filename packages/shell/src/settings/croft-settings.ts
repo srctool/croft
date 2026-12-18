@@ -19,6 +19,7 @@ export class CroftSettings extends LitElement {
   static override styles = css`
     :host {
       display: flex;
+      gap: var(--croft-panel-gap, 6px);
       min-height: 0;
       height: 100%;
     }
@@ -27,7 +28,8 @@ export class CroftSettings extends LitElement {
       width: 180px;
       overflow: auto;
       padding: 8px;
-      border-right: 1px solid var(--camo-color-outline-variant);
+      border-radius: var(--croft-panel-radius, 10px);
+      background: var(--camo-color-surface-container-low);
     }
     h2 {
       margin: 12px 8px 4px;
@@ -57,6 +59,8 @@ export class CroftSettings extends LitElement {
       min-width: 0;
       overflow: auto;
       padding: 16px 24px 32px;
+      border-radius: var(--croft-panel-radius, 10px);
+      background: var(--camo-color-surface);
     }
     header {
       display: flex;

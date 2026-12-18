@@ -105,6 +105,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             projects_cmd::projects_save_tree_state,
             layout_cmd::layout_side_size,
             layout_cmd::layout_set_side_size,
+            layout_cmd::layout_stage_sizes,
+            layout_cmd::layout_set_stage_size,
             notifications_cmd::notifications_list,
             notifications_cmd::notifications_post,
             notifications_cmd::notifications_dismiss,
