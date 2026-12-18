@@ -58,7 +58,7 @@ CI run 50176812090 on srctool/croft#130 (GitHub-hosted runners, optimized build)
 
 Pulling bytes over RPC plays and seeks on WebKitGTK, through `blob:` and through Media Source. Neither gives what Range gave: `blob:` needs the whole file in memory, and Media Source needs fragmented media. **A large ordinary MP4 can't be played with seeking on Linux** unless something remuxes it.
 
-### Replacement for ADR-65 (chosen by the user 2026-12-18; not yet in the design notes)
+### Replacement for ADR-65 (chosen by the user 2026-12-18; ADR-70 in the design notes)
 
 - **Sidecar streams are pulled, on every OS:** `streams.read { streamId, maxBytes }` → `{ data, done }`. The reply waits until there is data; the host's buffer per stream stays bounded and `streams.write` waits when it is full. `streams.url` is not added.
 - **File media:** `fs.streamUrl` keeps the Range URL on macOS and Windows. On Linux the SDK's helper pulls instead: `blob:` up to a size limit (to be measured), Media Source for fragmented media, and an error that says why for anything else. This needs a way to pull a file (a stream opened on a URI, with an `offset`), to be designed in `croft-protocol`.

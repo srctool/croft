@@ -82,7 +82,7 @@ The host's requirements, numbered so code and tests can point at them. Design is
 | FR-46 | Keymap: every command bindable per field on a preset; switchers; scopes; conflict detection (ADR-50). |
 | FR-47 | App menu: host menus plus the focused sprout's menu and sections; native on macOS, ≡ and Alt on Windows and Linux (ADR-51). |
 | FR-48 | Companion area and rail; integrations decide where companions show (ADR-52–54). |
-| FR-49 | PTYs for terminals; jobs with progress and cancel; binary streams for sidecars (video, thumbnails); per-sprout file streaming URLs with range support. |
+| FR-49 | PTYs for terminals; jobs with progress and cancel; binary streams for sidecars (video, thumbnails); per-sprout file streaming URLs with range support (on Linux, media elements pull the file instead, and a large ordinary MP4 can't seek, ADR-70). |
 
 ### Distribution, sharing and OS (L8–L9)
 
