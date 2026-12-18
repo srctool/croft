@@ -24,6 +24,7 @@ mod fs;
 mod http;
 mod jobs;
 mod live;
+mod openers;
 mod process;
 mod projects;
 mod secrets;
@@ -47,6 +48,7 @@ use crate::sprouts::Sprouts;
 pub use ask::Asker;
 pub use desktop::{Desktop, OsDesktop};
 pub use jobs::Job;
+pub use openers::{Handoff, Picker};
 pub use secrets::{Keychain, MemoryVault, StoreError, Vault};
 
 /// What a cache may grow to before the oldest files go (`storage`, FR-40).
@@ -150,6 +152,9 @@ pub(crate) struct State {
     pub next_watch: u64,
     /// The URLs `fs.streamUrl` handed out, by token.
     pub tokens: BTreeMap<String, fs::StreamToken>,
+    /// What a hand-off gave each sprout, by `(field, sprout)`: the addresses and whether it may
+    /// write them (ADR-67). Gone when the sprout is turned off or uninstalled.
+    pub handed: BTreeMap<(String, String), BTreeMap<String, bool>>,
     /// Open `streams`, by id.
     pub streams: BTreeMap<String, streams::Stream>,
     pub next_stream: u64,
@@ -168,6 +173,8 @@ pub struct Api {
     pub(crate) cache_cap: u64,
     runner: Mutex<Option<Arc<dyn Runner>>>,
     asker: Mutex<Option<Arc<dyn Asker>>>,
+    handoff: Mutex<Option<Arc<dyn Handoff>>>,
+    picker: Mutex<Option<Arc<dyn Picker>>>,
     vault: Mutex<Arc<dyn Vault>>,
     /// Programs, terminals and requests in flight.
     live: Arc<Mutex<live::Live>>,
@@ -188,6 +195,8 @@ impl Api {
             cache_cap: CACHE_CAP,
             runner: Mutex::new(None),
             asker: Mutex::new(None),
+            handoff: Mutex::new(None),
+            picker: Mutex::new(None),
             vault: Mutex::new(Arc::new(Keychain)),
             live: Arc::default(),
             desktop: Mutex::new(Arc::new(OsDesktop)),
@@ -245,6 +254,7 @@ impl Api {
     /// Forgets everything a sprout left in a field: its commands, topics and jobs. The host
     /// calls it when the sprout is turned off, uninstalled or its sidecar is gone.
     pub fn forget(&self, field: &str, sprout: &str) {
+        self.openers_forget(field, sprout);
         {
             // What the sprout started stops with it.
             let mut live = self.live();
@@ -394,6 +404,7 @@ impl Api {
             "terminal" => self.terminal(origin, &permissions, method, params),
             "http" => self.http(origin, &permissions, method, params, request_id),
             "secrets" => self.secrets(origin, &permissions, method, params),
+            "openers" => self.openers(origin, &permissions, params),
             _ => Err(not_served(method)),
         };
         if result
@@ -465,6 +476,7 @@ const SERVED: &[&str] = &[
     "jobs.start",
     "jobs.update",
     "jobs.finish",
+    "openers.open",
 ];
 
 /// A project as the schema's `Project` has it.

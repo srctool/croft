@@ -55,6 +55,7 @@ import {
 import type { RunningSprout, SettingsPage } from "./settings/model.ts";
 import "./permissions/croft-permission-prompt.ts";
 import { type Api, appApi, noApi } from "./api.ts";
+import { appOpeners, noOpeners, type Openers } from "./openers.ts";
 import { emptyStatus, type StatusData } from "./status-bar/model.ts";
 import "./status-bar/croft-status-bar.ts";
 import { appSidecars, type RecoveryAction, type Sidecars } from "./sidecars.ts";
@@ -226,6 +227,7 @@ export class CroftApp extends LitElement {
   @state() private statusBarShown = true;
   /** Questions waiting for an answer; the first is on screen. */
   @state() private asks: readonly PermissionAsk[] = [];
+  private openers: Openers = noOpeners;
   /** The sprout whose parts are being configured. */
   @state() private configuring: string | null = null;
   /** Bumped when sprouts change, for the Sprouts page. */
@@ -357,6 +359,7 @@ export class CroftApp extends LitElement {
     }
     await this.watchSidecars();
     await this.watchApi();
+    await this.watchOpeners(chrome.label);
     this.chrome = chrome;
     await this.updateComplete;
     await this.notices.watch((toast) => {
@@ -459,6 +462,30 @@ export class CroftApp extends LitElement {
     );
     // A window that opens late still shows a helper that is already down.
     for (const status of await this.sidecars.state()) this.stage?.sidecarChanged(status);
+  }
+
+  /** `openers.open` ends here: the chosen sprout is shown and handed the resource (ADR-67). */
+  private async watchOpeners(label: string): Promise<void> {
+    this.openers = inApp ? appOpeners(label) : noOpeners;
+    await this.openers.watch((handoff) => {
+      void (async () => {
+        let handled = false;
+        try {
+          if (
+            handoff.field === this.field?.id &&
+            this.dock.items.some((i) => i.id === handoff.sprout)
+          ) {
+            this.focusSprout(handoff.sprout);
+            handled =
+              (await this.stage?.handle(handoff.field, handoff.sprout, handoff.params)) ?? false;
+          }
+        } catch (error) {
+          console.error("croft: couldn't hand a resource to a sprout", error);
+        }
+        if (!handled) void this.notices.post("warning", "That sprout couldn’t open the file.");
+        await this.openers.answer(handoff.id, handled);
+      })();
+    });
   }
 
   /** What the plugin API tells sprouts, and the jobs it runs, which the status bar shows. */
