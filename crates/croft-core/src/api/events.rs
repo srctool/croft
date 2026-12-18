@@ -8,8 +8,8 @@
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use super::CallError;
 use super::{Api, Notice, Origin, denied, invalid, text};
-use crate::standin::CallError;
 use croft_protocol::generated as types;
 
 /// The host's topics, from the schema.

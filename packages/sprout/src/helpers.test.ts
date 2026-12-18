@@ -6,12 +6,14 @@ import { test } from "node:test";
 import {
   callSidecar,
   clipboard,
+  MediaError,
+  mediaUrl,
   onFullScreenChanged,
   readStream,
   readStreamBytes,
   setFullScreen,
 } from "./helpers.js";
-import { RpcPeer } from "./rpc.js";
+import { RpcError, RpcPeer } from "./rpc.js";
 import { messagePortTransport } from "./transports.js";
 
 function pair() {
@@ -50,27 +52,60 @@ test("FR-40 callSidecar wraps the method and params in sidecar.call and types th
   close();
 });
 
-test("FR-40 readStream asks streams.url and yields the body's chunks", async () => {
+test("FR-49 readStream pulls with streams.read until the stream is done", async () => {
   const { view, host, close } = pair();
-  host.handle("streams.url", (params) => ({ url: `sprout://a/.croft/stream/${params.streamId}` }));
-  const body = new ReadableStream<Uint8Array>({
-    start(controller) {
-      controller.enqueue(new Uint8Array([1, 2]));
-      controller.enqueue(new Uint8Array([3]));
-      controller.close();
-    },
+  const pieces = [
+    { data: "AQI=", done: false },
+    { data: "", done: false },
+    { data: "Aw==", done: true },
+  ];
+  const asked: unknown[] = [];
+  host.handle("streams.read", (params: unknown) => {
+    asked.push(params);
+    return pieces.shift();
   });
-  const fetched: string[] = [];
-  const fake = (async (url: string) => {
-    fetched.push(url);
-    return new Response(body);
-  }) as unknown as typeof fetch;
   const chunks: number[][] = [];
-  for await (const chunk of readStream(view, "s1", { fetch: fake })) chunks.push([...chunk]);
+  for await (const chunk of readStream(view, "s1", { maxBytes: 2 })) chunks.push([...chunk]);
   assert.deepEqual(chunks, [[1, 2], [3]]);
-  assert.deepEqual(fetched, ["sprout://a/.croft/stream/s1"]);
-  const again = (async () => new Response(new Uint8Array([9, 8, 7]))) as unknown as typeof fetch;
-  assert.deepEqual([...(await readStreamBytes(view, "s2", { fetch: again }))], [9, 8, 7]);
+  assert.deepEqual(asked, Array(3).fill({ streamId: "s1", maxBytes: 2 }));
+  pieces.push({ data: "CQgH", done: true });
+  assert.deepEqual([...(await readStreamBytes(view, "s2"))], [9, 8, 7]);
+  close();
+});
+
+test("FR-49 mediaUrl returns the Range URL where the host serves it", async () => {
+  const { view, host, close } = pair();
+  host.handle("fs.streamUrl", () => ({ url: "sprout://a/.croft/stream/t1" }));
+  const media = await mediaUrl(view, "croft://local/p/clip.mp4");
+  assert.equal(media.url, "sprout://a/.croft/stream/t1");
+  close();
+});
+
+test("FR-49 mediaUrl pulls the file into a blob where the host says -32004, up to the limit", async () => {
+  const { view, host, close } = pair();
+  host.handle("fs.streamUrl", () => {
+    throw new RpcError(-32004, "Not available here");
+  });
+  host.handle("fs.stat", () => ({ kind: "file", size: 3 }));
+  host.handle("streams.open", (params) => {
+    assert.equal(params.uri, "croft://local/p/clip.mp4");
+    return { streamId: "f1" };
+  });
+  host.handle("streams.read", () => ({ data: "AQID", done: true }));
+  let closed = 0;
+  host.handle("streams.close", () => {
+    closed += 1;
+    return null;
+  });
+  const media = await mediaUrl(view, "croft://local/p/clip.mp4");
+  assert.match(media.url, /^blob:/);
+  media.release();
+  assert.equal(closed, 1);
+  // A file over the limit says why instead of failing quietly.
+  await assert.rejects(
+    mediaUrl(view, "croft://local/p/clip.mp4", { limit: 2 }),
+    (error: Error) => error instanceof MediaError && /can't seek/.test(error.message),
+  );
   close();
 });
 

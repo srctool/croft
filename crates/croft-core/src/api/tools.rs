@@ -7,9 +7,9 @@
 
 use serde_json::{Value, json};
 
+use super::CallError;
 use super::{Api, Endpoint, Origin, fail, invalid, text};
 use crate::paths::check_id;
-use crate::standin::CallError;
 
 impl Api {
     pub(super) fn tools(&self, origin: &Origin<'_>, params: &Value) -> Result<Value, CallError> {

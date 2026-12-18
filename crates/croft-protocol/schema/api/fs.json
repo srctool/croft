@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://croft.srctool.dev/schema/api/v0/fs.json",
   "title": "fs",
-  "description": "Files by URI, scoped by permissions. delete moves to the trash. watch reports through the fs.changed and fs.rescan notifications. streamUrl returns a URL on the sprout's own origin and supports ranges (ADR-65). localPath gives a sidecar an OS path (ADR-64); reveal shows a file in Finder or File Explorer (ADR-67).",
+  "description": "Files by URI, scoped by permissions. delete moves to the trash. watch reports through the fs.changed and fs.rescan notifications. streamUrl returns a URL on the sprout's own origin that supports ranges, for a media element on macOS and Windows; on Linux it answers -32004 and the SDK's media helper pulls the file with streams (ADR-70). localPath gives a sidecar an OS path (ADR-64); reveal shows a file in Finder or File Explorer (ADR-67).",
   "x-methods": {
     "fs.read": { "kind": "request", "direction": "sprout-to-host", "params": "FsReadParams", "result": "FsReadResult" },
     "fs.write": { "kind": "request", "direction": "sprout-to-host", "params": "FsWriteParams", "result": "Null" },
@@ -107,7 +107,7 @@
     "FsStreamUrlResult": {
       "type": "object",
       "required": ["url"],
-      "properties": { "url": { "description": "A URL on the sprout's own origin (sprout://<id>/.croft/stream/<token>) for a media element or fetch; supports Range requests. The token is unguessable, tied to the sprout and expires.", "type": "string" } }
+      "properties": { "url": { "description": "A URL on the sprout's own origin (sprout://<id>/.croft/stream/<token>) for a media element; supports Range requests. The token is unguessable, tied to the sprout and to this one file, and expires.", "type": "string" } }
     },
     "FsLocalPathResult": {
       "description": "For sidecars only: a view that calls fs.localPath gets -32000. Needs the fs.direct permission. The path is on the sidecar's own device; a URI that names another device gets -32004 (ADR-64).",

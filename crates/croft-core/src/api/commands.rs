@@ -7,10 +7,10 @@
 
 use serde_json::Value;
 
+use super::CallError;
 use super::{Api, Notice, Origin, denied, fail, invalid, missing, text};
 use crate::commands::HOST_COMMANDS;
 use crate::sprouts::Sprouts;
-use crate::standin::CallError;
 
 /// `owner.area.verb`, as the manifest's pattern has it: two or more dotted names.
 fn is_command_id(id: &str) -> bool {
