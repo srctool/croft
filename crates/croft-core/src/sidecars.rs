@@ -41,12 +41,11 @@ use tokio::time::Instant;
 use tokio_util::codec::FramedRead;
 
 use crate::address::LOCAL;
-use crate::broker::Broker;
+use crate::api::{Api, Endpoint, Origin};
 use crate::installer::current_target;
 use crate::paths::Paths;
 use crate::projects::Project;
 use crate::sprouts::Sprouts;
-use crate::standin::Caller;
 
 /// The log is rotated once, at this size.
 const LOG_LIMIT: u64 = 1024 * 1024;
@@ -165,23 +164,20 @@ pub trait Host: Send + Sync + 'static {
 
 type ProjectOf = Box<dyn Fn(&Key) -> Option<Project> + Send + Sync>;
 
-/// The host's API for a sidecar today: the L1 stand-in, which checks every call with the broker.
-/// `project` says which project a sidecar is working in.
+/// The host's API for a sidecar: the plugin API router, so a sidecar's call is checked like a
+/// view's (ADR-6). `project` says which project a sidecar is working in.
 pub struct BrokeredHost {
-    paths: Paths,
-    broker: Arc<Broker>,
+    api: Arc<Api>,
     project: ProjectOf,
 }
 
 impl BrokeredHost {
     pub fn new(
-        paths: Paths,
-        broker: Arc<Broker>,
+        api: Arc<Api>,
         project: impl Fn(&Key) -> Option<Project> + Send + Sync + 'static,
     ) -> Self {
         Self {
-            paths,
-            broker,
+            api,
             project: Box::new(project),
         }
     }
@@ -190,21 +186,23 @@ impl BrokeredHost {
 impl Host for BrokeredHost {
     fn call<'a>(&'a self, from: &'a Key, method: &'a str, params: Value) -> Pending<'a, Reply> {
         Box::pin(async move {
-            let paths = self.paths.clone();
-            let broker = Arc::clone(&self.broker);
+            let api = Arc::clone(&self.api);
             let project = (self.project)(from);
             let (key, method) = (from.clone(), method.to_owned());
             // File calls block; keep them off the task that reads the sidecar's pipe.
             tokio::task::spawn_blocking(move || {
-                let sprouts = Sprouts::new(paths);
-                Caller {
-                    sprouts: &sprouts,
-                    field: &key.field,
-                    sprout: &key.sprout,
-                    project: project.as_ref(),
-                    broker: &broker,
-                }
-                .call(&method, &params)
+                let open: Vec<Project> = project.iter().cloned().collect();
+                api.call(
+                    &Origin {
+                        field: &key.field,
+                        sprout: &key.sprout,
+                        endpoint: Endpoint::Sidecar,
+                        project: project.as_ref(),
+                        open: &open,
+                    },
+                    &method,
+                    &params,
+                )
                 .map_err(|e| {
                     RpcError::with_message(ErrorCode::from_code(i64::from(e.code)), e.message)
                         .with_data_code(e.detail, None)

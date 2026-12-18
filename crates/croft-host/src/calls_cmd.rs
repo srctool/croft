@@ -2,19 +2,17 @@
 // Copyright (C) 2026 Croft contributors
 
 //! A sprout view's call, as the shell's bridge forwards it. The bridge decides which sprout it
-//! came from; this finds the window's project and asks `croft_core::standin`, which checks each
+//! came from; this finds the window's projects and asks `croft_core::api`, which checks each
 //! call with the permission broker. `sidecar.call` goes to the sprout's own sidecar instead
 //! (`sidecar_cmd`).
 
-use croft_core::sprouts::Sprouts;
-use croft_core::standin::Caller;
+use croft_core::api::{Endpoint, Origin};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{State, Window};
 
-use crate::broker_cmd::BrokerState;
+use crate::api_cmd::ApiState;
 use crate::fields_cmd::CommandError;
-use crate::install_cmd::InstallState;
 use crate::projects_cmd::ProjectsState;
 use crate::sidecar_cmd::SidecarState;
 
@@ -40,9 +38,8 @@ pub struct CallReplyDto {
 #[allow(clippy::too_many_arguments)]
 pub async fn sprout_call(
     window: Window,
-    install: State<'_, InstallState>,
     projects: State<'_, ProjectsState>,
-    broker: State<'_, BrokerState>,
+    api: State<'_, ApiState>,
     sidecars: State<'_, SidecarState>,
     field: String,
     project: Option<String>,
@@ -75,15 +72,19 @@ pub async fn sprout_call(
             },
         });
     }
-    let sprouts = Sprouts::new(install.0.clone());
-    let caller = Caller {
-        sprouts: &sprouts,
-        field: &field,
-        sprout: &sprout,
-        project: open.as_ref(),
-        broker: &broker.broker,
-    };
-    Ok(match caller.call(&method, &params) {
+    let open_projects = projects.open_in(window.label(), &field)?;
+    let result = api.api.call(
+        &Origin {
+            field: &field,
+            sprout: &sprout,
+            endpoint: Endpoint::View,
+            project: open.as_ref(),
+            open: &open_projects,
+        },
+        &method,
+        &params,
+    );
+    Ok(match result {
         Ok(value) => CallReplyDto {
             result: Some(value.to_string()),
             error: None,

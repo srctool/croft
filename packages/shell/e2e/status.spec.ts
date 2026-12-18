@@ -77,3 +77,19 @@ test("NFR-8 axe finds nothing new with the notification center open", async ({ p
   );
   expect(found).toEqual([]);
 });
+
+test("FR-8 the status bar is shown, and Settings › General hides it and brings it back", async ({
+  page,
+}) => {
+  await page.goto("/?platform=mac");
+  const bar = page.locator("croft-status-bar");
+  await expect(bar).toBeVisible();
+  await page.keyboard.press("Meta+Comma");
+  const settings = page.locator("croft-settings");
+  await settings.getByRole("button", { name: "General", exact: true }).click();
+  const show = settings.getByRole("checkbox", { name: "Show the status bar" });
+  await show.uncheck();
+  await expect(bar).toHaveCount(0);
+  await show.check();
+  await expect(bar).toBeVisible();
+});

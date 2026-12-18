@@ -124,6 +124,29 @@ pub fn layout_set_side_size(state: State<'_, LayoutState>, size: f64) -> Result<
     settings.set(&Scope::Croft, SIDE_KEY, value).map_err(error)
 }
 
+const STATUS_BAR_KEY: &str = "layout.status_bar";
+
+/// Whether the status bar is shown; it is until the user turns it off.
+#[tauri::command]
+#[specta::specta]
+pub fn layout_status_bar(state: State<'_, LayoutState>) -> Result<bool, CommandError> {
+    let settings = state.0.lock().map_err(|_| CommandError::state())?;
+    let value = settings.get(&Scope::Croft, STATUS_BAR_KEY).map_err(error)?;
+    Ok(!matches!(value, Some(SettingValue::Bool(false))))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn layout_set_status_bar(
+    state: State<'_, LayoutState>,
+    shown: bool,
+) -> Result<(), CommandError> {
+    let settings = state.0.lock().map_err(|_| CommandError::state())?;
+    settings
+        .set(&Scope::Croft, STATUS_BAR_KEY, SettingValue::Bool(shown))
+        .map_err(error)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

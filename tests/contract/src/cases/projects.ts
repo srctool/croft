@@ -23,4 +23,40 @@ export const projects: Case[] = [
       await fails("projects.roots", { projectId: "other" }, -32002);
     },
   },
+  {
+    name: "FR-40 the open projects are listed with no OS path",
+    async run({ call, project }) {
+      const { projects } = await call<{ projects: Array<{ id: string; name: string }> }>(
+        "projects.list",
+      );
+      assert.deepEqual(
+        projects.map(({ id, name }) => ({ id, name })),
+        [{ id: project.id, name: project.name }],
+      );
+    },
+  },
+  {
+    name: "FR-40 a selection stays inside its project and is read back",
+    async run({ call, fails, project, uri }) {
+      const empty = await call<{ selection: { uris: string[] } }>("projects.selection");
+      assert.deepEqual(empty.selection.uris, []);
+      const selection = { projectId: project.id, uris: [uri("notes/a.md")] };
+      await call("projects.setSelection", { selection });
+      assert.deepEqual(await call("projects.selection"), { selection });
+      await fails(
+        "projects.setSelection",
+        { selection: { uris: ["croft://local/other/a.md"] } },
+        -32602,
+      );
+    },
+  },
+  {
+    name: "FR-40 a kind is added to an open project only",
+    async run({ call, fails, project }) {
+      await call("projects.addKind", { projectId: project.id, kind: "rust" });
+      const { project: active } = await call<{ project: { kinds?: string[] } }>("projects.active");
+      assert.ok(active.kinds?.includes("rust"));
+      await fails("projects.addKind", { projectId: "other", kind: "rust" }, -32002);
+    },
+  },
 ];
