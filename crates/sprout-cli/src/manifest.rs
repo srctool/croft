@@ -30,6 +30,9 @@ pub enum ManifestError {
 pub struct View {
     pub id: String,
     pub entry: String,
+    /// `side`, `main` or `bottom`, when the manifest says (the fake host's `workbench.setSide`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub area: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -123,6 +126,7 @@ impl DevManifest {
                 Some(View {
                     id: view.get("id")?.as_str()?.to_owned(),
                     entry: view.get("entry")?.as_str()?.to_owned(),
+                    area: view.get("area").and_then(Value::as_str).map(str::to_owned),
                 })
             })
             .collect();
@@ -280,7 +284,8 @@ entry = "views/index.html"
             manifest.views,
             [View {
                 id: "list".into(),
-                entry: "views/index.html".into()
+                entry: "views/index.html".into(),
+                area: None,
             }]
         );
         assert!(manifest.sidecar);

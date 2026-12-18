@@ -4427,6 +4427,16 @@ impl<'de> ::serde::Deserialize<'de> for WorkbenchSetLayoutParamsLayoutId {
             })
     }
 }
+///`WorkbenchSetSideParams`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct WorkbenchSetSideParams {
+    pub open: bool,
+}
+///`WorkbenchSetSideResult`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct WorkbenchSetSideResult {
+    pub open: bool,
+}
 /// Error types.
 pub mod error {
     /// Error from a `TryFrom` or `FromStr` implementation.
@@ -5149,6 +5159,13 @@ pub const METHODS: &[MethodInfo] = &[
         direction: Direction::SproutToHost,
         params: Some("WorkbenchSetLayoutParams"),
         result: Some("Null"),
+    },
+    MethodInfo {
+        name: "workbench.setSide",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("WorkbenchSetSideParams"),
+        result: Some("WorkbenchSetSideResult"),
     },
 ];
 /// The host's own event topics and their payload types.
