@@ -51,20 +51,20 @@ CI run 50176812090 on srctool/croft#130 (GitHub-hosted runners, optimized build)
 | `streams.read`, 32 MiB | 68 MiB/s | 41 MiB/s | 32–232 MiB/s |
 
 - **Media Source attach.** WebKit refuses a `MediaSource` given as a `blob:` URL inside the sandboxed frame (opaque origin) and accepts `video.srcObject`. Chromium takes the URL. A helper has to try both.
-- **macOS repeats.** 3 of 5 back-to-back local runs had one `timeout waiting for seeked`, in `blob:` (three times) or Range (once). The slow runs were also slow in `streams.read`, so a throttled window is the likely cause; not proven. CI's macOS result was still queued when this was written.
+- **macOS repeats.** 3 of 5 back-to-back local runs hit `timeout waiting for seeked`, in `blob:` (three times) and Range (once). The slow runs were also slow in `streams.read`, so a throttled window is the likely cause; not proven. The first CI run on macOS passed both Media Source cases and failed `blob:` and Range with "asked 3 s, shown 17.9 s": a paused video sent no frame after the old one. The frame check now plays until one arrives (`ui/view.js`).
 - **Not tested.** A file too large to hold in memory; sound (the clip is video only); MKV or WebM; finding the fragment for a given time in a real file.
 
 ### Verdict
 
 Pulling bytes over RPC plays and seeks on WebKitGTK, through `blob:` and through Media Source. Neither gives what Range gave: `blob:` needs the whole file in memory, and Media Source needs fragmented media. **A large ordinary MP4 can't be played with seeking on Linux** unless something remuxes it.
 
-### Proposed replacement for ADR-65 (not accepted; for the author's notes)
+### Replacement for ADR-65 (chosen by the user 2026-12-18; not yet in the design notes)
 
 - **Sidecar streams are pulled, on every OS:** `streams.read { streamId, maxBytes }` → `{ data, done }`. The reply waits until there is data; the host's buffer per stream stays bounded and `streams.write` waits when it is full. `streams.url` is not added.
 - **File media:** `fs.streamUrl` keeps the Range URL on macOS and Windows. On Linux the SDK's helper pulls instead: `blob:` up to a size limit (to be measured), Media Source for fragmented media, and an error that says why for anything else. This needs a way to pull a file (a stream opened on a URI, with an `offset`), to be designed in `croft-protocol`.
 - **Never loopback,** as before. A binary frame on the sidecar's stdio stays "later".
 
-The other choice is to pull on every OS and drop Range: one path to build and test, but no OS could then seek a large ordinary MP4.
+Not chosen: pull on every OS and drop Range, one path to build and test, but no OS could then seek a large ordinary MP4.
 
 Also for the decision: the CSP sends `connect-src 'none'` (`croft_core::serve::CSP`), so a view likely can't `fetch` a `sprout://` URL as ADR-65 describes; not tested here. `streams.read` doesn't need it.
 
