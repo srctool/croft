@@ -26,89 +26,124 @@ export function neighbour(
   return ids[(at + step + ids.length) % ids.length] ?? null;
 }
 
-/** Where a dragged item lands: after every item whose middle is before the pointer. */
-export function dropIndex(middles: readonly number[], y: number, from: number): number {
-  return middles.filter((middle, i) => i !== from && middle < y).length;
+/** The tile nearest the pointer: where a dragged tile lands in the picker's grid. */
+export function nearestIndex(
+  centers: readonly { readonly x: number; readonly y: number }[],
+  x: number,
+  y: number,
+): number {
+  let best = 0;
+  let distance = Number.POSITIVE_INFINITY;
+  centers.forEach((c, i) => {
+    const d = Math.hypot(c.x - x, c.y - y);
+    if (d < distance) {
+      best = i;
+      distance = d;
+    }
+  });
+  return best;
 }
 
-/** The window edge a floating dock returns from: the nearer one. */
-export function edgeFor(x: number): "left" | "right" {
-  return x < 0.5 ? "left" : "right";
+/** An arrow key in a grid of `count` tiles: 1 moves along a row, `columns` moves down. Wraps. */
+export function gridStep(at: number, step: number, count: number, columns: number): number {
+  if (Math.abs(step) === 1) return (at + step + count) % count;
+  const next = at + step;
+  if (next >= 0 && next < count) return next;
+  // Past the last row: the same column at the top, and the other way round.
+  const column = at % columns;
+  if (step > 0) return column;
+  const last = Math.floor((count - 1) / columns) * columns + column;
+  return last < count ? last : last - columns;
 }
 
-/** A bar's top left corner as fractions of the window, kept fully inside it. */
+/** Pixels a press moves before it is a drag and not a tap. */
+export const DRAG_THRESHOLD = 5;
+
+export function isDrag(dx: number, dy: number): boolean {
+  return Math.hypot(dx, dy) >= DRAG_THRESHOLD;
+}
+
+interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+
+/** A button's top left corner as fractions of the window, kept fully inside it. */
 export function clampPosition(
   x: number,
   y: number,
-  bar: { readonly width: number; readonly height: number },
-  window: { readonly width: number; readonly height: number },
+  bar: Size,
+  window: Size,
 ): { x: number; y: number } {
   const within = (value: number, size: number, room: number): number =>
     Math.max(0, Math.min(value, Math.max(0, 1 - size / room)));
   return { x: within(x, bar.width, window.width), y: within(y, bar.height, window.height) };
 }
 
-export type Hold = "pointer" | "focus" | "drag" | "menu";
-
 /**
- * When a floating dock with auto-hide is out of sight: it hides 2 s after the last thing holding
- * it open lets go, and comes back on anything that holds it or on `reveal`.
+ * Where a dropped button comes to rest: against the nearest edge, `margin` px in, at the same place
+ * along it. Dropped near two edges, it lands in the corner.
  */
-export class AutoHide {
-  hidden = false;
-  private enabled = false;
-  private readonly holds = new Set<Hold>();
-  private timer: ReturnType<typeof setTimeout> | undefined;
+export function snap(
+  x: number,
+  y: number,
+  bar: Size,
+  window: Size,
+  margin: number,
+): { x: number; y: number } {
+  const at = clampPosition(x, y, bar, window);
+  const left = at.x * window.width;
+  const top = at.y * window.height;
+  const gaps = [
+    ["left", left],
+    ["right", window.width - bar.width - left],
+    ["top", top],
+    ["bottom", window.height - bar.height - top],
+  ] as const;
+  const near = (side: string): boolean =>
+    (gaps.find(([s]) => s === side)?.[1] ?? Infinity) < bar.width;
+  const nearest = gaps.reduce((best, gap) => (gap[1] < best[1] ? gap : best));
+  const fraction = (px: number, room: number): number => px / room;
+  const farX = 1 - (bar.width + margin) / window.width;
+  const farY = 1 - (bar.height + margin) / window.height;
+  let out = { ...at };
+  // A corner: two edges are close, so both are used.
+  const sides = new Set<string>([nearest[0]]);
+  for (const [side] of gaps) if (near(side) && sidesAreAdjacent(nearest[0], side)) sides.add(side);
+  if (sides.has("left")) out.x = fraction(margin, window.width);
+  if (sides.has("right")) out.x = farX;
+  if (sides.has("top")) out.y = fraction(margin, window.height);
+  if (sides.has("bottom")) out.y = farY;
+  out = clampPosition(out.x, out.y, bar, window);
+  return out;
+}
 
-  constructor(
-    private readonly changed: (hidden: boolean) => void,
-    private readonly delay = HIDE_AFTER_MS,
-  ) {}
+function sidesAreAdjacent(a: string, b: string): boolean {
+  const horizontal = (side: string): boolean => side === "left" || side === "right";
+  return horizontal(a) !== horizontal(b);
+}
 
-  setEnabled(enabled: boolean): void {
-    if (enabled === this.enabled) return;
-    this.enabled = enabled;
-    if (!enabled) this.show();
-    this.wait();
-  }
+/** Which way the picker opens from a button at these window fractions: toward the room. */
+export function pickerSide(x: number, y: number): { below: boolean; right: boolean } {
+  return { below: y < 0.5, right: x >= 0.5 };
+}
 
-  hold(reason: Hold, on: boolean): void {
-    if (on) {
-      this.holds.add(reason);
-      this.show();
-      this.cancel();
-    } else if (this.holds.delete(reason)) {
-      this.wait();
-    }
-  }
+/** How far ahead of the release a throw is read, in ms: a flick carries the button on to a farther edge. */
+export const THROW_MS = 140;
 
-  reveal(): void {
-    this.show();
-    this.wait();
-  }
-
-  dispose(): void {
-    this.cancel();
-  }
-
-  private wait(): void {
-    this.cancel();
-    if (!this.enabled || this.hidden || this.holds.size > 0) return;
-    this.timer = setTimeout(() => this.set(true), this.delay);
-  }
-
-  private show(): void {
-    this.set(false);
-  }
-
-  private set(hidden: boolean): void {
-    if (hidden === this.hidden) return;
-    this.hidden = hidden;
-    this.changed(hidden);
-  }
-
-  private cancel(): void {
-    clearTimeout(this.timer);
-    this.timer = undefined;
-  }
+/** Where a button released at `x`, `y` (fractions) moving `vx`, `vy` px/ms is heading. */
+export function project(
+  x: number,
+  y: number,
+  vx: number,
+  vy: number,
+  bar: Size,
+  window: Size,
+): { x: number; y: number } {
+  return clampPosition(
+    x + (vx * THROW_MS) / window.width,
+    y + (vy * THROW_MS) / window.height,
+    bar,
+    window,
+  );
 }

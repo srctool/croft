@@ -9,6 +9,7 @@
 import { readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { fab, icon, openPicker, pickSprout } from "./picker.ts";
 
 const root = join(import.meta.dirname, "../../..");
 // Read from the core, so the test can't drift from what the app sends.
@@ -22,8 +23,6 @@ const types: Record<string, string> = {
   ".css": "text/css",
 };
 
-const icon = (page: Page, name: string) =>
-  page.getByRole("toolbar", { name: "Sprouts" }).getByRole("button", { name, exact: true });
 const view = (page: Page, sprout: string, id = 0) =>
   page.frameLocator(
     `croft-stage .instance[data-sprout="srctool.sample-${sprout}"] iframe >> nth=${id}`,
@@ -46,7 +45,7 @@ const open = async (page: Page, budget?: number) => {
     });
   });
   await page.goto("/?platform=mac&samples");
-  await expect(icon(page, "Notes")).toBeVisible();
+  await expect(fab(page)).toBeVisible();
   if (budget !== undefined) {
     await page.evaluate((mb) => {
       (window as unknown as { croftLifecycle: { budget: number } }).croftLifecycle.budget = mb;
@@ -55,18 +54,19 @@ const open = async (page: Page, budget?: number) => {
 };
 
 const notes = async (page: Page) => {
-  await icon(page, "Notes").click();
+  await pickSprout(page, "Notes");
   // The list is filled once the view has started and read the project.
   await expect(view(page, "notes").getByRole("button", { name: "welcome.md" })).toBeVisible();
 };
 
 const clock = async (page: Page) => {
-  await icon(page, "Clock").click();
+  await pickSprout(page, "Clock");
   await expect(view(page, "clock").getByRole("heading", { name: "Clock" })).toBeVisible();
 };
 
-test("Roadmap-L1 two samples have two dock icons", async ({ page }) => {
+test("Roadmap-L1 two samples have two picker entries", async ({ page }) => {
   await open(page);
+  await openPicker(page);
   await expect(icon(page, "Notes")).toBeVisible();
   await expect(icon(page, "Clock")).toBeVisible();
 });
@@ -116,10 +116,8 @@ test("Roadmap-L1 a frozen sample comes back with what it held", async ({ page })
   await expect(view(page, "clock").getByRole("listitem")).toHaveCount(1);
 });
 
-test("Roadmap-L1 the floating dock switches between the samples", async ({ page }) => {
+test("Roadmap-L1 the picker switches between the samples", async ({ page }) => {
   await open(page);
-  await icon(page, "Notes").click({ button: "right" });
-  await page.locator('croft-dock camo-menu-item[text="Float dock"]:visible').click();
   await clock(page);
   await notes(page);
 });

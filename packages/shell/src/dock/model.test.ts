@@ -1,8 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Croft contributors
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AutoHide, clampPosition, dropIndex, edgeFor, moveItem, neighbour } from "./model.ts";
+import { describe, expect, it } from "vitest";
+import {
+  clampPosition,
+  gridStep,
+  isDrag,
+  moveItem,
+  nearestIndex,
+  neighbour,
+  pickerSide,
+  project,
+  snap,
+} from "./model.ts";
 
 describe("FR-3 dock order", () => {
   it("moves an item to where it was dropped", () => {
@@ -12,12 +22,26 @@ describe("FR-3 dock order", () => {
     expect(moveItem(["a", "b"], 5, 0)).toEqual(["a", "b"]);
   });
 
-  it("lands after every item whose middle is above the pointer", () => {
-    const middles = [15, 47, 79];
-    expect(dropIndex(middles, 5, 2)).toBe(0);
-    expect(dropIndex(middles, 50, 0)).toBe(1);
-    expect(dropIndex(middles, 100, 0)).toBe(2);
-    expect(dropIndex(middles, 47, 1)).toBe(1);
+  it("lands on the tile nearest the pointer", () => {
+    const centers = [
+      { x: 50, y: 50 },
+      { x: 140, y: 50 },
+      { x: 50, y: 140 },
+    ];
+    expect(nearestIndex(centers, 60, 40)).toBe(0);
+    expect(nearestIndex(centers, 150, 80)).toBe(1);
+    expect(nearestIndex(centers, 40, 200)).toBe(2);
+  });
+
+  it("walks a grid of three columns with the arrow keys, round the ends", () => {
+    // Seven tiles: 0 1 2 / 3 4 5 / 6
+    expect(gridStep(2, 1, 7, 3)).toBe(3);
+    expect(gridStep(0, -1, 7, 3)).toBe(6);
+    expect(gridStep(1, 3, 7, 3)).toBe(4);
+    expect(gridStep(4, 3, 7, 3)).toBe(1);
+    expect(gridStep(0, 3, 7, 3)).toBe(3);
+    expect(gridStep(0, -3, 7, 3)).toBe(6);
+    expect(gridStep(1, -3, 7, 3)).toBe(4);
   });
 
   it("goes round the ends to the next and previous sprout", () => {
@@ -30,66 +54,52 @@ describe("FR-3 dock order", () => {
   });
 });
 
-describe("FR-3 floating dock", () => {
+describe("FR-3 sprout button", () => {
+  const button = { width: 44, height: 44 };
+  const window = { width: 1000, height: 600 };
+
+  it("keeps a press under 5 px a tap", () => {
+    expect(isDrag(0, 0)).toBe(false);
+    expect(isDrag(3, 3)).toBe(false);
+    expect(isDrag(5, 0)).toBe(true);
+    expect(isDrag(-4, -4)).toBe(true);
+  });
+
   it("stays inside the window", () => {
-    const bar = { width: 50, height: 200 };
-    const window = { width: 1000, height: 500 };
-    expect(clampPosition(2, -1, bar, window)).toEqual({ x: 0.95, y: 0 });
-    expect(clampPosition(0.5, 0.9, bar, window)).toEqual({ x: 0.5, y: 0.6 });
-    expect(clampPosition(0.5, 0.5, { width: 50, height: 900 }, window).y).toBe(0);
+    expect(clampPosition(2, -1, button, window)).toEqual({ x: 1 - 44 / 1000, y: 0 });
   });
 
-  it("returns from the nearer edge", () => {
-    expect(edgeFor(0.1)).toBe("left");
-    expect(edgeFor(0.8)).toBe("right");
-  });
-});
-
-describe("FR-3 auto-hide", () => {
-  const seen: boolean[] = [];
-  let dock: AutoHide;
-
-  beforeEach(() => {
-    vi.useFakeTimers();
-    seen.length = 0;
-    dock = new AutoHide((hidden) => seen.push(hidden));
-  });
-  afterEach(() => vi.useRealTimers());
-
-  it("hides after 2 s and returns on reveal", () => {
-    dock.setEnabled(true);
-    vi.advanceTimersByTime(1999);
-    expect(dock.hidden).toBe(false);
-    vi.advanceTimersByTime(1);
-    expect(dock.hidden).toBe(true);
-    dock.reveal();
-    expect(dock.hidden).toBe(false);
-    vi.advanceTimersByTime(2000);
-    expect(seen).toEqual([true, false, true]);
+  it("snaps to the nearest edge and keeps its place along it", () => {
+    // Nearest the left edge, a third of the way down.
+    expect(snap(0.1, 0.33, button, window, 8)).toEqual({ x: 8 / 1000, y: 0.33 });
+    // Nearest the right edge.
+    expect(snap(0.8, 0.5, button, window, 8)).toEqual({ x: 1 - 52 / 1000, y: 0.5 });
+    // Nearest the top: the horizontal place is kept.
+    expect(snap(0.5, 0.02, button, window, 8)).toEqual({ x: 0.5, y: 8 / 600 });
+    // Nearest the bottom.
+    expect(snap(0.5, 0.95, button, window, 8)).toEqual({ x: 0.5, y: 1 - 52 / 600 });
   });
 
-  it("stays while the pointer or focus is on it", () => {
-    dock.setEnabled(true);
-    dock.hold("pointer", true);
-    dock.hold("focus", true);
-    vi.advanceTimersByTime(10_000);
-    expect(dock.hidden).toBe(false);
-    dock.hold("pointer", false);
-    vi.advanceTimersByTime(10_000);
-    expect(dock.hidden).toBe(false);
-    dock.hold("focus", false);
-    vi.advanceTimersByTime(2000);
-    expect(dock.hidden).toBe(true);
+  it("falls into a corner when it is dropped near one", () => {
+    const corner = snap(0.01, 0.01, button, window, 8);
+    expect(corner).toEqual({ x: 8 / 1000, y: 8 / 600 });
+    const far = snap(0.99, 0.99, button, window, 8);
+    expect(far).toEqual({ x: 1 - 52 / 1000, y: 1 - 52 / 600 });
   });
 
-  it("never hides when auto-hide is off, and comes back when it is turned off", () => {
-    vi.advanceTimersByTime(10_000);
-    expect(dock.hidden).toBe(false);
-    dock.setEnabled(true);
-    vi.advanceTimersByTime(2000);
-    dock.setEnabled(false);
-    expect(dock.hidden).toBe(false);
-    vi.advanceTimersByTime(10_000);
-    expect(dock.hidden).toBe(false);
+  it("carries a flick on toward the edge it was thrown at", () => {
+    // Let go at the middle, moving right at 2 px/ms: the right edge is where it lands.
+    const thrown = project(0.5, 0.5, 2, 0, button, window);
+    expect(thrown.x).toBeCloseTo(0.5 + 280 / 1000);
+    expect(snap(thrown.x, thrown.y, button, window, 8).x).toBe(1 - 52 / 1000);
+    // Not moving: where it was let go.
+    expect(project(0.3, 0.4, 0, 0, button, window)).toEqual({ x: 0.3, y: 0.4 });
+    // Never off the window.
+    expect(project(0.9, 0.5, 9, 0, button, window).x).toBeCloseTo(1 - 44 / 1000);
+  });
+
+  it("tells a picker below the button from one above, and left from right", () => {
+    expect(pickerSide(0.1, 0.1)).toEqual({ below: true, right: false });
+    expect(pickerSide(0.9, 0.9)).toEqual({ below: false, right: true });
   });
 });

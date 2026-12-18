@@ -8,7 +8,7 @@
 use std::fs;
 use std::path::Path;
 
-use croft_core::dock::{Dock, DockEdge, DockPrefs};
+use croft_core::dock::{Dock, DockPrefs};
 use croft_core::fields::{FieldSpec, Fields};
 use croft_core::paths::Paths;
 use croft_core::sprouts::Sprouts;
@@ -122,7 +122,7 @@ fn fr3_reorder_persists_per_field_and_new_sprouts_go_last() {
 }
 
 #[test]
-fn fr3_mode_auto_hide_width_and_position_are_kept_with_the_sprouts() {
+fn fr3_order_and_button_position_are_kept_with_the_sprouts() {
     let world = World::new();
     let id = world.sprout("Clock", "", &[]);
     assert_eq!(
@@ -131,12 +131,8 @@ fn fr3_mode_auto_hide_width_and_position_are_kept_with_the_sprouts() {
     );
 
     let prefs = DockPrefs {
-        floating: true,
-        auto_hide: true,
-        expanded: true,
         order: vec![id.clone()],
         position: Some((0.25, 0.5)),
-        edge: DockEdge::Bottom,
     };
     world.dock().set_prefs(&world.field, &prefs).unwrap();
     assert_eq!(world.dock().prefs(&world.field).unwrap(), prefs);
@@ -149,43 +145,9 @@ fn fr3_mode_auto_hide_width_and_position_are_kept_with_the_sprouts() {
 }
 
 #[test]
-fn fr3_every_edge_is_kept_and_an_unknown_one_is_the_left() {
-    let world = World::new();
-    assert_eq!(
-        world.dock().prefs(&world.field).unwrap().edge,
-        DockEdge::Left
-    );
-    for edge in [
-        DockEdge::Right,
-        DockEdge::Top,
-        DockEdge::Bottom,
-        DockEdge::Left,
-    ] {
-        let prefs = DockPrefs {
-            edge,
-            ..DockPrefs::default()
-        };
-        world.dock().set_prefs(&world.field, &prefs).unwrap();
-        assert_eq!(world.dock().prefs(&world.field).unwrap().edge, edge);
-    }
-    let file = world
-        .paths
-        .field_dir(&world.field)
-        .unwrap()
-        .join("sprouts.toml");
-    let text = fs::read_to_string(&file).unwrap();
-    fs::write(&file, text.replace("edge = \"left\"", "edge = \"middle\"")).unwrap();
-    assert_eq!(
-        world.dock().prefs(&world.field).unwrap().edge,
-        DockEdge::Left
-    );
-}
-
-#[test]
 fn fr3_a_position_off_the_window_is_brought_back() {
     let world = World::new();
     let prefs = DockPrefs {
-        floating: true,
         position: Some((4.0, -1.0)),
         ..DockPrefs::default()
     };
