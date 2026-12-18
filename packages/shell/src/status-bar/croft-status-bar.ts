@@ -5,7 +5,12 @@
 
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { keepMenuOpen } from "../dock/keep-menu-open.ts";
+import type { DockPrefs } from "../dock.ts";
 import { dueJobs, emptyStatus, type Job, memoryLabel, type StatusData } from "./model.ts";
+
+/** The two things the dock options button changes. */
+export type DockView = Pick<DockPrefs, "expanded" | "floating">;
 
 @customElement("croft-status-bar")
 export class CroftStatusBar extends LitElement {
@@ -26,6 +31,28 @@ export class CroftStatusBar extends LitElement {
       background: var(--camo-color-surface-container-low);
       color: var(--camo-color-on-surface-variant);
       border-top: 1px solid var(--camo-color-outline-variant);
+    }
+    /* At the far left, against the window's edge. */
+    .dock-button {
+      display: inline-flex;
+      flex: none;
+      margin-left: -12px;
+    }
+    .dock-button button {
+      display: grid;
+      place-items: center;
+      width: 32px;
+      height: 21px;
+      padding: 0;
+    }
+    .dock-button button:hover {
+      background: color-mix(in srgb, var(--camo-color-on-surface) 8%, transparent);
+    }
+    .dock-button button:focus-visible {
+      outline-offset: -2px;
+    }
+    .dock-button camo-icon {
+      --camo-icon-size: 16px;
     }
     .host {
       display: flex;
@@ -55,6 +82,8 @@ export class CroftStatusBar extends LitElement {
   `;
 
   @property({ attribute: false }) status: StatusData = emptyStatus;
+  /** How the sprout dock is shown; `null` while there is no dock. */
+  @property({ attribute: false }) dock: DockView | null = null;
   @state() private shown: readonly Job[] = [];
   private readonly started = new Map<string, number>();
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -90,9 +119,46 @@ export class CroftStatusBar extends LitElement {
     );
   }
 
+  /** A click expands or collapses the dock; a right click offers that and docked or floating. */
+  private dockButton() {
+    const dock = this.dock;
+    if (dock === null) return nothing;
+    const set = (change: Partial<DockView>) =>
+      this.dispatchEvent(new CustomEvent("croft-dock-view", { detail: change }));
+    const option = (text: string, checked: boolean, change: Partial<DockView>) =>
+      html`<camo-menu-item
+        slot="items"
+        text=${text}
+        checkable
+        ?checked=${checked}
+        @click=${() => set(change)}
+      ></camo-menu-item>`;
+    const label = dock.expanded ? "Collapse dock" : "Expand dock";
+    return html`<camo-context-menu-area
+      class="dock-button"
+      @pointerup=${keepMenuOpen}
+    >
+      <button
+        type="button"
+        aria-label=${label}
+        title=${`${label} (right-click for options)`}
+        aria-expanded=${dock.expanded}
+        @click=${() => set({ expanded: !dock.expanded })}
+      >
+        <camo-icon name=${dock.expanded ? "left_panel_close" : "left_panel_open"}></camo-icon>
+      </button>
+      ${option("Expanded", dock.expanded, { expanded: true })}
+      ${option("Collapsed", !dock.expanded, { expanded: false })}
+      <camo-menu-divider slot="items"></camo-menu-divider>
+      ${option("Docked", !dock.floating, { floating: false })}
+      ${option("Floating", dock.floating, { floating: true })}
+    </camo-context-menu-area>`;
+  }
+
   override render() {
     const { items, restarting } = this.status;
     return html`<footer data-region="status-bar" tabindex="-1" aria-label="Status bar">
+      ${this.dockButton()}
       ${items.map((item) => html`<span title=${item.tooltip ?? ""}>${item.text}</span>`)}
       <div class="host">
         ${restarting ? html`<span role="status">Restarting ${restarting}…</span>` : nothing}

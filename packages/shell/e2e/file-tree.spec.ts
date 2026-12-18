@@ -160,8 +160,8 @@ test("FR-4 a hidden tree leaves the whole width to the workbench", async ({ page
   await tree(page).evaluate((el) => el.setAttribute("mode", "hide"));
   await expect(divider(page)).toBeHidden();
   const main = async () => (await page.locator("main").boundingBox())?.width;
-  // Everything beside the 52 px dock.
-  await expect.poll(main).toBe((page.viewportSize()?.width ?? 0) - 52);
+  // Everything beside the 52 px dock and the three 6 px gaps around them.
+  await expect.poll(main).toBe((page.viewportSize()?.width ?? 0) - 52 - 18);
   await tree(page).evaluate((el) => el.setAttribute("mode", "show"));
   await expect.poll(async () => Math.abs((await width(page)) - 240)).toBeLessThan(3);
 });

@@ -128,7 +128,7 @@ test("FR-2 in full screen macOS keeps its own buttons, and the bar takes their s
   page,
 }) => {
   const left = async () =>
-    (await page.locator("croft-title-bar .dock-button").boundingBox())?.x ?? 0;
+    (await page.locator("croft-project-chips .chip").first().boundingBox())?.x ?? 0;
   await open(page);
   expect(await left()).toBeGreaterThanOrEqual(80);
   await open(page, "?platform=mac&fullscreen");
