@@ -35,10 +35,10 @@ pub struct SidecarState {
 }
 
 impl SidecarState {
-    pub fn new(paths: Paths, broker: Arc<croft_core::broker::Broker>) -> Self {
+    pub fn new(paths: Paths, api: Arc<croft_core::api::Api>) -> Self {
         let projects: Arc<Mutex<HashMap<Key, Project>>> = Arc::default();
         let known = Arc::clone(&projects);
-        let host = BrokeredHost::new(paths.clone(), broker, move |key| {
+        let host = BrokeredHost::new(api, move |key| {
             known
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)

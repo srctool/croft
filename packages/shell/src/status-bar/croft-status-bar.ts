@@ -166,6 +166,25 @@ export class CroftStatusBar extends LitElement {
           (job) => html`<span class="job">
             ${job.title}
             <camo-progress-bar label=${job.title} .progress=${job.fraction ?? null}></camo-progress-bar>
+            ${
+              job.cancellable
+                ? html`<button
+                    type="button"
+                    aria-label=${`Cancel ${job.title}`}
+                    title="Cancel"
+                    @click=${() =>
+                      this.dispatchEvent(
+                        new CustomEvent("croft-cancel-job", {
+                          detail: job.id,
+                          bubbles: true,
+                          composed: true,
+                        }),
+                      )}
+                  >
+                    <camo-icon name="close"></camo-icon>
+                  </button>`
+                : nothing
+            }
           </span>`,
         )}
         <button type="button" title="Open Settings › Memory" @click=${this.openMemory}>

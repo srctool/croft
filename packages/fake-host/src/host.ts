@@ -111,6 +111,16 @@ function optStr(params: Record<string, unknown>, key: string): string | undefine
   return value;
 }
 
+/** A path on the sprout's device goes to its sidecar, never to a view (ADR-58). */
+function sidecarOnly(context: CallContext, method: string): void {
+  if (context.endpoint !== "sidecar") {
+    throw new RpcError(ErrorCode.PermissionDenied, "Permission denied", {
+      code: "croft-fake-host-call-view",
+      detail: `${method} gives a path, which only a sprout's sidecar gets`,
+    });
+  }
+}
+
 function unavailable(what: string): RpcError {
   return new RpcError(ErrorCode.NotAvailable, `The fake host has no ${what}.`, {
     code: "croft-fake-host-notAvailable",
@@ -157,6 +167,8 @@ export class FakeHost {
   readonly #options: FakeHostOptions;
   readonly #permissions: Set<string>;
   readonly #endpoints = new Map<string, Endpoint>();
+  #selection: string[] = [];
+  readonly #kinds = new Set<string>();
   readonly #subscriptions = new Map<string, Set<string>>();
   readonly #watches = new Map<string, { endpoint: string; key: string }>();
   readonly #settings: Map<string, unknown>;
@@ -334,6 +346,23 @@ export class FakeHost {
     return textDecoder.decode(this.fs.read(`${this.project.id}/${path}`));
   }
 
+  /** A running job of this sprout, by the token in the params. */
+  #job(params: Record<string, unknown>): {
+    done: boolean;
+    fraction?: number;
+    message?: string;
+    error?: string;
+    title: string;
+  } {
+    const job = this.jobs.get(str(params, "token"));
+    if (!job || job.done) {
+      throw new RpcError(ErrorCode.NotFound, "No such job.", {
+        code: "croft-fake-host-jobs-notFound",
+      });
+    }
+    return job;
+  }
+
   #endpoint(name: string): Endpoint {
     const endpoint = this.#endpoints.get(name);
     if (!endpoint) {
@@ -387,6 +416,10 @@ export class FakeHost {
   #buildHandlers(): Record<string, Handler> {
     const handlers: Record<string, Handler> = {
       "commands.register": (context, params) => {
+        // As the real host: `owner.area.verb`, two or more dotted names (the manifest's pattern).
+        if (!/^[a-z][A-Za-z0-9-]*(\.[A-Za-z][A-Za-z0-9-]*)+$/.test(str(params, "id"))) {
+          throw invalid(`\`${str(params, "id")}\` isn't a command id (\`owner.area.verb\`)`);
+        }
         this.commands.set(str(params, "id"), {
           title: str(params, "title"),
           endpoint: context.endpoint,
@@ -403,8 +436,8 @@ export class FakeHost {
         return await this.#endpoint(command.endpoint).request("commands.execute", params);
       },
 
-      "projects.list": () => ({ projects: [{ ...this.project, kinds: [] }] }),
-      "projects.active": () => ({ project: { ...this.project } }),
+      "projects.list": () => ({ projects: [{ ...this.project, kinds: [...this.#kinds] }] }),
+      "projects.active": () => ({ project: { ...this.project, kinds: [...this.#kinds] } }),
       "projects.roots": (_context, params) => {
         if (str(params, "projectId") !== this.project.id) {
           throw new RpcError(ErrorCode.NotFound, "No such project.", {
@@ -413,12 +446,39 @@ export class FakeHost {
         }
         return { roots: [makeUri(this.project.id, "")] };
       },
-      "projects.selection": () => ({ selection: { projectId: this.project.id, uris: [] } }),
+      "projects.selection": () => ({
+        selection: { projectId: this.project.id, uris: [...this.#selection] },
+      }),
       "projects.setSelection": (_context, params) => {
-        this.emit("selection.changed", params.selection);
+        const selection = params.selection as { projectId?: string; uris: string[] };
+        if (selection.projectId !== undefined && selection.projectId !== this.project.id) {
+          throw new RpcError(ErrorCode.NotFound, "That project isn't open here.", {
+            code: "croft-fake-host-projects-notFound",
+          });
+        }
+        for (const uri of selection.uris) {
+          let inside = false;
+          try {
+            const parsed = parseUri(uri);
+            inside = parsed.device === "local" && parsed.project === this.project.id;
+          } catch {
+            // Not an address at all.
+          }
+          if (!inside) throw invalid("A selected address must be in that project");
+        }
+        this.#selection = [...selection.uris];
+        this.emit("selection.changed", { projectId: this.project.id, uris: this.#selection });
         return null;
       },
-      "projects.addKind": () => null,
+      "projects.addKind": (_context, params) => {
+        if (str(params, "projectId") !== this.project.id) {
+          throw new RpcError(ErrorCode.NotFound, "That project isn't open here.", {
+            code: "croft-fake-host-projects-notFound",
+          });
+        }
+        this.#kinds.add(str(params, "kind"));
+        return null;
+      },
 
       "events.subscribe": (context, params) => {
         const topics = this.#subscriptions.get(context.endpoint) ?? new Set<string>();
@@ -592,16 +652,22 @@ export class FakeHost {
         return null;
       },
 
-      "settings.get": (_context, params) => ({
-        value: this.#settings.get(str(params, "key")) ?? null,
-      }),
+      "settings.get": (_context, params) => {
+        if (!/^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$/.test(str(params, "key"))) {
+          throw invalid("That isn't a setting name");
+        }
+        return { value: this.#settings.get(str(params, "key")) ?? null };
+      },
 
-      "storage.path": () => ({
-        path: this.#options.storagePath ?? `/fake-host/storage/${this.manifest.id}`,
-      }),
-      "storage.cachePath": () => ({
-        path: this.#options.cachePath ?? `/fake-host/cache/${this.manifest.id}`,
-      }),
+      // The path is the sidecar's; a view reads files by address (ADR-58).
+      "storage.path": (context) => {
+        sidecarOnly(context, "storage.path");
+        return { path: this.#options.storagePath ?? `/fake-host/storage/${this.manifest.id}` };
+      },
+      "storage.cachePath": (context) => {
+        sidecarOnly(context, "storage.cachePath");
+        return { path: this.#options.cachePath ?? `/fake-host/cache/${this.manifest.id}` };
+      },
       "storage.usage": () => ({ dataBytes: 0, cacheBytes: 0 }),
 
       "tools.ensure": () => {
@@ -614,21 +680,21 @@ export class FakeHost {
         return { token };
       },
       "jobs.update": (_context, params) => {
-        const job = this.jobs.get(str(params, "token"));
-        if (job) {
-          if (typeof params.fraction === "number") job.fraction = params.fraction;
-          const message = optStr(params, "message");
-          if (message !== undefined) job.message = message;
+        const job = this.#job(params);
+        if (typeof params.fraction === "number") {
+          if (params.fraction < 0 || params.fraction > 1)
+            throw invalid("`fraction` is between 0 and 1");
+          job.fraction = params.fraction;
         }
+        const message = optStr(params, "message");
+        if (message !== undefined) job.message = message;
         return null;
       },
       "jobs.finish": (_context, params) => {
-        const job = this.jobs.get(str(params, "token"));
-        if (job) {
-          job.done = true;
-          const error = optStr(params, "error");
-          if (error !== undefined) job.error = error;
-        }
+        const job = this.#job(params);
+        job.done = true;
+        const error = optStr(params, "error");
+        if (error !== undefined) job.error = error;
         return null;
       },
 

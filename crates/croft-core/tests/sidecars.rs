@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use croft_core::api::Api;
 use croft_core::broker::Broker;
 use croft_core::fields::{FieldSpec, Fields};
 use croft_core::paths::Paths;
@@ -511,9 +512,8 @@ impl Brokered {
             kinds: Vec::new(),
             nested: Vec::new(),
         };
-        let host = BrokeredHost::new(paths.clone(), Arc::new(Broker::new(paths)), move |_| {
-            Some(project.clone())
-        });
+        let api = Api::new(paths.clone(), Arc::new(Broker::new(paths)));
+        let host = BrokeredHost::new(Arc::new(api), move |_| Some(project.clone()));
         Self {
             world,
             sidecars: Sidecars::new(Arc::new(host)),

@@ -14,6 +14,8 @@ export interface Job {
   readonly title: string;
   /** 0 to 1; left out when the length is unknown. */
   readonly fraction?: number;
+  /** Its sprout said the user may cancel it. */
+  readonly cancellable?: boolean;
 }
 
 export interface StatusData {

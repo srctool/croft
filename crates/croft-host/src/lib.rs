@@ -6,6 +6,7 @@
 //! The shell talks to the core only through the commands and events collected here (ADR-58), and
 //! `tauri-specta` generates their TypeScript types so the two sides cannot drift.
 
+mod api_cmd;
 pub mod broker_cmd;
 mod calls_cmd;
 mod commands_cmd;
@@ -143,6 +144,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             manage_cmd::sprouts_parts,
             manage_cmd::sprouts_set_parts,
             calls_cmd::sprout_call,
+            api_cmd::jobs_running,
+            api_cmd::jobs_cancel,
             sidecar_cmd::sidecars_state,
             sidecar_cmd::sidecar_restart,
             sidecar_cmd::sidecar_turn_off,
@@ -157,7 +160,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             dock_cmd::SproutsChanged,
             broker_cmd::PermissionAsked,
             sidecar_cmd::SidecarChanged,
-            sidecar_cmd::SidecarEvent
+            sidecar_cmd::SidecarEvent,
+            api_cmd::ApiNotice,
+            api_cmd::JobsChanged
         ])
 }
 
@@ -195,11 +200,14 @@ pub fn run() {
             });
             app.manage(install_cmd::InstallState(data_paths()?));
             let broker = broker_cmd::BrokerState::new(data_paths()?);
+            let api = api_cmd::ApiState::new(data_paths()?, std::sync::Arc::clone(&broker.broker));
             app.manage(sidecar_cmd::SidecarState::new(
                 data_paths()?,
-                std::sync::Arc::clone(&broker.broker),
+                std::sync::Arc::clone(&api.api),
             ));
+            app.manage(api);
             app.manage(broker);
+            api_cmd::forward(app.handle());
             sidecar_cmd::forward(app.handle());
             app.manage(projects_cmd::ProjectsState::new(data_paths()?));
             app.manage(layout_cmd::LayoutState::new(data_paths()?));

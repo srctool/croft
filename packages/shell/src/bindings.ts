@@ -103,6 +103,10 @@ export const commands = {
 	sproutsSetParts: (field: string, id: string, parts: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("sprouts_set_parts", { field, id, parts }, options),
 	/**  Async: it reads and writes files. */
 	sproutCall: (field: string, project: string | null, sprout: string, method: string, params: string, options?: InvokeOptions) => __TAURI_INVOKE<CallReplyDto_Serialize>("sprout_call", { field, project, sprout, method, params }, options),
+	/**  The jobs sprouts run now, for the status bar. */
+	jobsRunning: (options?: InvokeOptions) => __TAURI_INVOKE<JobDto_Serialize[]>("jobs_running", undefined, options),
+	/**  The user cancelled a job: its sprout is told and ends it. */
+	jobsCancel: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("jobs_cancel", { token }, options),
 	/**  Every sidecar that has run in this session. */
 	sidecarsState: (options?: InvokeOptions) => __TAURI_INVOKE<SidecarStatusDto_Serialize[]>("sidecars_state", undefined, options),
 	/**  Restart (recovery panel): also turns a sidecar back on after Turn off. */
@@ -124,6 +128,8 @@ export const commands = {
 
 /** Events */
 export const events = {
+	apiNotice: makeEvent<ApiNotice_Serialize, ApiNotice_Deserialize>("api-notice"),
+	jobsChanged: makeEvent<JobsChanged, JobsChanged>("jobs-changed"),
 	notificationsChanged: makeEvent<NotificationsChanged_Serialize, NotificationsChanged_Deserialize>("notifications-changed"),
 	permissionAsked: makeEvent<PermissionAsked_Serialize, PermissionAsked_Deserialize>("permission-asked"),
 	sidecarChanged: makeEvent<SidecarChanged_Serialize, SidecarChanged_Deserialize>("sidecar-changed"),
@@ -140,6 +146,31 @@ export type AllowedDto = {
 };
 
 export type AnswerDto = "once" | "session" | "always" | "no";
+
+/**  A notification for a sprout's views (`events.event`, `settings.changed`, `jobs.cancel`). */
+export type ApiNotice = ApiNotice_Serialize | ApiNotice_Deserialize;
+
+/**  A notification for a sprout's views (`events.event`, `settings.changed`, `jobs.cancel`). */
+export type ApiNotice_Deserialize = {
+	field: string,
+	sprout: string,
+	method: string,
+	/**  The params as JSON text. */
+	params: string,
+	/**  The sprout that published it, for an event: its own views already have it. */
+	from?: string | null,
+};
+
+/**  A notification for a sprout's views (`events.event`, `settings.changed`, `jobs.cancel`). */
+export type ApiNotice_Serialize = {
+	field: string,
+	sprout: string,
+	method: string,
+	/**  The params as JSON text. */
+	params: string,
+	/**  The sprout that published it, for an event: its own views already have it. */
+	from: string | null,
+};
 
 /**  What the shell may ask about the app itself. */
 export type AppInfo = {
@@ -349,6 +380,29 @@ export type InstanceDto_Serialize = {
 	/**  `null` for state that follows the field, or when no project is open. */
 	project: string | null,
 };
+
+export type JobDto = JobDto_Serialize | JobDto_Deserialize;
+
+export type JobDto_Deserialize = {
+	token: string,
+	sprout: string,
+	title: string,
+	cancellable: boolean,
+	/**  0 to 1; `null` when the length is unknown. */
+	fraction?: number | null,
+};
+
+export type JobDto_Serialize = {
+	token: string,
+	sprout: string,
+	title: string,
+	cancellable: boolean,
+	/**  0 to 1; `null` when the length is unknown. */
+	fraction: number | null,
+};
+
+/**  A job started, moved or ended: read `jobs_running` again. */
+export type JobsChanged = null;
 
 export type LevelDto = "info" | "success" | "warning" | "error";
 

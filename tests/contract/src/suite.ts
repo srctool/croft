@@ -8,7 +8,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Fixture, OpenHost } from "./host.js";
+import type { Endpoint, Fixture, OpenHost, Received } from "./host.js";
 import { NAMESPACES } from "./namespaces.js";
 import { check } from "./schemas.js";
 
@@ -16,7 +16,12 @@ export interface Context {
   project: Fixture["project"];
   uri(path: string): string;
   call<T = unknown>(method: string, params?: unknown): Promise<T>;
+  /** The same, from the sprout's view (the default) or from its sidecar. */
+  callAs<T = unknown>(endpoint: Endpoint, method: string, params?: unknown): Promise<T>;
   fails(method: string, params: unknown, code: number): Promise<void>;
+  failsAs(endpoint: Endpoint, method: string, params: unknown, code: number): Promise<void>;
+  /** What the host sent the sprout since the last time this was asked. */
+  received(): Promise<Received[]>;
 }
 
 export interface Case {
@@ -39,23 +44,33 @@ export function runSuite(hostName: string, open: OpenHost): void {
           files: { ...FILES },
         });
         try {
+          const callAs = async <T>(endpoint: Endpoint, method: string, params?: unknown) => {
+            check(method, "params", params ?? {});
+            const result = await host.call(method, params, endpoint);
+            check(method, "result", result);
+            return result as T;
+          };
+          const failsAs = async (
+            endpoint: Endpoint,
+            method: string,
+            params: unknown,
+            code: number,
+          ) => {
+            await assert.rejects(host.call(method, params, endpoint), (error: unknown) => {
+              const rpc = error as { code?: unknown; data?: { code?: unknown } };
+              assert.equal(rpc.code, code, `${method}: ${String(error)}`);
+              assert.match(String(rpc.data?.code), /^croft-/);
+              return true;
+            });
+          };
           await item.run({
             project: PROJECT,
             uri: (path) => `croft://local/${PROJECT.id}/${path}`,
-            async call<T>(method: string, params?: unknown): Promise<T> {
-              check(method, "params", params ?? {});
-              const result = await host.call(method, params);
-              check(method, "result", result);
-              return result as T;
-            },
-            async fails(method, params, code) {
-              await assert.rejects(host.call(method, params), (error: unknown) => {
-                const rpc = error as { code?: unknown; data?: { code?: unknown } };
-                assert.equal(rpc.code, code, `${method}: ${String(error)}`);
-                assert.match(String(rpc.data?.code), /^croft-/);
-                return true;
-              });
-            },
+            call: <T>(method: string, params?: unknown) => callAs<T>("view", method, params),
+            callAs,
+            fails: (method, params, code) => failsAs("view", method, params, code),
+            failsAs,
+            received: () => host.received(),
           });
         } finally {
           await host.close();

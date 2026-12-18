@@ -54,6 +54,7 @@ import {
 } from "./permissions.ts";
 import type { RunningSprout, SettingsPage } from "./settings/model.ts";
 import "./permissions/croft-permission-prompt.ts";
+import { type Api, appApi, noApi } from "./api.ts";
 import { appSidecars, type RecoveryAction, type Sidecars } from "./sidecars.ts";
 import "./settings/croft-settings.ts";
 import { registerFileIcons } from "./file-tree/icons.ts";
@@ -221,6 +222,7 @@ export class CroftApp extends LitElement {
   private calls: Calls = appCalls;
   private permissions!: Permissions;
   private sidecars: Sidecars = appSidecars;
+  private api: Api = appApi;
   /** Questions waiting for an answer; the first is on screen. */
   @state() private asks: readonly PermissionAsk[] = [];
   /** The sprout whose parts are being configured. */
@@ -350,8 +352,10 @@ export class CroftApp extends LitElement {
       const fake = createFakeSidecars();
       this.sidecars = fake;
       Object.assign(window, { croftSidecars: fake });
+      this.api = noApi;
     }
     await this.watchSidecars();
+    await this.watchApi();
     this.chrome = chrome;
     await this.updateComplete;
     await this.notices.watch((toast) => {
@@ -454,6 +458,34 @@ export class CroftApp extends LitElement {
     );
     // A window that opens late still shows a helper that is already down.
     for (const status of await this.sidecars.state()) this.stage?.sidecarChanged(status);
+  }
+
+  /** What the plugin API tells sprouts, and the jobs it runs, which the status bar shows. */
+  private async watchApi(): Promise<void> {
+    const showJobs = async (): Promise<void> => {
+      const jobs = await this.api.running();
+      this.status = {
+        ...this.status,
+        jobs: jobs.map((job) => ({
+          id: job.token,
+          title: job.title,
+          cancellable: job.cancellable,
+          ...(job.fraction === null ? {} : { fraction: job.fraction }),
+        })),
+      };
+    };
+    await this.api.watch(
+      ({ field, sprout, method, params, from }) => {
+        if (method === "events.event") {
+          // The publisher's own views were told when it published.
+          if (from === sprout) return;
+          const { topic, payload } = params as { topic: string; payload: unknown };
+          this.stage?.deliver(field, sprout, topic, payload);
+        } else this.stage?.notify(field, sprout, method, params);
+      },
+      () => void showJobs().catch(() => {}),
+    );
+    await showJobs();
   }
 
   private recover(action: RecoveryAction, field: string, sprout: string): void {
@@ -921,6 +953,8 @@ export class CroftApp extends LitElement {
         <croft-status-bar
           .status=${this.status}
           .dock=${this.flow !== "first" && this.dock.items.length > 0 ? this.dock.prefs : null}
+          @croft-cancel-job=${(e: CustomEvent<string>) =>
+            void this.api.cancel(e.detail).catch(() => {})}
           @croft-dock-view=${(e: CustomEvent<DockView>) =>
             void this.saveDock({ ...this.dock.prefs, ...e.detail })}
           @croft-open-settings=${(e: CustomEvent<SettingsPage>) => {
