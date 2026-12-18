@@ -412,10 +412,12 @@ impl Files<'_> {
     fn open_file(&self, params: &Value) -> Result<File, CallError> {
         self.access(Access::Read)?;
         let path = self.resolve(&self.address(params, "uri")?.1)?;
-        let mut file = File::open(&path).map_err(|e| io_error(&e))?;
-        if !file.metadata().map_err(|e| io_error(&e))?.is_file() {
+        // Check the kind before opening: Windows refuses to open a directory
+        // for reading, which would report an I/O error instead of "not a file".
+        if !fs::metadata(&path).map_err(|e| io_error(&e))?.is_file() {
             return Err(invalid("croft-fs-call-invalid", "That isn't a file."));
         }
+        let mut file = File::open(&path).map_err(|e| io_error(&e))?;
         let offset = number(params, "offset")?.unwrap_or(0);
         file.seek(SeekFrom::Start(offset))
             .map_err(|e| io_error(&e))?;
