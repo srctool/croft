@@ -5,10 +5,9 @@
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { fab, icon, openPicker, pickSprout } from "./picker.ts";
 
 const button = (page: Page, text: string) => page.locator(`camo-button[text="${text}"]:visible`);
-const icon = (page: Page, name: string) =>
-  page.getByRole("toolbar", { name: "Sprouts" }).getByRole("button", { name, exact: true });
 const views = (page: Page, sprout: string) =>
   page.locator(`croft-stage .instance[data-sprout="acme.${sprout}"] iframe`);
 const onSwitch = (page: Page, name: string) =>
@@ -18,18 +17,20 @@ const permissions = (page: Page) => page.getByRole("list", { name: "Permissions"
 
 const open = async (page: Page) => {
   await page.goto("/?platform=mac");
-  await expect(icon(page, "Graft")).toBeVisible();
+  await expect(fab(page)).toBeVisible();
 };
 
 const sproutsPage = async (page: Page) => {
+  await openPicker(page);
   await icon(page, "Graft").click({ button: "right" });
-  await page.locator('croft-dock camo-menu-item[text="Show in Sprouts"]:visible').click();
+  await page.locator('croft-sprout-button camo-menu-item[text="Show in Sprouts"]:visible').click();
   await expect(page.getByRole("list", { name: "Sprouts in this field" })).toBeVisible();
 };
 
 const configure = async (page: Page, sprout: string) => {
+  await openPicker(page);
   await icon(page, sprout).click({ button: "right" });
-  await page.locator('croft-dock camo-menu-item[text="Configure parts…"]:visible').click();
+  await page.locator('croft-sprout-button camo-menu-item[text="Configure parts…"]:visible').click();
   await expect(part(page, "Sync")).toBeVisible();
 };
 
@@ -45,7 +46,7 @@ test("H15 a dropped sprout opens the installer as a dialog over the workbench", 
   page,
 }) => {
   await open(page);
-  await icon(page, "Graft").click();
+  await pickSprout(page, "Graft");
   await expect(views(page, "graft")).toHaveCount(1);
   await drop(page, "/downloads/notes.sprout");
   await expect(page.getByRole("heading", { name: /Notes 1\.0\.0/ })).toBeVisible();
@@ -54,7 +55,9 @@ test("H15 a dropped sprout opens the installer as a dialog over the workbench", 
   // The workbench stays underneath.
   await expect(views(page, "graft")).toHaveCount(1);
   await button(page, "Install").click();
+  await openPicker(page);
   await expect(icon(page, "Notes")).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("heading", { name: /Notes 1\.0\.0/ })).toBeHidden();
 });
 
@@ -92,6 +95,7 @@ test("NFR-8 installing works from the keyboard", async ({ page, browserName }) =
   await page.keyboard.press("Space");
   await reach(button(page, "Install"));
   await page.keyboard.press("Enter");
+  await openPicker(page);
   await expect(icon(page, "Unsigned-notes")).toBeVisible();
 });
 
@@ -100,7 +104,7 @@ test("FR-23 turning a part off in Configure parts removes its views without rein
 }) => {
   await open(page);
   // Open before its parts are ever changed, as after a start.
-  await icon(page, "Graft").click();
+  await pickSprout(page, "Graft");
   await expect(views(page, "graft")).toHaveCount(1);
   await configure(page, "Graft");
   await expect(permissions(page)).not.toContainText("example.com");
@@ -127,14 +131,19 @@ test("FR-23 the Sprouts page turns a sprout off, and on again after showing what
   page,
 }) => {
   await open(page);
-  await icon(page, "Graft").click();
+  await pickSprout(page, "Graft");
   await sproutsPage(page);
+  // The floating button rests over the page's right edge: move it up out of the way.
+  await fab(page).focus();
+  for (let i = 0; i < 20; i++) await page.keyboard.press("Alt+ArrowUp");
   const here = page.getByRole("list", { name: "Sprouts in this field" });
   await expect(here.getByRole("listitem").filter({ hasText: "Graft" })).toContainText(
     "Running, about 50 MB",
   );
   await onSwitch(page, "Graft").click();
+  await openPicker(page);
   await expect(icon(page, "Graft")).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("list", { name: "Sprouts not on in this field" })).toContainText(
     "Graft",
   );
@@ -142,7 +151,7 @@ test("FR-23 the Sprouts page turns a sprout off, and on again after showing what
   await onSwitch(page, "Graft").click();
   await expect(permissions(page)).toContainText("Read files in your project New");
   await button(page, "Turn on").click();
-  await expect(icon(page, "Graft")).toBeVisible();
+  await expect(fab(page)).toBeVisible();
   await expect(onSwitch(page, "Graft")).toBeChecked();
 });
 

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Croft contributors
 
-//! The sprout dock (FR-3, ADR-14, ADR-54): which sprouts get an icon, in which order, and how each
-//! field wants the dock. The preferences live in the field's `sprouts.toml`, so duplicating a
+//! The sprout picker (FR-3, ADR-14): which sprouts get an entry, in which order, and where each
+//! field keeps the floating sprout button. The preferences live in the field's `sprouts.toml`, so duplicating a
 //! field copies them with its sprouts.
 
 use std::fs;
@@ -16,18 +16,12 @@ use crate::sprouts::{InstalledSprout, Sprouts, SproutsError};
 /// An icon is drawn at 18 px; anything larger than this is a mistake.
 pub(crate) const ICON_LIMIT: u64 = 64 * 1024;
 
-/// How a field wants its dock.
+/// How a field wants its sprout button and picker (FR-3).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DockPrefs {
-    /// A movable bar instead of the strip at the left edge.
-    pub floating: bool,
-    /// Only a floating dock hides.
-    pub auto_hide: bool,
-    /// Names beside the icons; collapsed, the rail shows icons only.
-    pub expanded: bool,
     /// Sprout ids in the user's order; sprouts not listed come after, by name.
     pub order: Vec<String>,
-    /// Where the floating bar is, as fractions of the window's width and height.
+    /// Where the button rests, as fractions of the window's width and height.
     pub position: Option<(f64, f64)>,
 }
 
@@ -111,16 +105,12 @@ impl Dock {
         let Some(dock) = doc.get("dock").and_then(Item::as_table) else {
             return Ok(DockPrefs::default());
         };
-        let flag = |key: &str| dock.get(key).and_then(Item::as_bool).unwrap_or_default();
         let number = |key: &str| {
             let item = dock.get(key)?;
             item.as_float()
                 .or_else(|| item.as_integer().map(|n| n as f64))
         };
         Ok(DockPrefs {
-            floating: flag("floating"),
-            auto_hide: flag("auto_hide"),
-            expanded: flag("expanded"),
             order: dock
                 .get("order")
                 .and_then(Item::as_array)
@@ -145,9 +135,6 @@ impl Dock {
             order.push(id.as_str());
         }
         let mut dock = Table::new();
-        dock["floating"] = value(prefs.floating);
-        dock["auto_hide"] = value(prefs.auto_hide);
-        dock["expanded"] = value(prefs.expanded);
         dock["order"] = value(order);
         if let Some((x, y)) = prefs.position
             && x.is_finite()

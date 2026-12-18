@@ -132,6 +132,8 @@ export class CroftSettings extends LitElement {
   @property({ attribute: false }) core!: Core;
   @property({ attribute: false }) usage!: Usage;
   @property({ attribute: false }) field: FieldDto | null = null;
+  /** Sprouts with a live view; shown on the About page. */
+  @property({ type: Number }) liveSprouts = 0;
   @property({ attribute: false }) permissions!: Permissions;
   /** The project on screen, whose trust and grants Permissions shows. */
   @property({ attribute: false }) project: { id: string; name: string } | null = null;
@@ -437,7 +439,9 @@ export class CroftSettings extends LitElement {
     if (this.page === "permissions") return this.permissionsPage();
     if (this.page === "storage") return this.storagePage();
     if (this.page === "memory") return this.memoryPage();
-    if (this.page === "about") return html`<p>Croft ${this.version}. Apache-2.0.</p>`;
+    if (this.page === "about")
+      return html`<p>Croft ${this.version}. Apache-2.0.</p>
+        <p>${this.liveSprouts} live ${this.liveSprouts === 1 ? "sprout" : "sprouts"}.</p>`;
     // The app puts the Sprouts page here: it has its own data and actions.
     if (this.page === "sprouts") return html`<slot name="sprouts"></slot>`;
     return html`<p>${LATER[this.page]}</p>`;

@@ -4,9 +4,8 @@
 /** The workbench as rounded, resizable panels (UI Specification, Panels), against the fake core. */
 
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { fab, pickSprout } from "./picker.ts";
 
-const icon = (page: Page, name: string) =>
-  page.getByRole("toolbar", { name: "Sprouts" }).getByRole("button", { name, exact: true });
 const instance = (page: Page, sprout: string) =>
   page.locator(`croft-stage .instance[data-sprout="acme.${sprout}"]`);
 const area = (page: Page, name: "side" | "main" | "bottom") =>
@@ -25,7 +24,7 @@ const css = (of: Locator, property: string) =>
 
 const open = async (page: Page, query = "&areas") => {
   await page.goto(`/?platform=mac${query}`);
-  await icon(page, "Graft").click();
+  await pickSprout(page, "Graft");
   await expect(area(page, "main").locator("iframe")).toBeVisible();
   // The "Opening…" note lies over the dividers until every view has started.
   await expect(instance(page, "graft").locator(".note")).toHaveCount(0);
@@ -46,7 +45,6 @@ test("FR-5 the panels have round corners and a gap between them", async ({ page 
     area(page, "main"),
     area(page, "bottom"),
     page.locator("croft-file-tree"),
-    page.locator("croft-dock nav"),
   ]) {
     expect(await css(panel, "border-top-left-radius")).toBe("10px");
   }
@@ -57,10 +55,8 @@ test("FR-5 the panels have round corners and a gap between them", async ({ page 
   ];
   expect(Math.round(main.x - (left.x + left.width))).toBe(6);
   expect(Math.round(low.y - (main.y + main.height))).toBe(6);
-  const dock = await box(page.locator("croft-dock nav"));
   const tree = await box(page.locator("croft-file-tree"));
-  expect(Math.round(dock.x)).toBe(6);
-  expect(Math.round(tree.x - (dock.x + dock.width))).toBe(6);
+  expect(Math.round(tree.x)).toBe(6);
 });
 
 test("FR-5 an area with no view takes no space and has no divider", async ({ page }) => {
@@ -123,7 +119,7 @@ test("FR-5 every sprout shares the sizes", async ({ page }) => {
   await open(page);
   await side(page).focus();
   await page.keyboard.press("ArrowRight");
-  await icon(page, "Pollen").click();
+  await pickSprout(page, "Pollen");
   const other = instance(page, "pollen").locator(".side");
   await expect(other.locator("iframe")).toBeVisible();
   expect(Math.round((await box(other)).width)).toBe(256);
@@ -131,7 +127,7 @@ test("FR-5 every sprout shares the sizes", async ({ page }) => {
 
 test("FR-5 the settings pages are two panels", async ({ page }) => {
   await open(page, "");
-  await icon(page, "Graft").focus();
+  await fab(page).focus();
   await page.keyboard.press("Meta+Comma");
   const nav = page.locator("croft-settings nav");
   const section = page.locator("croft-settings section");

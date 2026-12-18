@@ -30,11 +30,8 @@ pub fn sprouts_changed(app: &AppHandle) {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct DockPrefsDto {
-    pub floating: bool,
-    pub auto_hide: bool,
-    pub expanded: bool,
     pub order: Vec<String>,
-    /// The floating bar's place as fractions of the window; `null` until it was moved.
+    /// The button's place as fractions of the window; `null` until it was moved.
     pub x: Option<f64>,
     pub y: Option<f64>,
 }
@@ -66,9 +63,6 @@ pub fn dock_state(state: State<'_, InstallState>, field: String) -> Result<DockD
     let items = dock.items(&field).map_err(fail)?;
     Ok(DockDto {
         prefs: DockPrefsDto {
-            floating: prefs.floating,
-            auto_hide: prefs.auto_hide,
-            expanded: prefs.expanded,
             order: prefs.order,
             x: prefs.position.map(|(x, _)| x),
             y: prefs.position.map(|(_, y)| y),
@@ -93,9 +87,6 @@ pub fn dock_save(
     prefs: DockPrefsDto,
 ) -> Result<(), CommandError> {
     let prefs = DockPrefs {
-        floating: prefs.floating,
-        auto_hide: prefs.auto_hide,
-        expanded: prefs.expanded,
         order: prefs.order,
         position: prefs.x.zip(prefs.y),
     };

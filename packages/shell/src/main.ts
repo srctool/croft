@@ -12,7 +12,7 @@ import { BadgeStore } from "./badges.ts";
 import { appCalls, type Calls } from "./calls.ts";
 import { appCommands } from "./commands.ts";
 import { type Core, type FieldDto, getCore } from "./core.ts";
-import type { CroftDock, DockAction } from "./dock/croft-dock.ts";
+import type { CroftSproutButton, DockAction } from "./dock/croft-sprout-button.ts";
 import {
   appDock,
   type Dock,
@@ -21,7 +21,7 @@ import {
   type DockState,
   emptyDock,
 } from "./dock.ts";
-import "./dock/croft-dock.ts";
+import "./dock/croft-sprout-button.ts";
 import { neighbour } from "./dock/model.ts";
 import { createFakeCalls } from "./fake-core/calls.ts";
 import { fakeCommands } from "./fake-core/commands.ts";
@@ -66,11 +66,8 @@ import { appLifecycle, type Lifecycle } from "./lifecycle.ts";
 import "./lifecycle/croft-stage.ts";
 import { appNotices, type Notices } from "./notices.ts";
 import type { CroftToasts } from "./notifications/croft-toasts.ts";
-import { emptyStatus, type StatusData } from "./status-bar/model.ts";
 import { appUsage, type Usage } from "./usage.ts";
 import "./notifications/croft-toasts.ts";
-import type { DockView } from "./status-bar/croft-status-bar.ts";
-import "./status-bar/croft-status-bar.ts";
 import { noProjects, type Projects, type ProjectsState } from "./projects.ts";
 import { fontStack, schemeFor, themeFor } from "./theme/compact.ts";
 import type { CroftTitleBar } from "./title-bar/croft-title-bar.ts";
@@ -89,8 +86,6 @@ registerFileIcons();
 const SIDE = { width: 240, min: 160, max: 480 };
 
 const inApp = "__TAURI_INTERNALS__" in window;
-/** The pinned dock's width (px), which the file tree and workbench don't have. */
-const DOCK_WIDTH = { collapsed: 52, expanded: 180 };
 /** `--croft-panel-gap` and the tree's divider, which the width arithmetic counts (px). */
 const PANEL_GAP = 6;
 /** How long closing a window waits for sprouts to hand over their state. */
@@ -122,6 +117,9 @@ export class CroftApp extends LitElement {
       min-height: 0;
       background: var(--camo-color-surface-container-high);
     }
+    .body > camo-split-pane {
+      min-height: 0;
+    }
     croft-file-tree {
       height: 100%;
       overflow: hidden;
@@ -147,9 +145,6 @@ export class CroftApp extends LitElement {
     .body > * {
       flex: 1;
       min-width: 0;
-    }
-    .body > croft-dock {
-      flex: none;
     }
     .focused {
       text-align: center;
@@ -198,10 +193,9 @@ export class CroftApp extends LitElement {
   @state() private chrome: WindowChrome | null = null;
   @state() private field: FieldDto | null = null;
   @state() private projectsState: ProjectsState = { open: [], active: null, recent: [] };
-  /** The file tree's share of the room beside the dock; 0 until the user has resized it. */
+  /** The file tree's share of the room; 0 until the user has resized it. */
   @state() private sideSize = 0;
   @state() private stageSizes: Record<StageArea, number | null> = { side: null, bottom: null };
-  @state() private status: StatusData = emptyStatus;
   @state() private settingsPage: SettingsPage | null = null;
   @state() private version = "";
   /** The onboarding or install flow in the main area, or `null`. */
@@ -209,6 +203,8 @@ export class CroftApp extends LitElement {
   @state() private sprouts: readonly InstalledSprout[] = [];
   @state() private dragLabel = "";
   @state() private dock: DockState = emptyDock;
+  /** Sprouts with a live view, for Settings › About. */
+  @state() private liveSprouts = 0;
   /** The sprout whose workbench fills the main area. */
   @state() private focused: string | null = null;
   @state() private uninstalling: DockItem | null = null;
@@ -236,7 +232,7 @@ export class CroftApp extends LitElement {
   private shapes: ReadonlyMap<string, string> = new Map();
   /** The field whose dock has been read. */
   private dockField = "";
-  @query("croft-dock") private dockElement!: CroftDock | null;
+  @query("croft-sprout-button") private sproutButton!: CroftSproutButton | null;
   private dockPort: Dock = appDock;
   private readonly badges = new BadgeStore();
   private lastFocused: string | null = null;
@@ -261,9 +257,8 @@ export class CroftApp extends LitElement {
     }
     if (shortcut !== "nextRegion" && shortcut !== "previousRegion") return;
     const regions = new Map<string, HTMLElement>();
-    const bar = this.renderRoot.querySelector("croft-status-bar");
-    const dock = this.dockElement?.shadowRoot;
-    for (const root of [this.renderRoot, this.titleBar.renderRoot, bar?.shadowRoot, dock]) {
+    const button = this.sproutButton?.shadowRoot;
+    for (const root of [this.renderRoot, this.titleBar.renderRoot, button]) {
       if (!root) continue;
       for (const el of root.querySelectorAll<HTMLElement>("[data-region]")) {
         regions.set(el.dataset.region ?? "", el);
@@ -460,20 +455,8 @@ export class CroftApp extends LitElement {
     for (const status of await this.sidecars.state()) this.stage?.sidecarChanged(status);
   }
 
-  /** What the plugin API tells sprouts, and the jobs it runs, which the status bar shows. */
+  /** What the plugin API tells sprouts. The jobs it runs have no place on screen since L2-18 removed the status bar. */
   private async watchApi(): Promise<void> {
-    const showJobs = async (): Promise<void> => {
-      const jobs = await this.api.running();
-      this.status = {
-        ...this.status,
-        jobs: jobs.map((job) => ({
-          id: job.token,
-          title: job.title,
-          cancellable: job.cancellable,
-          ...(job.fraction === null ? {} : { fraction: job.fraction }),
-        })),
-      };
-    };
     await this.api.watch(
       ({ field, sprout, method, params, from }) => {
         if (method === "events.event") {
@@ -483,9 +466,8 @@ export class CroftApp extends LitElement {
           this.stage?.deliver(field, sprout, topic, payload);
         } else this.stage?.notify(field, sprout, method, params);
       },
-      () => void showJobs().catch(() => {}),
+      () => {},
     );
-    await showJobs();
   }
 
   private recover(action: RecoveryAction, field: string, sprout: string): void {
@@ -497,7 +479,7 @@ export class CroftApp extends LitElement {
 
   private async stageChanged(): Promise<void> {
     this.benchTree = this.controller.focused?.fileTree ?? "show";
-    this.status = { ...this.status, liveSprouts: this.controller.liveCount };
+    this.liveSprouts = this.controller.liveCount;
     const focused = this.controller.focused;
     this.running = (await this.lifecycle.running()).map((row) => ({
       id: keyOf(row.instance),
@@ -525,11 +507,11 @@ export class CroftApp extends LitElement {
     this.settingsPage = null;
   }
 
-  /** `mod+1…9`, `mod+alt+]`, `[` and `;`, and `mod+shift+D` (Keymap). */
+  /** `mod+1…9`, `mod+alt+]`, `[` and `;`, and `mod+shift+D` for the picker (Keymap). */
   private dockShortcut(shortcut: Shortcut): boolean {
     const ids = this.dock.items.map((i) => i.id);
     if (!ids.length || this.flow === "first") return false;
-    if (shortcut === "showDock") void this.dockElement?.reveal();
+    if (shortcut === "showSprouts") void this.sproutButton?.show();
     else if (shortcut === "nextSprout") this.focusSprout(neighbour(ids, this.focused, 1));
     else if (shortcut === "previousSprout") this.focusSprout(neighbour(ids, this.focused, -1));
     else if (shortcut === "lastSprout") this.focusSprout(this.lastFocused);
@@ -652,17 +634,17 @@ export class CroftApp extends LitElement {
     </camo-dialog>`;
   }
 
-  /** The dock appears once the field has a sprout with a workbench (Container). */
+  /** The button appears once the field has a sprout with a workbench (Container). */
   private dockView() {
     if (!this.dock.items.length || this.flow === "first") return nothing;
-    return html`<croft-dock
+    return html`<croft-sprout-button
       .items=${this.dock.items}
       .prefs=${this.dock.prefs}
       .focused=${this.takeover || this.settingsPage ? null : this.focused}
       .badges=${this.badges}
       @croft-dock-action=${(e: CustomEvent<DockAction>) => void this.dockAction(e.detail)}
       @croft-dock-prefs=${(e: CustomEvent<DockPrefs>) => void this.saveDock(e.detail)}
-    ></croft-dock>`;
+    ></croft-sprout-button>`;
   }
 
   /** The project switcher and tree exist to serve sprouts (Container). */
@@ -812,6 +794,7 @@ export class CroftApp extends LitElement {
                   this.projectsState.open.find((p) => p.id === this.projectsState.active) ?? null
                 }
                 .field=${this.field}
+                .liveSprouts=${this.liveSprouts}
                 .page=${this.settingsPage}
                 .version=${this.version}
                 .running=${this.running}
@@ -869,10 +852,8 @@ export class CroftApp extends LitElement {
     const project = open && this.hasSprouts && this.flow !== "first" ? open : null;
     const hidden =
       !project || this.treeMode === "hide" || (this.showingSprout && this.benchTree !== "show");
-    const pinned = this.dock.items.length > 0 && !this.dock.prefs.floating;
-    const dockWidth = DOCK_WIDTH[this.dock.prefs.expanded ? "expanded" : "collapsed"];
-    // The split is the window less the frame's padding, the dock and the gap after it.
-    const room = window.innerWidth - 2 * PANEL_GAP - (pinned ? dockWidth + PANEL_GAP : 0);
+    // The split is the window less the frame's padding.
+    const room = window.innerWidth - 2 * PANEL_GAP;
     // A pane's width includes the divider after it.
     const size = this.sideSize || (SIDE.width + PANEL_GAP) / room;
     return html`<camo-split-pane
@@ -948,19 +929,9 @@ export class CroftApp extends LitElement {
             this.projectsState = e.detail;
           }}
         ></croft-title-bar>
-        <div class="body">${this.dockView()}${this.body()}</div>
+        <div class="body">${this.body()}</div>
+        ${this.dockView()}
         ${this.uninstallDialog()} ${this.installDialog()} ${this.configureDialog()} ${this.permissionPrompt()}
-        <croft-status-bar
-          .status=${this.status}
-          .dock=${this.flow !== "first" && this.dock.items.length > 0 ? this.dock.prefs : null}
-          @croft-cancel-job=${(e: CustomEvent<string>) =>
-            void this.api.cancel(e.detail).catch(() => {})}
-          @croft-dock-view=${(e: CustomEvent<DockView>) =>
-            void this.saveDock({ ...this.dock.prefs, ...e.detail })}
-          @croft-open-settings=${(e: CustomEvent<SettingsPage>) => {
-            this.settingsPage = e.detail;
-          }}
-        ></croft-status-bar>
         <croft-toasts></croft-toasts>
         <croft-drop-overlay .label=${this.dragLabel}></croft-drop-overlay>
         <croft-palette

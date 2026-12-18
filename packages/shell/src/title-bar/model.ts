@@ -71,11 +71,11 @@ export type Shortcut =
   | "newWindowWithField"
   | "nextRegion"
   | "previousRegion"
-  | "showDock"
+  | "showSprouts"
   | "nextSprout"
   | "previousSprout"
   | "lastSprout"
-  /** The nth sprout of the dock, from 1. */
+  /** The nth sprout of the picker, from 1. */
   | `sprout:${number}`;
 
 export interface KeyLike {
@@ -103,7 +103,7 @@ export function shortcutFor(event: KeyLike, mac: boolean): Shortcut | null {
   if (code === "KeyS" && altKey && !shiftKey) return "fieldSwitcher";
   if (code === "KeyN" && altKey && !shiftKey) return "newField";
   if (code === "KeyN" && shiftKey && !altKey) return "newWindowWithField";
-  if (code === "KeyD" && shiftKey && !altKey) return "showDock";
+  if (code === "KeyD" && shiftKey && !altKey) return "showSprouts";
   if (altKey && !shiftKey) {
     if (code === "BracketRight") return "nextSprout";
     if (code === "BracketLeft") return "previousSprout";
@@ -115,7 +115,7 @@ export function shortcutFor(event: KeyLike, mac: boolean): Shortcut | null {
 }
 
 /** F6 order (UI Specification, Keyboard and focus). Only the regions on screen take part. */
-export const REGIONS = ["title-bar", "dock", "side", "main", "companion", "status-bar"] as const;
+export const REGIONS = ["title-bar", "side", "main", "companion", "sprout-button"] as const;
 
 export function nextRegion(
   present: readonly string[],
