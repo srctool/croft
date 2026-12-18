@@ -45,6 +45,9 @@ export const commands = {
 	/**  The file tree's share of the window's width, or `None` until the user has resized it. */
 	layoutSideSize: (options?: InvokeOptions) => __TAURI_INVOKE<number | null>("layout_side_size", undefined, options),
 	layoutSetSideSize: (size: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_side_size", { size }, options),
+	/**  Whether the status bar is shown; it is until the user turns it off. */
+	layoutStatusBar: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("layout_status_bar", undefined, options),
+	layoutSetStatusBar: (shown: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_status_bar", { shown }, options),
 	layoutStageSizes: (options?: InvokeOptions) => __TAURI_INVOKE<StageSizes_Serialize>("layout_stage_sizes", undefined, options),
 	layoutSetStageSize: (area: StageArea, size: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_stage_size", { area, size }, options),
 	notificationsList: (options?: InvokeOptions) => __TAURI_INVOKE<NoticeDto_Serialize[]>("notifications_list", undefined, options),

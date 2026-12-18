@@ -12,6 +12,9 @@ export interface Layout {
   /** The workbench's side width and bottom height in px; `null` for one never set. */
   stageSizes(): Promise<Record<StageArea, number | null>>;
   setStageSize(area: StageArea, size: number): Promise<void>;
+  /** Whether the status bar is shown; it is until the user turns it off. */
+  statusBar(): Promise<boolean>;
+  setStatusBar(shown: boolean): Promise<void>;
 }
 
 const commands = () => import("./bindings.ts").then((m) => m.commands);
@@ -27,9 +30,14 @@ export function getLayout(): Layout {
       setStageSize: async (area, size) => {
         await (await commands()).layoutSetStageSize(area, size);
       },
+      statusBar: async () => (await commands()).layoutStatusBar(),
+      setStatusBar: async (shown) => {
+        await (await commands()).layoutSetStatusBar(shown);
+      },
     };
   }
   let kept: number | null = null;
+  let statusBar = true;
   const stage: Record<StageArea, number | null> = { side: null, bottom: null };
   return {
     sideSize: async () => kept,
@@ -39,6 +47,10 @@ export function getLayout(): Layout {
     stageSizes: async () => ({ ...stage }),
     setStageSize: async (area, size) => {
       stage[area] = size;
+    },
+    statusBar: async () => statusBar,
+    setStatusBar: async (shown) => {
+      statusBar = shown;
     },
   };
 }

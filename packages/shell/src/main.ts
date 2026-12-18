@@ -55,6 +55,8 @@ import {
 import type { RunningSprout, SettingsPage } from "./settings/model.ts";
 import "./permissions/croft-permission-prompt.ts";
 import { type Api, appApi, noApi } from "./api.ts";
+import { emptyStatus, type StatusData } from "./status-bar/model.ts";
+import "./status-bar/croft-status-bar.ts";
 import { appSidecars, type RecoveryAction, type Sidecars } from "./sidecars.ts";
 import "./settings/croft-settings.ts";
 import { registerFileIcons } from "./file-tree/icons.ts";
@@ -219,6 +221,9 @@ export class CroftApp extends LitElement {
   private permissions!: Permissions;
   private sidecars: Sidecars = appSidecars;
   private api: Api = appApi;
+  @state() private status: StatusData = emptyStatus;
+  /** Whether the status bar is shown (Settings › General). */
+  @state() private statusBarShown = true;
   /** Questions waiting for an answer; the first is on screen. */
   @state() private asks: readonly PermissionAsk[] = [];
   /** The sprout whose parts are being configured. */
@@ -329,6 +334,7 @@ export class CroftApp extends LitElement {
     this.flow = (await this.core.fieldsList()).length === 0 ? "first" : null;
     this.sideSize = (await this.layout.sideSize()) ?? 0;
     this.stageSizes = await this.layout.stageSizes();
+    this.statusBarShown = await this.layout.statusBar();
     const chrome = await getWindowChrome();
     this.version = (await this.core.appInfo()).version;
     this.notices = inApp ? appNotices(chrome.label) : createFakeNotices();
@@ -455,8 +461,20 @@ export class CroftApp extends LitElement {
     for (const status of await this.sidecars.state()) this.stage?.sidecarChanged(status);
   }
 
-  /** What the plugin API tells sprouts. The jobs it runs have no place on screen since L2-18 removed the status bar. */
+  /** What the plugin API tells sprouts, and the jobs it runs, which the status bar shows. */
   private async watchApi(): Promise<void> {
+    const showJobs = async (): Promise<void> => {
+      const jobs = await this.api.running();
+      this.status = {
+        ...this.status,
+        jobs: jobs.map((job) => ({
+          id: job.token,
+          title: job.title,
+          cancellable: job.cancellable,
+          ...(job.fraction === null ? {} : { fraction: job.fraction }),
+        })),
+      };
+    };
     await this.api.watch(
       ({ field, sprout, method, params, from }) => {
         if (method === "events.event") {
@@ -466,8 +484,9 @@ export class CroftApp extends LitElement {
           this.stage?.deliver(field, sprout, topic, payload);
         } else this.stage?.notify(field, sprout, method, params);
       },
-      () => {},
+      () => void showJobs().catch(() => {}),
     );
+    await showJobs();
   }
 
   private recover(action: RecoveryAction, field: string, sprout: string): void {
@@ -795,6 +814,11 @@ export class CroftApp extends LitElement {
                 }
                 .field=${this.field}
                 .liveSprouts=${this.liveSprouts}
+                .statusBar=${this.statusBarShown}
+                @croft-status-bar-changed=${(e: CustomEvent<boolean>) => {
+                  this.statusBarShown = e.detail;
+                  void this.layout.setStatusBar(e.detail);
+                }}
                 .page=${this.settingsPage}
                 .version=${this.version}
                 .running=${this.running}
@@ -932,6 +956,15 @@ export class CroftApp extends LitElement {
         <div class="body">${this.body()}</div>
         ${this.dockView()}
         ${this.uninstallDialog()} ${this.installDialog()} ${this.configureDialog()} ${this.permissionPrompt()}
+        ${
+          this.statusBarShown
+            ? html`<croft-status-bar
+                .status=${this.status}
+                @croft-cancel-job=${(e: CustomEvent<string>) =>
+                  void this.api.cancel(e.detail).catch(() => {})}
+              ></croft-status-bar>`
+            : nothing
+        }
         <croft-toasts></croft-toasts>
         <croft-drop-overlay .label=${this.dragLabel}></croft-drop-overlay>
         <croft-palette

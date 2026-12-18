@@ -40,10 +40,9 @@ const open = async (page: Page) => {
   await expect(fab(page)).toBeVisible();
 };
 
-test("FR-3 there is no sprout rail and no status bar", async ({ page }) => {
+test("FR-3 there is no sprout rail", async ({ page }) => {
   await open(page);
   await expect(page.locator("croft-dock")).toHaveCount(0);
-  await expect(page.locator("croft-status-bar")).toHaveCount(0);
 });
 
 test("FR-3 a tap opens the picker with the profile's sprouts, and choosing one focuses it", async ({
