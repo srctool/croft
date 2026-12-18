@@ -92,3 +92,17 @@ test("FR-2 the compact theme sizes the bar's parts and follows the field's look 
   expect(schemeFor("one-light")).toBe("light");
   expect(schemeFor(undefined)).toBe("dark");
 });
+
+test("NFR-8 F6 follows where the dock is on screen", () => {
+  const present = ["title-bar", "dock", "side", "main", "status-bar"];
+  const walk = (edge: "left" | "right" | "top" | "bottom") => {
+    const seen = ["title-bar"];
+    while (seen.length < present.length)
+      seen.push(nextRegion(present, seen.at(-1) ?? null, 1, edge) ?? "");
+    return seen;
+  };
+  expect(walk("left")).toEqual(present);
+  expect(walk("top")).toEqual(present);
+  expect(walk("right")).toEqual(["title-bar", "side", "main", "dock", "status-bar"]);
+  expect(walk("bottom")).toEqual(["title-bar", "side", "main", "dock", "status-bar"]);
+});

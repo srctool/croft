@@ -16,10 +16,41 @@ use crate::sprouts::{InstalledSprout, Sprouts, SproutsError};
 /// An icon is drawn at 18 px; anything larger than this is a mistake.
 pub(crate) const ICON_LIMIT: u64 = 64 * 1024;
 
+/// The window edge a docked dock sits at.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum DockEdge {
+    #[default]
+    Left,
+    Right,
+    Top,
+    Bottom,
+}
+
+impl DockEdge {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Left => "left",
+            Self::Right => "right",
+            Self::Top => "top",
+            Self::Bottom => "bottom",
+        }
+    }
+
+    /// Anything unknown in the file is the default.
+    fn parse(text: &str) -> Self {
+        match text {
+            "right" => Self::Right,
+            "top" => Self::Top,
+            "bottom" => Self::Bottom,
+            _ => Self::Left,
+        }
+    }
+}
+
 /// How a field wants its dock.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DockPrefs {
-    /// A movable bar instead of the strip at the left edge.
+    /// A movable bar instead of the strip at an edge.
     pub floating: bool,
     /// Only a floating dock hides.
     pub auto_hide: bool,
@@ -29,6 +60,8 @@ pub struct DockPrefs {
     pub order: Vec<String>,
     /// Where the floating bar is, as fractions of the window's width and height.
     pub position: Option<(f64, f64)>,
+    /// Where the strip is while it isn't floating.
+    pub edge: DockEdge,
 }
 
 /// One icon of the dock.
@@ -132,6 +165,11 @@ impl Dock {
                 })
                 .unwrap_or_default(),
             position: number("x").zip(number("y")),
+            edge: dock
+                .get("edge")
+                .and_then(Item::as_str)
+                .map(DockEdge::parse)
+                .unwrap_or_default(),
         })
     }
 
@@ -149,6 +187,7 @@ impl Dock {
         dock["auto_hide"] = value(prefs.auto_hide);
         dock["expanded"] = value(prefs.expanded);
         dock["order"] = value(order);
+        dock["edge"] = value(prefs.edge.as_str());
         if let Some((x, y)) = prefs.position
             && x.is_finite()
             && y.is_finite()

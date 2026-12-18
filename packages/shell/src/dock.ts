@@ -3,6 +3,9 @@
 
 /** The shell's side of `croft-core::dock`: typed commands and one event in the app. */
 
+/** The window edge a docked dock sits at. */
+export type DockEdge = "left" | "right" | "top" | "bottom";
+
 export interface DockPrefs {
   readonly floating: boolean;
   readonly auto_hide: boolean;
@@ -12,6 +15,7 @@ export interface DockPrefs {
   /** The floating bar's place as fractions of the window; `null` until it was moved. */
   readonly x: number | null;
   readonly y: number | null;
+  readonly edge: DockEdge;
 }
 
 export interface DockItem {
@@ -28,7 +32,15 @@ export interface DockState {
 }
 
 export const emptyDock: DockState = {
-  prefs: { floating: false, auto_hide: false, expanded: false, order: [], x: null, y: null },
+  prefs: {
+    floating: false,
+    auto_hide: false,
+    expanded: false,
+    order: [],
+    x: null,
+    y: null,
+    edge: "left",
+  },
   items: [],
 };
 

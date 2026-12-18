@@ -121,6 +121,18 @@ export class CroftApp extends LitElement {
       min-height: 0;
       background: var(--camo-color-surface-container-high);
     }
+    .body[data-dock="right"] {
+      flex-direction: row-reverse;
+    }
+    .body[data-dock="top"] {
+      flex-direction: column;
+    }
+    .body[data-dock="bottom"] {
+      flex-direction: column-reverse;
+    }
+    .body > camo-split-pane {
+      min-height: 0;
+    }
     croft-file-tree {
       height: 100%;
       overflow: hidden;
@@ -269,7 +281,13 @@ export class CroftApp extends LitElement {
     }
     const path = event.composedPath();
     const current = [...regions].find(([, el]) => path.includes(el))?.[0] ?? null;
-    const next = nextRegion([...regions.keys()], current, shortcut === "nextRegion" ? 1 : -1);
+    const { floating, edge } = this.dock.prefs;
+    const next = nextRegion(
+      [...regions.keys()],
+      current,
+      shortcut === "nextRegion" ? 1 : -1,
+      floating ? "left" : edge,
+    );
     if (!next) return;
     event.preventDefault();
     const region = regions.get(next);
@@ -780,6 +798,9 @@ export class CroftApp extends LitElement {
                   this.projectsState.open.find((p) => p.id === this.projectsState.active) ?? null
                 }
                 .field=${this.field}
+                .dock=${this.dock.items.length > 0 ? this.dock.prefs : null}
+                @croft-dock-view=${(e: CustomEvent<Partial<DockView>>) =>
+                  void this.saveDock({ ...this.dock.prefs, ...e.detail })}
                 .page=${this.settingsPage}
                 .version=${this.version}
                 .running=${this.running}
@@ -837,7 +858,9 @@ export class CroftApp extends LitElement {
     const project = open && this.hasSprouts && this.flow !== "first" ? open : null;
     const hidden =
       !project || this.treeMode === "hide" || (this.showingSprout && this.benchTree !== "show");
-    const pinned = this.dock.items.length > 0 && !this.dock.prefs.floating;
+    // Only a dock at the left or right takes width from the split.
+    const { floating, edge } = this.dock.prefs;
+    const pinned = this.dock.items.length > 0 && !floating && (edge === "left" || edge === "right");
     const dockWidth = DOCK_WIDTH[this.dock.prefs.expanded ? "expanded" : "collapsed"];
     // The split is the window less the frame's padding, the dock and the gap after it.
     const room = window.innerWidth - 2 * PANEL_GAP - (pinned ? dockWidth + PANEL_GAP : 0);
@@ -916,7 +939,10 @@ export class CroftApp extends LitElement {
             this.projectsState = e.detail;
           }}
         ></croft-title-bar>
-        <div class="body">${this.dockView()}${this.body()}</div>
+        <!-- The dock moves by CSS alone: moving its neighbour would reload the sprouts' frames. -->
+        <div class="body" data-dock=${this.dock.prefs.floating ? "left" : this.dock.prefs.edge}>
+          ${this.dockView()}${this.body()}
+        </div>
         ${this.uninstallDialog()} ${this.installDialog()} ${this.configureDialog()} ${this.permissionPrompt()}
         <croft-status-bar
           .status=${this.status}
