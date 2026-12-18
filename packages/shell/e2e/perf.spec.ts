@@ -15,6 +15,7 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { fab, pickSprout } from "./picker.ts";
 
 const root = join(import.meta.dirname, "../../..");
 const csp = /pub const CSP: &str = "([\s\S]*?)";/
@@ -33,8 +34,6 @@ const ROUNDS = 9;
 
 test.skip(!process.env.CROFT_PERF, "timings are measured with CROFT_PERF=1 (pnpm perf)");
 
-const icon = (page: Page, name: string) =>
-  page.getByRole("toolbar", { name: "Sprouts" }).getByRole("button", { name, exact: true });
 const chip = (page: Page, name: string) =>
   page.locator(`croft-project-chips .tab[data-name="${name}"]`);
 
@@ -49,7 +48,7 @@ async function open(page: Page, budget?: number) {
     });
   });
   await page.goto("/?platform=mac&samples");
-  await expect(icon(page, "Notes")).toBeVisible();
+  await expect(fab(page)).toBeVisible();
   if (budget !== undefined) {
     await page.evaluate((mb) => {
       (window as unknown as { croftLifecycle: { budget: number } }).croftLifecycle.budget = mb;
@@ -123,15 +122,15 @@ function record(name: string, browser: string, values: number[], budget: number)
 
 test("NFR-3 switching focus to a live sprout takes under 100 ms", async ({ page, browserName }) => {
   await open(page);
-  await icon(page, "Notes").click();
+  await pickSprout(page, "Notes");
   await expect(page.locator("croft-stage")).toBeVisible();
-  await icon(page, "Clock").click();
+  await pickSprout(page, "Clock");
   await page.waitForFunction(`(${shown("srctool.sample-clock")})()`);
   const values: number[] = [];
   for (let i = 0; i < ROUNDS; i++) {
     const target = i % 2 === 0 ? "Notes" : "Clock";
     await arm(page, shown(`srctool.sample-${target.toLowerCase()}`));
-    await icon(page, target).click();
+    await pickSprout(page, target);
     values.push(await timing(page));
   }
   const result = record("NFR-3 focus", browserName, values, BUDGET.focus);
@@ -142,13 +141,13 @@ test("NFR-3 restoring a frozen sprout takes under 500 ms", async ({ page, browse
   // A budget of 50 MB lets one sprout be live: opening the other freezes the first.
   await open(page, 50);
   const values: number[] = [];
-  await icon(page, "Notes").click();
+  await pickSprout(page, "Notes");
   await page.waitForFunction(`(${shown("srctool.sample-notes")})()`);
   for (let i = 0; i < ROUNDS; i++) {
     const target = i % 2 === 0 ? "Clock" : "Notes";
     const other = target === "Clock" ? "notes" : "clock";
     await arm(page, shown(`srctool.sample-${target.toLowerCase()}`));
-    await icon(page, target).click();
+    await pickSprout(page, target);
     const ms = await timing(page);
     // The first Clock opens fresh; every later one restores from a frozen state.
     if (i > 0) values.push(ms);

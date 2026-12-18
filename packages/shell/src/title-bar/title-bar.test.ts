@@ -50,7 +50,7 @@ test.each([
   ["mod+,", key("Comma", ["meta"]), true, "settings"],
   ["F6", key("F6"), true, "nextRegion"],
   ["shift+F6", key("F6", ["shift"]), false, "previousRegion"],
-  ["mod+shift+D", key("KeyD", ["meta", "shift"]), true, "showDock"],
+  ["mod+shift+D", key("KeyD", ["meta", "shift"]), true, "showSprouts"],
   ["mod+1", key("Digit1", ["meta"]), true, "sprout:1"],
   ["mod+9 elsewhere", key("Digit9", ["ctrl"]), false, "sprout:9"],
   ["mod+0 is free", key("Digit0", ["meta"]), true, null],
@@ -62,10 +62,10 @@ test.each([
 });
 
 test("NFR-8 F6 walks the regions on screen in the specified order", () => {
-  const present = ["main", "title-bar", "status-bar"];
+  const present = ["main", "title-bar", "sprout-button"];
   expect(nextRegion(present, null, 1)).toBe("title-bar");
   expect(nextRegion(present, "title-bar", 1)).toBe("main");
-  expect(nextRegion(present, "title-bar", -1)).toBe("status-bar");
+  expect(nextRegion(present, "title-bar", -1)).toBe("sprout-button");
 });
 
 test("FR-2 projects: open, reorder, switch, close and find", async () => {
@@ -93,16 +93,10 @@ test("FR-2 the compact theme sizes the bar's parts and follows the field's look 
   expect(schemeFor(undefined)).toBe("dark");
 });
 
-test("NFR-8 F6 follows where the dock is on screen", () => {
-  const present = ["title-bar", "dock", "side", "main", "status-bar"];
-  const walk = (edge: "left" | "right" | "top" | "bottom") => {
-    const seen = ["title-bar"];
-    while (seen.length < present.length)
-      seen.push(nextRegion(present, seen.at(-1) ?? null, 1, edge) ?? "");
-    return seen;
-  };
-  expect(walk("left")).toEqual(present);
-  expect(walk("top")).toEqual(present);
-  expect(walk("right")).toEqual(["title-bar", "side", "main", "dock", "status-bar"]);
-  expect(walk("bottom")).toEqual(["title-bar", "side", "main", "dock", "status-bar"]);
+test("NFR-8 F6 ends on the sprout button and the companion rail sits before it", () => {
+  const present = ["title-bar", "side", "main", "companion", "sprout-button"];
+  const seen = ["title-bar"];
+  while (seen.length < present.length) seen.push(nextRegion(present, seen.at(-1) ?? null, 1) ?? "");
+  expect(seen).toEqual(present);
+  expect(nextRegion(present, "sprout-button", 1)).toBe("title-bar");
 });

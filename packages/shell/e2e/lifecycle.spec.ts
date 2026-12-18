@@ -5,9 +5,8 @@
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { fab, icon, openPicker, pickSprout } from "./picker.ts";
 
-const icon = (page: Page, name: string) =>
-  page.getByRole("toolbar", { name: "Sprouts" }).getByRole("button", { name, exact: true });
 const frame = (page: Page, sprout: string) =>
   page.frameLocator(`croft-stage .instance[data-sprout="acme.${sprout}"] iframe`);
 const note = (page: Page, sprout: string) => frame(page, sprout).getByLabel("Note");
@@ -16,7 +15,7 @@ const instance = (page: Page, sprout: string) =>
 
 const open = async (page: Page, budget?: number) => {
   await page.goto("/?platform=mac");
-  await expect(icon(page, "Graft")).toBeVisible();
+  await expect(fab(page)).toBeVisible();
   if (budget !== undefined) {
     await page.evaluate((mb) => {
       (window as unknown as { croftLifecycle: { budget: number } }).croftLifecycle.budget = mb;
@@ -26,7 +25,7 @@ const open = async (page: Page, budget?: number) => {
 
 /** Focuses a sprout and waits until its view has started. */
 const focus = async (page: Page, name: string) => {
-  await icon(page, name).click();
+  await pickSprout(page, name);
   const view = frame(page, name.toLowerCase());
   await expect(view.locator("#started")).toHaveText("yes");
   await expect(view.locator("#visible")).toHaveText("yes");
@@ -83,10 +82,14 @@ test("FR-5 each project keeps its sprout and what was in it", async ({ page }) =
   await note(page, "graft").fill("graft's");
   await focus(page, "Pollen");
   await chip("croft").click();
-  await expect(icon(page, "Graft")).toHaveAttribute("aria-pressed", "true");
+  await openPicker(page);
+  await expect(icon(page, "Graft")).toHaveAttribute("aria-current", "true");
+  await page.keyboard.press("Escape");
   await expect(note(page, "graft")).toHaveValue("croft's");
   await chip("graft").click();
-  await expect(icon(page, "Pollen")).toHaveAttribute("aria-pressed", "true");
+  await openPicker(page);
+  await expect(icon(page, "Pollen")).toHaveAttribute("aria-current", "true");
+  await page.keyboard.press("Escape");
   await focus(page, "Graft");
   await expect(note(page, "graft")).toHaveValue("graft's");
 });
@@ -97,11 +100,11 @@ test("FR-5 views survive Settings, and a workbench can hide the file tree", asyn
   await note(page, "graft").fill("still here");
   await expect(page.locator("croft-file-tree")).toBeVisible();
   // Keys typed in a view stay in its frame, so the shell's shortcuts are pressed from outside.
-  await icon(page, "Graft").focus();
+  await fab(page).focus();
   await page.keyboard.press("Meta+Comma");
   await expect(page.locator("croft-settings")).toBeVisible();
   await expect(instance(page, "graft")).toBeHidden();
-  await icon(page, "Graft").click();
+  await pickSprout(page, "Graft");
   await expect(note(page, "graft")).toHaveValue("still here");
   await focus(page, "Pollen");
   await expect(page.locator("croft-file-tree")).toBeHidden();
@@ -114,7 +117,7 @@ test("FR-27 the Memory page lists what runs and freezes on request", async ({ pa
   await focus(page, "Tend");
   await focus(page, "Graft");
   await focus(page, "Pollen");
-  await icon(page, "Pollen").focus();
+  await fab(page).focus();
   await page.keyboard.press("Meta+Comma");
   await page.locator("croft-settings").getByRole("button", { name: "Memory" }).click();
   const table = page.getByRole("table", { name: "Sprouts running" });
