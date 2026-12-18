@@ -607,3 +607,24 @@ test("FR-46 workbench layouts: setLayout switches among the manifest's, current 
     ErrorCode.NotAvailable,
   );
 });
+
+test("FR-4 workbench.setSide opens and closes the sprout's own side area", async () => {
+  const host = withManifest([], {
+    views: [
+      { id: "main", entry: "views/index.html" },
+      { id: "folders", entry: "views/folders.html", area: "side" },
+    ],
+  });
+  assert.deepEqual(await host.call(view, "workbench.setSide", { open: false }), { open: false });
+  assert.deepEqual(await host.call(view, "workbench.setSide", { open: true }), { open: true });
+  assert.deepEqual(host.sideChanges, [false, true]);
+  assert.equal(
+    await code(host.call(view, "workbench.setSide", { open: "no" })),
+    ErrorCode.InvalidParams,
+  );
+  // A sprout with no view in the side area has nothing to open.
+  assert.equal(
+    await code(withManifest([]).call(view, "workbench.setSide", { open: true })),
+    ErrorCode.NotAvailable,
+  );
+});

@@ -145,3 +145,43 @@ test("FR-4 the file tree is dragged across a sprout's view", async ({ page }) =>
   await drag(page, handle, at.x + 400, at.y + 100);
   expect(Math.abs((await box(tree)).width - 400)).toBeLessThan(6);
 });
+
+test("FR-4 a view closes and opens its sprout's side area through workbench.setSide", async ({
+  page,
+}) => {
+  await open(page);
+  const frameOf = page.frameLocator('croft-stage .instance[data-sprout="acme.graft"] .side iframe');
+  const call = (open: boolean) =>
+    frameOf
+      .locator("body")
+      .evaluate(
+        (_body, on) =>
+          (window as unknown as { ask: (m: string, p: unknown) => Promise<unknown> }).ask(
+            "workbench.setSide",
+            { open: on },
+          ),
+        open,
+      );
+  const before = await box(area(page, "main"));
+  expect(await call(false)).toMatchObject({ result: { open: false } });
+  await expect(area(page, "side")).toBeHidden();
+  await expect(side(page)).toBeHidden();
+  expect((await box(area(page, "main"))).width).toBeGreaterThan(before.width + 200);
+  expect(await call(true)).toMatchObject({ result: { open: true } });
+  await expect(area(page, "side")).toBeVisible();
+  expect(Math.round((await box(area(page, "main"))).width)).toBe(Math.round(before.width));
+});
+
+test("FR-4 setSide without a side view is not available", async ({ page }) => {
+  await open(page, "");
+  const reply = await page
+    .frameLocator('croft-stage .instance[data-sprout="acme.graft"] .main iframe')
+    .locator("body")
+    .evaluate(() =>
+      (window as unknown as { ask: (m: string, p: unknown) => Promise<unknown> }).ask(
+        "workbench.setSide",
+        { open: true },
+      ),
+    );
+  expect(reply).toMatchObject({ error: { code: -32004 } });
+});
