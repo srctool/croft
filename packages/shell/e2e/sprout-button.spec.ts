@@ -273,6 +273,8 @@ test("FR-3 the button fades when idle and a click outside closes the picker", as
 test("NFR-8 the button and picker pass axe", async ({ page }) => {
   await open(page);
   await openPicker(page);
+  // Axe reads colors, which are mid-fade while the panel pops in.
+  await picker(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   const { violations } = await new AxeBuilder({ page }).include("croft-app").analyze();
   // As elsewhere: axe can't read the roles Camouflage sets through ElementInternals.
   const found = violations.flatMap((v) =>
