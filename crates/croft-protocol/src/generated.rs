@@ -4437,6 +4437,20 @@ pub struct WorkbenchSetSideParams {
 pub struct WorkbenchSetSideResult {
     pub open: bool,
 }
+///`WorkbenchSideChangedParams`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct WorkbenchSideChangedParams {
+    pub open: bool,
+    ///The width the side area has, or has when open, in CSS px.
+    pub width: u64,
+}
+///`WorkbenchSideResult`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct WorkbenchSideResult {
+    pub open: bool,
+    ///The width the side area has, or has when open, in CSS px.
+    pub width: u64,
+}
 /// Error types.
 pub mod error {
     /// Error from a `TryFrom` or `FromStr` implementation.
@@ -5166,6 +5180,20 @@ pub const METHODS: &[MethodInfo] = &[
         direction: Direction::SproutToHost,
         params: Some("WorkbenchSetSideParams"),
         result: Some("WorkbenchSetSideResult"),
+    },
+    MethodInfo {
+        name: "workbench.side",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: None,
+        result: Some("WorkbenchSideResult"),
+    },
+    MethodInfo {
+        name: "workbench.sideChanged",
+        kind: MethodKind::Notification,
+        direction: Direction::HostToSprout,
+        params: Some("WorkbenchSideChangedParams"),
+        result: None,
     },
 ];
 /// The host's own event topics and their payload types.

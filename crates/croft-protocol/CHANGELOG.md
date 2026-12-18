@@ -8,6 +8,7 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ### Added
 - **`workbench.setSide({ open })` → `{ open }`** (srctool/croft#145): a sprout opens or closes the side area of its own workbench. A closed side area takes no space, and neither does its divider; the views in it keep running. `-32004` when the sprout has no view in `side`. No permission; it changes only the caller's own workbench. The file tree is the sprout's own, drawn in that area (ADR pending).
+- **`workbench.side()` → `{ open, width }` and the `workbench.sideChanged` notification `{ open, width }`** (srctool/croft#146): a sprout view learns how wide the side area of its own workbench is, and is told when that changes (a drag, the arrow keys, `workbench.setSide`). `width` is in CSS px and stays what the area has when open while it is closed, so a view can lay itself out for the width it will get back. No permission; `-32004` when the sprout has no view in `side`.
 
 ## [0.2.0], 2026-12-10
 
