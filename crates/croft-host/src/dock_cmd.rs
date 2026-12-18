@@ -6,7 +6,7 @@
 
 use croft_core::dock::{Dock, DockPrefs};
 use croft_core::installer::InstallerError;
-use croft_core::sprouts::{NoSecrets, Sprouts};
+use croft_core::sprouts::Sprouts;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, State};
@@ -121,13 +121,14 @@ pub async fn sprouts_uninstall(
     state: State<'_, InstallState>,
     broker: State<'_, BrokerState>,
     sidecars: State<'_, SidecarState>,
+    api: State<'_, crate::api_cmd::ApiState>,
     id: String,
 ) -> Result<(), CommandError> {
     // First, and waited for: Windows can't delete a program that is running.
     sidecars.sidecars.stop_sprout(&id).await;
-    // Nothing stores secrets yet; the keychain store replaces this with the `secrets` API (L2).
+    // Its secrets go from the keychain with it.
     Sprouts::new(state.0.clone())
-        .uninstall(&id, &NoSecrets)
+        .uninstall(&id, api.api.as_ref())
         .map_err(fail)?;
     broker.broker.forget_sprout(&id)?;
     lifecycle_cmd::forget(&app, &id);

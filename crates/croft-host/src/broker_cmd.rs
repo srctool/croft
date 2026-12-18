@@ -75,6 +75,55 @@ pub struct PermissionAsked {
     pub once_only: bool,
 }
 
+/// Shows the questions of API calls that wait for the user (`process`, `terminal`, `http`) in a
+/// window that shows the field the call is about.
+pub struct HostAsker(pub AppHandle);
+
+impl croft_core::api::Asker for HostAsker {
+    fn ask(&self, field: &str, prompt: croft_core::broker::Prompt) {
+        let app = &self.0;
+        let window = app
+            .try_state::<crate::fields_cmd::AppState>()
+            .and_then(|state| {
+                state
+                    .workspace
+                    .lock()
+                    .ok()
+                    .and_then(|w| w.windows.windows_of(field).into_iter().next())
+            });
+        let (Some(state), Some(window)) = (app.try_state::<BrokerState>(), window) else {
+            // No window shows the field: nobody can answer.
+            if let Some(state) = app.try_state::<BrokerState>() {
+                state.broker.cancel(prompt.id);
+            }
+            return;
+        };
+        show(app, &state, &window, prompt);
+    }
+}
+
+/// Puts a question in a window.
+fn show(app: &AppHandle, state: &BrokerState, window: &str, prompt: croft_core::broker::Prompt) {
+    let name = app
+        .try_state::<InstallState>()
+        .and_then(|install| Sprouts::new(install.0.clone()).get(&prompt.sprout).ok())
+        .map_or_else(|| prompt.sprout.clone(), |sprout| sprout.name);
+    state.asked().insert(prompt.id, window.to_owned());
+    let id = prompt.id;
+    let asked = PermissionAsked {
+        window: window.to_owned(),
+        id,
+        sprout: name,
+        permission: prompt.permission.to_owned(),
+        subject: prompt.subject,
+        once_only: prompt.once_only,
+    };
+    if let Err(e) = asked.emit(app) {
+        tracing::warn!("couldn't ask for a permission: {e}");
+        state.broker.cancel(id);
+    }
+}
+
 /// Checks a call, asking the user in `window` when the rules say to. Every API method that can
 /// prompt goes through here.
 pub async fn ensure(
@@ -89,23 +138,7 @@ pub async fn ensure(
         Check::Denied(denial) => return Err(denial),
         Check::Waiting { prompt, reply } => (prompt, reply),
     };
-    let name = app
-        .try_state::<InstallState>()
-        .and_then(|install| Sprouts::new(install.0.clone()).get(&prompt.sprout).ok())
-        .map_or_else(|| prompt.sprout.clone(), |sprout| sprout.name);
-    state.asked().insert(prompt.id, window.to_owned());
-    let asked = PermissionAsked {
-        window: window.to_owned(),
-        id: prompt.id,
-        sprout: name,
-        permission: prompt.permission.to_owned(),
-        subject: prompt.subject,
-        once_only: prompt.once_only,
-    };
-    if let Err(e) = asked.emit(app) {
-        tracing::warn!("couldn't ask for a permission: {e}");
-        state.broker.cancel(prompt.id);
-    }
+    show(app, &state, window, prompt);
     reply.await.unwrap_or_else(|_| {
         Err(Denial {
             reason: Reason::Refused,

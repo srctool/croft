@@ -1,0 +1,470 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Croft contributors
+
+//! The `process` namespace (L2-4d): named executables only, never a shell line, with a cleaned
+//! environment. Output and exit come back as notifications to the sprout that started it.
+//!
+//! The command is a bare name the host finds on the search path; the broker has the name, so a
+//! sprout declares `git` and can't run anything else (a shell or an interpreter needs the flag
+//! shown at install). The working folder is a folder of the open project.
+
+use std::ffi::OsString;
+use std::io::{Read, Write};
+use std::path::{Component, Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use serde_json::{Value, json};
+
+use super::{Api, CallError, Notice, Origin, denied, fail, invalid, missing, text};
+use crate::address::Address;
+use crate::broker::Request;
+
+/// Processes one sprout may run at once.
+const PER_SPROUT: usize = 32;
+/// What one `process.output` carries.
+const CHUNK: usize = 16 * 1024;
+
+/// What a program gets from the host's own environment. Nothing else leaks in: no tokens, no
+/// `CROFT_*`, no proxy settings.
+const KEPT: &[&str] = &[
+    "PATH",
+    "HOME",
+    "USERPROFILE",
+    "USER",
+    "LOGNAME",
+    "SYSTEMROOT",
+    "SYSTEMDRIVE",
+    "COMSPEC",
+    "PATHEXT",
+    "TEMP",
+    "TMP",
+    "TMPDIR",
+    "LANG",
+    "LC_ALL",
+    "TERM",
+    "TZ",
+];
+
+pub(crate) struct Proc {
+    field: String,
+    sprout: String,
+    child: Arc<Mutex<Child>>,
+    stdin: Mutex<Option<ChildStdin>>,
+}
+
+impl Proc {
+    pub(crate) fn is(&self, field: &str, sprout: &str) -> bool {
+        self.field == field && self.sprout == sprout
+    }
+
+    pub(crate) fn kill(&self) {
+        if let Ok(mut child) = self.child.lock() {
+            let _ = child.kill();
+        }
+    }
+}
+
+/// A folder of the project, from an address; the project's root when none is given.
+pub(super) fn project_dir(origin: &Origin<'_>, params: &Value) -> Result<PathBuf, CallError> {
+    let project = origin
+        .project
+        .ok_or_else(|| missing("croft-process-call-noProject", "No project is open."))?;
+    let outside = || {
+        denied(
+            "croft-process-call-denied",
+            "That folder is outside this project.",
+        )
+    };
+    let root = std::fs::canonicalize(&project.root).map_err(|_| outside())?;
+    let Some(uri) = params.get("cwd").and_then(Value::as_str) else {
+        return Ok(root);
+    };
+    let address: Address = uri.parse().map_err(|_| outside())?;
+    if !address.is_local() || address.project() != project.id {
+        return Err(outside());
+    }
+    let mut dir = root.clone();
+    for part in Path::new(address.path()).components() {
+        match part {
+            Component::Normal(name) => dir.push(name),
+            _ => return Err(outside()),
+        }
+    }
+    // Links are followed and must still lead inside.
+    let real = std::fs::canonicalize(&dir)
+        .map_err(|_| missing("croft-process-call-notFound", "That folder doesn't exist."))?;
+    if !real.starts_with(&root) {
+        return Err(outside());
+    }
+    if !real.is_dir() {
+        return Err(invalid(
+            "croft-process-call-invalid",
+            "`cwd` isn't a folder.",
+        ));
+    }
+    Ok(real)
+}
+
+/// Finds an executable by its bare name on `PATH` (and, on Windows, with `PATHEXT`).
+fn find(name: &str) -> Option<PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    let extensions: Vec<String> = if cfg!(windows) {
+        std::env::var("PATHEXT")
+            .unwrap_or_else(|_| ".EXE;.CMD;.BAT".into())
+            .split(';')
+            .map(str::to_owned)
+            .collect()
+    } else {
+        vec![String::new()]
+    };
+    for dir in std::env::split_paths(&path) {
+        for extension in &extensions {
+            let candidate = dir.join(format!("{name}{extension}"));
+            if is_executable(&candidate) {
+                return Some(candidate);
+            }
+        }
+    }
+    None
+}
+
+fn is_executable(path: &Path) -> bool {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return false;
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        meta.is_file() && meta.permissions().mode() & 0o111 != 0
+    }
+    #[cfg(not(unix))]
+    {
+        meta.is_file()
+    }
+}
+
+/// Clears the environment, then gives the program the names in [`KEPT`] and what was asked for.
+pub(super) fn clean_env(command: &mut Command, extra: &Value) {
+    command.env_clear();
+    for key in KEPT {
+        if let Some(value) = std::env::var_os(key) {
+            command.env(key, value);
+        }
+    }
+    if let Some(extra) = extra.as_object() {
+        for (key, value) in extra {
+            if let Some(value) = value.as_str() {
+                command.env(key, value);
+            }
+        }
+    }
+}
+
+fn pump(
+    mut from: impl Read + Send + 'static,
+    api: Arc<ApiHandle>,
+    id: String,
+    stream: &'static str,
+    field: String,
+    sprout: String,
+) -> std::thread::JoinHandle<()> {
+    std::thread::spawn(move || {
+        let mut buffer = vec![0u8; CHUNK];
+        while let Ok(n) = from.read(&mut buffer) {
+            if n == 0 {
+                break;
+            }
+            api.send(Notice::Deliver {
+                field: field.clone(),
+                sprout: sprout.clone(),
+                method: "process.output",
+                params: json!({
+                    "processId": id,
+                    "stream": stream,
+                    "data": STANDARD.encode(&buffer[..n]),
+                    "encoding": "base64",
+                }),
+                from: None,
+            });
+        }
+    })
+}
+
+/// The part of the API a background thread needs: the notice channel and the process table.
+pub(crate) struct ApiHandle {
+    notices: tokio::sync::broadcast::Sender<Notice>,
+}
+
+impl ApiHandle {
+    pub(crate) const fn new(notices: tokio::sync::broadcast::Sender<Notice>) -> Self {
+        Self { notices }
+    }
+
+    pub(crate) fn send(&self, notice: Notice) {
+        let _ = self.notices.send(notice);
+    }
+}
+
+fn signal_name(status: &std::process::ExitStatus) -> Option<String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::ExitStatusExt;
+        status.signal().map(|n| match n {
+            2 => "SIGINT".to_owned(),
+            9 => "SIGKILL".to_owned(),
+            15 => "SIGTERM".to_owned(),
+            other => format!("SIG{other}"),
+        })
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = status;
+        None
+    }
+}
+
+impl Api {
+    pub(super) fn process(
+        &self,
+        origin: &Origin<'_>,
+        permissions: &[Value],
+        method: &str,
+        params: &Value,
+    ) -> Result<Value, CallError> {
+        match method {
+            "process.spawn" => self.process_spawn(origin, permissions, params),
+            "process.write" => self.process_write(origin, params),
+            "process.kill" => self.process_kill(origin, params),
+            _ => Err(super::not_served(method)),
+        }
+    }
+
+    fn process_spawn(
+        &self,
+        origin: &Origin<'_>,
+        permissions: &[Value],
+        params: &Value,
+    ) -> Result<Value, CallError> {
+        let name = text(params, "command")?;
+        // A name, not a path: nothing but the search path decides what runs.
+        if name.contains(['/', '\\']) || name.contains(std::path::MAIN_SEPARATOR) {
+            return Err(invalid(
+                "croft-process-spawn-invalid",
+                "`command` is an executable's name, not a path.",
+            ));
+        }
+        self.allow(origin, permissions, &Request::Process(name.to_owned()))?;
+        let cwd = project_dir(origin, params)?;
+        let program = find(name).ok_or_else(|| {
+            missing(
+                "croft-process-spawn-notFound",
+                "No such program on this device.",
+            )
+        })?;
+        let args: Vec<OsString> = match params.get("args") {
+            None | Some(Value::Null) => Vec::new(),
+            Some(Value::Array(items)) => items
+                .iter()
+                .map(|item| {
+                    item.as_str().map(OsString::from).ok_or_else(|| {
+                        invalid("croft-process-spawn-invalid", "`args` are strings.")
+                    })
+                })
+                .collect::<Result<_, _>>()?,
+            Some(_) => {
+                return Err(invalid("croft-process-spawn-invalid", "`args` is a list."));
+            }
+        };
+
+        let mut command = Command::new(program);
+        command
+            .args(args)
+            .current_dir(cwd)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        clean_env(&mut command, params.get("env").unwrap_or(&Value::Null));
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            // No console window of its own.
+            command.creation_flags(0x0800_0000);
+        }
+
+        let mut live = self.live();
+        let mine = live
+            .processes
+            .values()
+            .filter(|p| p.is(origin.field, origin.sprout))
+            .count();
+        if mine >= PER_SPROUT {
+            return Err(fail(
+                -32003,
+                "croft-process-spawn-tooMany",
+                "This sprout has too many programs running.",
+            ));
+        }
+        let mut child = command.spawn().map_err(|_| {
+            fail(
+                -32603,
+                "croft-process-spawn-failed",
+                "The program didn't start.",
+            )
+        })?;
+        live.next += 1;
+        let id = format!("pr{}", live.next);
+        let handle = Arc::new(ApiHandle::new(self.notices.clone()));
+        let out = child.stdout.take().map(|pipe| {
+            pump(
+                pipe,
+                handle.clone(),
+                id.clone(),
+                "stdout",
+                origin.field.to_owned(),
+                origin.sprout.to_owned(),
+            )
+        });
+        let err = child.stderr.take().map(|pipe| {
+            pump(
+                pipe,
+                handle.clone(),
+                id.clone(),
+                "stderr",
+                origin.field.to_owned(),
+                origin.sprout.to_owned(),
+            )
+        });
+        let stdin = child.stdin.take();
+        let child = Arc::new(Mutex::new(child));
+        live.processes.insert(
+            id.clone(),
+            Proc {
+                field: origin.field.to_owned(),
+                sprout: origin.sprout.to_owned(),
+                child: child.clone(),
+                stdin: Mutex::new(stdin),
+            },
+        );
+        drop(live);
+
+        // Waits for the end, lets the output drain, then says so, and only then forgets it.
+        let (field, sprout, waiting, table) = (
+            origin.field.to_owned(),
+            origin.sprout.to_owned(),
+            id.clone(),
+            self.live.clone(),
+        );
+        std::thread::spawn(move || {
+            let status = loop {
+                let polled = child.lock().map_or(Ok(None), |mut c| c.try_wait());
+                match polled {
+                    Ok(Some(status)) => break Some(status),
+                    Ok(None) => std::thread::sleep(Duration::from_millis(20)),
+                    Err(_) => break None,
+                }
+            };
+            for reader in [out, err].into_iter().flatten() {
+                let _ = reader.join();
+            }
+            let mut exit = json!({ "processId": waiting });
+            if let Some(status) = &status {
+                if let Some(code) = status.code() {
+                    exit["code"] = json!(code);
+                }
+                if let Some(signal) = signal_name(status) {
+                    exit["signal"] = json!(signal);
+                }
+            }
+            handle.send(Notice::Deliver {
+                field,
+                sprout,
+                method: "process.exit",
+                params: exit,
+                from: None,
+            });
+            table
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .processes
+                .remove(&waiting);
+        });
+        Ok(json!({ "processId": id }))
+    }
+
+    fn process_write(&self, origin: &Origin<'_>, params: &Value) -> Result<Value, CallError> {
+        let id = text(params, "processId")?;
+        let data = text_or_empty(params, "data")?;
+        let bytes = match params.get("encoding").and_then(Value::as_str) {
+            Some("utf8") => data.as_bytes().to_vec(),
+            Some("base64") => STANDARD
+                .decode(data)
+                .map_err(|_| invalid("croft-process-write-invalid", "`data` isn't base64."))?,
+            _ => {
+                return Err(invalid(
+                    "croft-process-write-invalid",
+                    "`encoding` is utf8 or base64.",
+                ));
+            }
+        };
+        let live = self.live();
+        let proc = live
+            .processes
+            .get(id)
+            .filter(|p| p.is(origin.field, origin.sprout))
+            .ok_or_else(|| missing("croft-process-call-notFound", "No such process."))?;
+        let mut stdin = proc
+            .stdin
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let pipe = stdin.as_mut().ok_or_else(|| {
+            missing(
+                "croft-process-write-closed",
+                "The program's input is closed.",
+            )
+        })?;
+        pipe.write_all(&bytes)
+            .and_then(|()| pipe.flush())
+            .map_err(|_| {
+                fail(
+                    -32004,
+                    "croft-process-write-failed",
+                    "The program isn't reading.",
+                )
+            })?;
+        Ok(Value::Null)
+    }
+
+    fn process_kill(&self, origin: &Origin<'_>, params: &Value) -> Result<Value, CallError> {
+        let id = text(params, "processId")?;
+        let signal = params
+            .get("signal")
+            .and_then(Value::as_str)
+            .unwrap_or("term");
+        let live = self.live();
+        let proc = live
+            .processes
+            .get(id)
+            .filter(|p| p.is(origin.field, origin.sprout))
+            .ok_or_else(|| missing("croft-process-call-notFound", "No such process."))?;
+        let pid = proc.child.lock().ok().map(|c| c.id());
+        match (signal, pid) {
+            ("term" | "int", Some(pid)) if cfg!(unix) => {
+                let flag = if signal == "int" { "-INT" } else { "-TERM" };
+                let _ = Command::new("kill").arg(flag).arg(pid.to_string()).status();
+            }
+            _ => proc.kill(),
+        }
+        Ok(Value::Null)
+    }
+}
+
+fn text_or_empty<'a>(params: &'a Value, key: &str) -> Result<&'a str, CallError> {
+    params
+        .get(key)
+        .and_then(Value::as_str)
+        .ok_or_else(|| invalid("croft-process-call-invalid", format!("`{key}` is missing.")))
+}

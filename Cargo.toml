@@ -24,6 +24,10 @@ publish = false
 # tokio, tokio-util, tokio-tungstenite, axum, futures-util (MIT); zip, sha2, minisign-verify,
 # minisign (MIT or Apache-2.0, MIT, MIT, MIT).
 [workspace.dependencies]
+# L2-4d: the OS keychain (MIT or Apache-2.0), a PTY (MIT), and HTTP for `http.request` with the OS TLS stack (MIT or Apache-2.0).
+keyring = "4.2"
+portable-pty = "0.9"
+reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
 bytes = "1.12"
 clap = { version = "4", features = ["derive"] }

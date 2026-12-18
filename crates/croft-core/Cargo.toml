@@ -12,6 +12,10 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+base64 = "0.22"
+keyring.workspace = true
+portable-pty.workspace = true
+reqwest.workspace = true
 croft-protocol = { path = "../croft-protocol", features = ["manifest", "tokio"] }
 bytes.workspace = true
 futures-util.workspace = true
@@ -28,7 +32,7 @@ serde.workspace = true
 thiserror.workspace = true
 trash.workspace = true
 # Sidecars: child processes, their pipes and the idle and backoff timers.
-tokio = { workspace = true, features = ["sync", "process", "io-util", "time", "rt", "macros"] }
+tokio = { workspace = true, features = ["sync", "process", "io-util", "time", "rt", "macros", "net"] }
 tokio-util.workspace = true
 toml.workspace = true
 toml_edit.workspace = true

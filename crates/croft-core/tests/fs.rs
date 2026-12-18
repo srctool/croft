@@ -156,7 +156,8 @@ fn nfr5_a_call_needs_the_permission_its_part_declares() {
         (&none, "fs.write", write("notes/b.md"), Err(-32000)),
         (&reader, "fs.write", write("notes/b.md"), Err(-32000)),
         (&reader, "fs.delete", uri("notes/a.md"), Err(-32000)),
-        (&reader, "secrets.get", json!({ "name": "t" }), Err(-32601)),
+        // secrets is a real namespace since L2-4d: a view without the permission is refused.
+        (&reader, "secrets.get", json!({ "name": "t" }), Err(-32000)),
     ];
     for (sprout, method, params, expected) in cases {
         assert_eq!(

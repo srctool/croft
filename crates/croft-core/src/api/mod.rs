@@ -15,16 +15,22 @@
 //! Whatever must reach a sprout (an event, a changed setting, a cancelled job) leaves as a
 //! [`Notice`] for the host to deliver, so the core stays free of windows and processes.
 
+mod ask;
 mod b64;
 mod commands;
 mod desktop;
 mod events;
 mod fs;
+mod http;
 mod jobs;
+mod live;
+mod process;
 mod projects;
+mod secrets;
 mod settings;
 mod storage;
 mod streams;
+mod terminal;
 mod tools;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -38,8 +44,10 @@ use crate::paths::Paths;
 use crate::projects::Project;
 use crate::sprouts::Sprouts;
 
+pub use ask::Asker;
 pub use desktop::{Desktop, OsDesktop};
 pub use jobs::Job;
+pub use secrets::{Keychain, MemoryVault, StoreError, Vault};
 
 /// What a cache may grow to before the oldest files go (`storage`, FR-40).
 pub const CACHE_CAP: u64 = 200 * 1024 * 1024;
@@ -159,6 +167,10 @@ pub struct Api {
     notices: broadcast::Sender<Notice>,
     pub(crate) cache_cap: u64,
     runner: Mutex<Option<Arc<dyn Runner>>>,
+    asker: Mutex<Option<Arc<dyn Asker>>>,
+    vault: Mutex<Arc<dyn Vault>>,
+    /// Programs, terminals and requests in flight.
+    live: Arc<Mutex<live::Live>>,
     desktop: Mutex<Arc<dyn Desktop>>,
     /// Rung when a stream gets data, room or is closed.
     streams_changed: Condvar,
@@ -175,6 +187,9 @@ impl Api {
             notices,
             cache_cap: CACHE_CAP,
             runner: Mutex::new(None),
+            asker: Mutex::new(None),
+            vault: Mutex::new(Arc::new(Keychain)),
+            live: Arc::default(),
             desktop: Mutex::new(Arc::new(OsDesktop)),
             streams_changed: Condvar::new(),
         }
@@ -230,6 +245,36 @@ impl Api {
     /// Forgets everything a sprout left in a field: its commands, topics and jobs. The host
     /// calls it when the sprout is turned off, uninstalled or its sidecar is gone.
     pub fn forget(&self, field: &str, sprout: &str) {
+        {
+            // What the sprout started stops with it.
+            let mut live = self.live();
+            live.processes.retain(|_, p| {
+                let mine = p.is(field, sprout);
+                if mine {
+                    p.kill();
+                }
+                !mine
+            });
+            live.terminals.retain(|_, t| {
+                let mine = t.is(field, sprout);
+                if mine {
+                    t.kill();
+                }
+                !mine
+            });
+            let (f, s) = (field.to_owned(), sprout.to_owned());
+            let cancelled: Vec<_> = live
+                .requests
+                .keys()
+                .filter(|(kf, ks, _)| *kf == f && *ks == s)
+                .cloned()
+                .collect();
+            for key in cancelled {
+                if let Some(cancel) = live.requests.remove(&key) {
+                    let _ = cancel.send(());
+                }
+            }
+        }
         let had_jobs;
         let had_commands;
         {
@@ -257,6 +302,12 @@ impl Api {
         if had_commands {
             self.notify(Notice::CommandsChanged);
         }
+    }
+
+    pub(crate) fn live(&self) -> MutexGuard<'_, live::Live> {
+        self.live
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Whether the sprout may call at all: it is installed and on in the field, and its
@@ -307,6 +358,21 @@ impl Api {
         method: &str,
         params: &Value,
     ) -> Result<Value, CallError> {
+        self.call_with_id(origin, method, params, None)
+    }
+
+    /// [`Self::call`] with the id the caller gave the request, which `http.cancel` names.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::call`].
+    pub fn call_with_id(
+        &self,
+        origin: &Origin<'_>,
+        method: &str,
+        params: &Value,
+        request_id: Option<&str>,
+    ) -> Result<Value, CallError> {
         let Some((namespace, _)) = method.split_once('.') else {
             return Err(not_served(method));
         };
@@ -324,6 +390,10 @@ impl Api {
             "storage" => self.storage(origin, method),
             "tools" => self.tools(origin, params),
             "jobs" => self.jobs(origin, method, params),
+            "process" => self.process(origin, &permissions, method, params),
+            "terminal" => self.terminal(origin, &permissions, method, params),
+            "http" => self.http(origin, &permissions, method, params, request_id),
+            "secrets" => self.secrets(origin, &permissions, method, params),
             _ => Err(not_served(method)),
         };
         if result
@@ -363,6 +433,18 @@ const SERVED: &[&str] = &[
     "fs.list",
     "fs.read",
     "fs.write",
+    "process.spawn",
+    "process.write",
+    "process.kill",
+    "terminal.open",
+    "terminal.write",
+    "terminal.resize",
+    "terminal.close",
+    "http.request",
+    "http.cancel",
+    "secrets.get",
+    "secrets.set",
+    "secrets.delete",
     "fs.stat",
     "fs.delete",
     "fs.rename",

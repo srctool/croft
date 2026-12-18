@@ -28,21 +28,27 @@ use serde_json::{Value, json};
 
 const SPROUT: &str = "test.contract";
 
-/// The manifest's `permissions` for flat names such as `fs.read`.
+/// The manifest's `permissions` for flat names such as `fs.read`. `secrets` stands for two
+/// names the cases use, `contract-token` and `other-token`.
 fn permissions(names: &[&str]) -> String {
     let mut fs = Vec::new();
+    let mut other = Vec::new();
     for name in names {
         match *name {
             "fs.read" => fs.push("read = [\"project\"]"),
             "fs.write" => fs.push("write = [\"project\"]"),
+            "secrets" => other.push("secrets = [\"contract-token\", \"other-token\"]".to_owned()),
             "fs.direct" => fs.push("direct = [\"project\"]"),
             other => panic!("the contract host doesn't declare `{other}` yet"),
         }
     }
-    if fs.is_empty() {
+    if !fs.is_empty() {
+        other.push(format!("fs = {{ {} }}", fs.join(", ")));
+    }
+    if other.is_empty() {
         String::new()
     } else {
-        format!("permissions = {{ fs = {{ {} }} }}\n", fs.join(", "))
+        format!("permissions = {{ {} }}\n", other.join(", "))
     }
 }
 
@@ -93,6 +99,8 @@ fn main() {
     sprouts.enable(&field, SPROUT).unwrap();
 
     let api = Api::new(paths.clone(), Arc::new(Broker::new(paths)));
+    // Never the real keychain: a run of the suite leaves nothing behind.
+    api.set_vault(Arc::new(croft_core::api::MemoryVault::default()));
     let mut notices = api.subscribe();
     let open = std::slice::from_ref(&project);
 

@@ -213,6 +213,9 @@ pub fn run() {
                 data_paths()?,
                 std::sync::Arc::clone(&api.api),
             ));
+            api.api.set_asker(std::sync::Arc::new(broker_cmd::HostAsker(
+                app.handle().clone(),
+            )));
             app.manage(api);
             app.manage(broker);
             api_cmd::forward(app.handle());
