@@ -8,7 +8,7 @@
 use std::fs;
 use std::path::Path;
 
-use croft_core::dock::{Dock, DockPrefs};
+use croft_core::dock::{Dock, DockEdge, DockPrefs};
 use croft_core::fields::{FieldSpec, Fields};
 use croft_core::paths::Paths;
 use croft_core::sprouts::Sprouts;
@@ -136,6 +136,7 @@ fn fr3_mode_auto_hide_width_and_position_are_kept_with_the_sprouts() {
         expanded: true,
         order: vec![id.clone()],
         position: Some((0.25, 0.5)),
+        edge: DockEdge::Bottom,
     };
     world.dock().set_prefs(&world.field, &prefs).unwrap();
     assert_eq!(world.dock().prefs(&world.field).unwrap(), prefs);
@@ -145,6 +146,39 @@ fn fr3_mode_auto_hide_width_and_position_are_kept_with_the_sprouts() {
     assert_eq!(sprouts.enabled_in(&world.field).unwrap().len(), 1);
     sprouts.disable(&world.field, &id).unwrap();
     assert_eq!(world.dock().prefs(&world.field).unwrap(), prefs);
+}
+
+#[test]
+fn fr3_every_edge_is_kept_and_an_unknown_one_is_the_left() {
+    let world = World::new();
+    assert_eq!(
+        world.dock().prefs(&world.field).unwrap().edge,
+        DockEdge::Left
+    );
+    for edge in [
+        DockEdge::Right,
+        DockEdge::Top,
+        DockEdge::Bottom,
+        DockEdge::Left,
+    ] {
+        let prefs = DockPrefs {
+            edge,
+            ..DockPrefs::default()
+        };
+        world.dock().set_prefs(&world.field, &prefs).unwrap();
+        assert_eq!(world.dock().prefs(&world.field).unwrap().edge, edge);
+    }
+    let file = world
+        .paths
+        .field_dir(&world.field)
+        .unwrap()
+        .join("sprouts.toml");
+    let text = fs::read_to_string(&file).unwrap();
+    fs::write(&file, text.replace("edge = \"left\"", "edge = \"middle\"")).unwrap();
+    assert_eq!(
+        world.dock().prefs(&world.field).unwrap().edge,
+        DockEdge::Left
+    );
 }
 
 #[test]

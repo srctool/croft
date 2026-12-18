@@ -242,10 +242,10 @@ test("FR-3 a right click on the dock button offers its options and ticks what's 
   await open(page);
   await dockButton(page).click({ button: "right" });
   await expect(option(page, "Collapsed")).toHaveAttribute("checked", "");
-  await expect(option(page, "Docked")).toHaveAttribute("checked", "");
+  await expect(option(page, "Left")).toHaveAttribute("checked", "");
   await option(page, "Floating").click();
   await expect(dock(page)).toHaveAttribute("floating", "");
-  await choose(page, "Docked");
+  await choose(page, "Left");
   await expect(dock(page)).not.toHaveAttribute("floating", "");
 });
 

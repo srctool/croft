@@ -202,6 +202,8 @@ export type DockDto_Serialize = {
 	items: DockItemDto_Serialize[],
 };
 
+export type DockEdgeDto = "left" | "right" | "top" | "bottom";
+
 export type DockItemDto = DockItemDto_Serialize | DockItemDto_Deserialize;
 
 export type DockItemDto_Deserialize = {
@@ -230,6 +232,7 @@ export type DockPrefsDto_Deserialize = {
 	/**  The floating bar's place as fractions of the window; `null` until it was moved. */
 	x?: number | null,
 	y?: number | null,
+	edge: DockEdgeDto,
 };
 
 export type DockPrefsDto_Serialize = {
@@ -240,6 +243,7 @@ export type DockPrefsDto_Serialize = {
 	/**  The floating bar's place as fractions of the window; `null` until it was moved. */
 	x: number | null,
 	y: number | null,
+	edge: DockEdgeDto,
 };
 
 export type EntryDto = {

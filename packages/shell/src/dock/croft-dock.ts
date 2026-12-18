@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Croft contributors
 
 /**
- * The sprout dock (H8, H9; FR-3): a strip at the left edge, or a bar the user moves around that can
+ * The sprout dock (H8, H9; FR-3): a strip at one edge of the window, or a bar the user moves around that can
  * hide itself. One icon per sprout with a workbench, then Add Sprout. Collapsed it shows the icons
  * only; expanded, each has its name beside it.
  *
@@ -128,6 +128,38 @@ export class CroftDock extends LitElement {
       align-self: stretch;
       width: auto;
     }
+    /* Docked at the top or bottom, the strip is a row. */
+    :host([row]) nav {
+      flex: 1;
+      flex-direction: row;
+      width: auto;
+      min-width: 0;
+      height: 40px;
+      padding: 0 6px;
+    }
+    :host([row]) .tools {
+      flex-direction: row;
+      align-items: center;
+      align-self: stretch;
+      padding: 0;
+      overflow: auto hidden;
+    }
+    :host([row]) camo-context-menu-area,
+    :host([row]) camo-badged-box {
+      flex-direction: row;
+      align-self: center;
+    }
+    :host([row][expanded]) .tools button {
+      width: auto;
+    }
+    :host([row]) hr {
+      align-self: center;
+      width: 0;
+      height: 24px;
+      margin: 0 2px;
+      border-top: 0;
+      border-left: 1px solid var(--camo-color-outline-variant, var(--camo-color-outline));
+    }
     .name {
       min-width: 0;
       overflow: hidden;
@@ -190,6 +222,7 @@ export class CroftDock extends LitElement {
     order: [],
     x: null,
     y: null,
+    edge: "left",
   };
   @property({ attribute: false }) focused: string | null = null;
   @property({ attribute: false }) badges: BadgeStore | null = null;
@@ -251,6 +284,7 @@ export class CroftDock extends LitElement {
     if (changed.has("prefs")) {
       this.toggleAttribute("floating", this.prefs.floating);
       this.toggleAttribute("expanded", this.prefs.expanded);
+      this.toggleAttribute("row", this.row);
       this.autoHide.setEnabled(this.prefs.floating && this.prefs.auto_hide);
     }
     if (changed.has("focused")) {
@@ -258,6 +292,11 @@ export class CroftDock extends LitElement {
       if (at >= 0) this.cursor = at;
     }
     this.cursor = Math.min(this.cursor, this.items.length);
+  }
+
+  /** A floating bar is always upright. */
+  private get row(): boolean {
+    return !this.prefs.floating && (this.prefs.edge === "top" || this.prefs.edge === "bottom");
   }
 
   private async reorder(from: number, to: number): Promise<void> {
@@ -279,7 +318,8 @@ export class CroftDock extends LitElement {
     const buttons = this.buttons();
     const at = buttons.indexOf(event.target as HTMLElement);
     if (at < 0) return;
-    const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+    const [back, on] = this.row ? ["ArrowLeft", "ArrowRight"] : ["ArrowUp", "ArrowDown"];
+    const step = event.key === on ? 1 : event.key === back ? -1 : 0;
     if (step && event.altKey) {
       event.preventDefault();
       if (at < this.items.length) void this.reorder(at, at + step);
@@ -298,10 +338,12 @@ export class CroftDock extends LitElement {
   private pressItem(event: PointerEvent, from: number): void {
     if (event.button !== 0) return;
     const button = event.currentTarget as HTMLElement;
-    const startY = event.clientY;
+    const row = this.row;
+    const along = (e: PointerEvent): number => (row ? e.clientX : e.clientY);
+    const start = along(event);
     this.dragged = false;
     const move = (e: PointerEvent): void => {
-      if (!this.dragged && Math.abs(e.clientY - startY) < DRAG_AFTER) return;
+      if (!this.dragged && Math.abs(along(e) - start) < DRAG_AFTER) return;
       if (!this.dragged) button.setPointerCapture(e.pointerId);
       this.dragged = true;
       this.dragging = from;
@@ -318,9 +360,9 @@ export class CroftDock extends LitElement {
         .slice(0, this.items.length)
         .map((b) => {
           const box = b.getBoundingClientRect();
-          return box.top + box.height / 2;
+          return row ? box.left + box.width / 2 : box.top + box.height / 2;
         });
-      void this.reorder(from, dropIndex(middles, e.clientY, from));
+      void this.reorder(from, dropIndex(middles, along(e), from));
     };
     button.addEventListener("pointermove", move);
     button.addEventListener("pointerup", up);
@@ -508,7 +550,7 @@ export class CroftDock extends LitElement {
           class="tools"
           role="toolbar"
           aria-label="Sprouts"
-          aria-orientation="vertical"
+          aria-orientation=${this.row ? "horizontal" : "vertical"}
           data-region="dock"
           tabindex="-1"
           @keydown=${this.onKey}

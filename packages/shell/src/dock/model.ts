@@ -26,7 +26,7 @@ export function neighbour(
   return ids[(at + step + ids.length) % ids.length] ?? null;
 }
 
-/** Where a dragged item lands: after every item whose middle is above the pointer. */
+/** Where a dragged item lands: after every item whose middle is before the pointer. */
 export function dropIndex(middles: readonly number[], y: number, from: number): number {
   return middles.filter((middle, i) => i !== from && middle < y).length;
 }

@@ -121,8 +121,14 @@ export function nextRegion(
   present: readonly string[],
   current: string | null,
   step: 1 | -1,
+  edge: "left" | "right" | "top" | "bottom" = "left",
 ): string | null {
-  const order = REGIONS.filter((r) => present.includes(r));
+  // A dock at the right or the bottom comes after the work it is beside.
+  const spec: readonly string[] =
+    edge === "right" || edge === "bottom"
+      ? REGIONS.filter((r) => r !== "dock").flatMap((r) => (r === "status-bar" ? ["dock", r] : [r]))
+      : REGIONS;
+  const order = spec.filter((r) => present.includes(r));
   if (order.length === 0) return null;
   const at = order.findIndex((r) => r === current);
   if (at < 0) return (step === 1 ? order[0] : order.at(-1)) ?? null;

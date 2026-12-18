@@ -9,8 +9,15 @@ import { keepMenuOpen } from "../dock/keep-menu-open.ts";
 import type { DockPrefs } from "../dock.ts";
 import { dueJobs, emptyStatus, type Job, memoryLabel, type StatusData } from "./model.ts";
 
-/** The two things the dock options button changes. */
-export type DockView = Pick<DockPrefs, "expanded" | "floating">;
+/** What the dock options button changes. */
+export type DockView = Pick<DockPrefs, "expanded" | "floating" | "edge">;
+
+export const DOCK_EDGES = [
+  ["left", "Left"],
+  ["right", "Right"],
+  ["top", "Top"],
+  ["bottom", "Bottom"],
+] as const;
 
 @customElement("croft-status-bar")
 export class CroftStatusBar extends LitElement {
@@ -119,7 +126,7 @@ export class CroftStatusBar extends LitElement {
     );
   }
 
-  /** A click expands or collapses the dock; a right click offers that and docked or floating. */
+  /** A click expands or collapses the dock; a right click offers that and where the dock is. */
   private dockButton() {
     const dock = this.dock;
     if (dock === null) return nothing;
@@ -150,7 +157,9 @@ export class CroftStatusBar extends LitElement {
       ${option("Expanded", dock.expanded, { expanded: true })}
       ${option("Collapsed", !dock.expanded, { expanded: false })}
       <camo-menu-divider slot="items"></camo-menu-divider>
-      ${option("Docked", !dock.floating, { floating: false })}
+      ${DOCK_EDGES.map(([edge, text]) =>
+        option(text, !dock.floating && dock.edge === edge, { edge, floating: false }),
+      )}
       ${option("Floating", dock.floating, { floating: true })}
     </camo-context-menu-area>`;
   }

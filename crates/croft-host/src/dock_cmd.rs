@@ -4,7 +4,7 @@
 //! The typed commands behind the sprout dock and its context menu (FR-3). The logic is
 //! `croft_core::dock` and `croft_core::sprouts`; this file converts types.
 
-use croft_core::dock::{Dock, DockPrefs};
+use croft_core::dock::{Dock, DockEdge, DockPrefs};
 use croft_core::installer::InstallerError;
 use croft_core::sprouts::{NoSecrets, Sprouts};
 use serde::{Deserialize, Serialize};
@@ -28,6 +28,37 @@ pub fn sprouts_changed(app: &AppHandle) {
     }
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, Type)]
+#[serde(rename_all = "lowercase")]
+pub enum DockEdgeDto {
+    Left,
+    Right,
+    Top,
+    Bottom,
+}
+
+impl From<DockEdge> for DockEdgeDto {
+    fn from(edge: DockEdge) -> Self {
+        match edge {
+            DockEdge::Left => Self::Left,
+            DockEdge::Right => Self::Right,
+            DockEdge::Top => Self::Top,
+            DockEdge::Bottom => Self::Bottom,
+        }
+    }
+}
+
+impl From<DockEdgeDto> for DockEdge {
+    fn from(edge: DockEdgeDto) -> Self {
+        match edge {
+            DockEdgeDto::Left => Self::Left,
+            DockEdgeDto::Right => Self::Right,
+            DockEdgeDto::Top => Self::Top,
+            DockEdgeDto::Bottom => Self::Bottom,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct DockPrefsDto {
     pub floating: bool,
@@ -37,6 +68,7 @@ pub struct DockPrefsDto {
     /// The floating bar's place as fractions of the window; `null` until it was moved.
     pub x: Option<f64>,
     pub y: Option<f64>,
+    pub edge: DockEdgeDto,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -72,6 +104,7 @@ pub fn dock_state(state: State<'_, InstallState>, field: String) -> Result<DockD
             order: prefs.order,
             x: prefs.position.map(|(x, _)| x),
             y: prefs.position.map(|(_, y)| y),
+            edge: prefs.edge.into(),
         },
         items: items
             .into_iter()
@@ -98,6 +131,7 @@ pub fn dock_save(
         expanded: prefs.expanded,
         order: prefs.order,
         position: prefs.x.zip(prefs.y),
+        edge: prefs.edge.into(),
     };
     Dock::new(state.0.clone())
         .set_prefs(&field, &prefs)
