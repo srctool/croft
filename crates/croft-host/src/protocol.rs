@@ -9,6 +9,7 @@
 //! the rules (paths, the CSP, what is never served) are in `croft_core::serve`, and which folder a
 //! sprout id means is `croft_core::sprouts`.
 
+use croft_core::api::Api;
 use croft_core::paths::Paths;
 use croft_core::serve::{self, Served};
 use croft_core::sprouts::Sprouts;
@@ -24,11 +25,30 @@ pub fn respond(
     referer: Option<&str>,
     if_none_match: Option<&str>,
 ) -> Served {
+    respond_with(paths, None, uri, referer, if_none_match, None)
+}
+
+/// [`respond`], and the stream URLs `fs.streamUrl` hands out (ADR-70) when `api` is there.
+pub fn respond_with(
+    paths: &Paths,
+    api: Option<&Api>,
+    uri: &str,
+    referer: Option<&str>,
+    if_none_match: Option<&str>,
+    range: Option<&str>,
+) -> Served {
     let Some(target) = serve::parse_url(uri) else {
         return Served::not_found();
     };
     if !serve::referer_allows(&target.id, referer) {
         return Served::forbidden();
+    }
+    if let Some(token) = serve::stream_token(&target.path) {
+        // The token is for one sprout and one file; any other asker gets the plain 404.
+        let file = api.and_then(|api| api.stream_file(&target.id, token));
+        return file.map_or_else(Served::not_found, |file| {
+            serve::stream(&target.id, &file, range)
+        });
     }
     // The current version's folder, or the dev folder; a sprout that isn't installed is a 404.
     let Ok(sprout) = Sprouts::new(paths.clone()).get(&target.id) else {
@@ -38,18 +58,20 @@ pub fn respond(
 }
 
 /// The Tauri handler: `register_uri_scheme_protocol("sprout", ...)`.
-pub fn handle(paths: &Paths, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
+pub fn handle(paths: &Paths, api: Option<&Api>, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     let header = |name: &str| {
         request
             .headers()
             .get(name)
             .and_then(|value| value.to_str().ok())
     };
-    let served = respond(
+    let served = respond_with(
         paths,
+        api,
         &request.uri().to_string(),
         header("referer"),
         header("if-none-match"),
+        header("range"),
     );
     into_response(served)
 }
@@ -168,7 +190,7 @@ mod tests {
             .uri("sprout://acme.notes/views/index.html")
             .body(Vec::new())
             .expect("request");
-        let response = handle(&paths, &request);
+        let response = handle(&paths, None, &request);
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(
             response

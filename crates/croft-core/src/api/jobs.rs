@@ -6,8 +6,8 @@
 
 use serde_json::{Value, json};
 
+use super::CallError;
 use super::{Api, Notice, Origin, fail, invalid, missing, text};
-use crate::standin::CallError;
 
 /// Jobs one sprout may have at once.
 const PER_SPROUT: usize = 50;

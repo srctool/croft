@@ -7,7 +7,7 @@
 //! or its sidecar, about which project), never one the sprout wrote. The router refuses what
 //! can't be called from a sprout (a method that goes the other way), asks the broker whether the
 //! sprout may call at all, and then hands the call to its namespace. `fs` stays with
-//! [`crate::standin`] until L2-4c replaces it; namespaces nobody serves yet answer `-32601`.
+//! namespaces nobody serves yet answer `-32601`.
 //!
 //! The in-host namespaces here (`commands`, `projects`, `events`, `settings`, `storage`,
 //! `tools`, `jobs`) take no manifest permission: each works on the sprout's own things only
@@ -16,8 +16,11 @@
 //! [`Notice`] for the host to deliver, so the core stays free of windows and processes.
 
 mod ask;
+mod b64;
 mod commands;
+mod desktop;
 mod events;
+mod fs;
 mod http;
 mod jobs;
 mod live;
@@ -26,11 +29,12 @@ mod projects;
 mod secrets;
 mod settings;
 mod storage;
+mod streams;
 mod terminal;
 mod tools;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 
 use serde_json::{Value, json};
 use tokio::sync::broadcast;
@@ -39,14 +43,23 @@ use crate::broker::{Broker, Context};
 use crate::paths::Paths;
 use crate::projects::Project;
 use crate::sprouts::Sprouts;
-use crate::standin::{CallError, Caller};
 
 pub use ask::Asker;
+pub use desktop::{Desktop, OsDesktop};
 pub use jobs::Job;
 pub use secrets::{Keychain, MemoryVault, StoreError, Vault};
 
 /// What a cache may grow to before the oldest files go (`storage`, FR-40).
 pub const CACHE_CAP: u64 = 200 * 1024 * 1024;
+
+/// A JSON-RPC error, with the stable code Croft's errors carry.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{message}")]
+pub struct CallError {
+    pub code: i32,
+    pub message: String,
+    pub detail: &'static str,
+}
 
 /// Which half of a sprout is calling.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -132,6 +145,14 @@ pub(crate) struct State {
     pub subscriptions: BTreeMap<(String, String), BTreeSet<String>>,
     pub jobs: BTreeMap<String, Job>,
     pub next_job: u64,
+    /// Running `fs.watch`es, by watch id.
+    pub watches: BTreeMap<String, fs::Watch>,
+    pub next_watch: u64,
+    /// The URLs `fs.streamUrl` handed out, by token.
+    pub tokens: BTreeMap<String, fs::StreamToken>,
+    /// Open `streams`, by id.
+    pub streams: BTreeMap<String, streams::Stream>,
+    pub next_stream: u64,
     /// The file tree's selection, per field and project.
     pub selections: BTreeMap<(String, String), Vec<String>>,
     /// Kinds sprouts added to a project, per project.
@@ -150,6 +171,9 @@ pub struct Api {
     vault: Mutex<Arc<dyn Vault>>,
     /// Programs, terminals and requests in flight.
     live: Arc<Mutex<live::Live>>,
+    desktop: Mutex<Arc<dyn Desktop>>,
+    /// Rung when a stream gets data, room or is closed.
+    streams_changed: Condvar,
 }
 
 impl Api {
@@ -166,6 +190,8 @@ impl Api {
             asker: Mutex::new(None),
             vault: Mutex::new(Arc::new(Keychain)),
             live: Arc::default(),
+            desktop: Mutex::new(Arc::new(OsDesktop)),
+            streams_changed: Condvar::new(),
         }
     }
 
@@ -182,6 +208,14 @@ impl Api {
             .runner
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(runner);
+    }
+
+    /// What `fs.delete` and `fs.reveal` ask of the desktop; the OS's by default.
+    pub fn set_desktop(&self, desktop: Arc<dyn Desktop>) {
+        *self
+            .desktop
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = desktop;
     }
 
     pub(crate) fn runner(&self) -> Option<Arc<dyn Runner>> {
@@ -245,6 +279,9 @@ impl Api {
         let had_commands;
         {
             let mut state = self.lock();
+            state.watches.retain(|_, w| !w.is(field, sprout));
+            state.tokens.retain(|_, t| !t.is(sprout));
+            state.streams.retain(|_, s| !s.is(field, sprout));
             state
                 .subscriptions
                 .remove(&(field.to_owned(), sprout.to_owned()));
@@ -295,7 +332,11 @@ impl Api {
         })
     }
 
-    fn context<'c>(&self, origin: &'c Origin<'_>, permissions: &'c [Value]) -> Context<'c> {
+    pub(crate) fn context<'c>(
+        &self,
+        origin: &'c Origin<'_>,
+        permissions: &'c [Value],
+    ) -> Context<'c> {
         Context {
             sprout: origin.sprout,
             field: origin.field,
@@ -340,14 +381,8 @@ impl Api {
         }
         let permissions = self.admit(origin, method)?;
         let result = match namespace {
-            "fs" => Caller {
-                sprouts: &Sprouts::new(self.paths.clone()),
-                field: origin.field,
-                sprout: origin.sprout,
-                project: origin.project,
-                broker: &self.broker,
-            }
-            .call(method, params),
+            "fs" => self.fs(origin, &permissions, method, params),
+            "streams" => self.streams(origin, &permissions, method, params),
             "commands" => self.commands(origin, method, params),
             "projects" => self.projects(origin, method, params),
             "events" => self.events(origin, method, params),
@@ -363,7 +398,7 @@ impl Api {
         };
         if result
             .as_ref()
-            .is_err_and(|e| e.code == -32000 && namespace != "fs")
+            .is_err_and(|e| e.code == -32000 && !matches!(namespace, "fs" | "streams"))
         {
             self.broker
                 .record_refusal(&self.context(origin, &permissions), method);
@@ -410,6 +445,18 @@ const SERVED: &[&str] = &[
     "secrets.get",
     "secrets.set",
     "secrets.delete",
+    "fs.stat",
+    "fs.delete",
+    "fs.rename",
+    "fs.watch",
+    "fs.unwatch",
+    "fs.streamUrl",
+    "fs.localPath",
+    "fs.reveal",
+    "streams.open",
+    "streams.write",
+    "streams.close",
+    "streams.read",
     "settings.get",
     "storage.path",
     "storage.cachePath",

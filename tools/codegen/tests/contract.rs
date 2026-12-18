@@ -101,7 +101,7 @@ const NOTE_METHODS: &[&str] = &[
     "streams.open",
     "streams.write",
     "streams.close",
-    "streams.url",
+    "streams.read",
     "openers.open",
     "openers.handle",
     "providers.call",

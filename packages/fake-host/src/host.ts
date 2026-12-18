@@ -147,7 +147,10 @@ export class FakeHost {
     { title: string; fraction?: number; message?: string; done: boolean; error?: string }
   >();
   readonly progress = new Map<string, Record<string, unknown>>();
-  readonly streams = new Map<string, { kind: string; chunks: Uint8Array[]; closed: boolean }>();
+  readonly streams = new Map<
+    string,
+    { kind: string; chunks: Uint8Array[]; closed: boolean; read: number; file?: boolean }
+  >();
   readonly switchers = new Map<string, { items: unknown[]; current?: string }>();
   readonly companions = new Set<string>();
   /** Files `fs.reveal` was asked to show. */
@@ -724,7 +727,26 @@ export class FakeHost {
       // host only keeps the bytes; tests read them through `streams` and `streamBytes`.
       "streams.open": (_context, params) => {
         const streamId = `st${this.#nextId++}`;
-        this.streams.set(streamId, { kind: str(params, "kind"), chunks: [], closed: false });
+        const uri = optStr(params, "uri");
+        if (uri === undefined) {
+          this.streams.set(streamId, {
+            kind: str(params, "kind"),
+            chunks: [],
+            closed: false,
+            read: 0,
+          });
+          return { streamId };
+        }
+        // A stream on a file is filled at once, from the offset, and is closed with its bytes.
+        const offset = typeof params.offset === "number" ? params.offset : 0;
+        const bytes = this.fs.read(this.#key(uri)).slice(offset);
+        this.streams.set(streamId, {
+          kind: str(params, "kind"),
+          chunks: [bytes],
+          closed: true,
+          read: 0,
+          file: true,
+        });
         return { streamId };
       },
       "streams.write": (_context, params) => {
@@ -739,6 +761,11 @@ export class FakeHost {
         return null;
       },
       "streams.close": (_context, params) => {
+        const stream = this.streams.get(str(params, "streamId"));
+        if (stream?.file) {
+          this.streams.delete(str(params, "streamId"));
+          return null;
+        }
         this.#openStream(params).closed = true;
         return null;
       },
@@ -760,21 +787,17 @@ export class FakeHost {
         return { opened: false };
       },
 
-      "streams.url": (_context, params) => {
+      // The fake host never waits: it returns what is there, empty while the sidecar is slow.
+      "streams.read": (_context, params) => {
         const id = str(params, "streamId");
         const stream = this.streams.get(id);
         if (!stream) throw invalid("`streamId` is not a stream");
-        if (!stream.closed) {
-          // A real URL streams the body as it arrives (ADR-65); a blob can't, so the fake host
-          // answers once the sidecar has closed the stream.
-          throw new RpcError(
-            ErrorCode.Conflict,
-            "The fake host serves a stream's URL after the sidecar closes it.",
-            { code: "croft-fake-host-streams-notClosed" },
-          );
-        }
-        const bytes = this.streamBytes(id) ?? new Uint8Array();
-        return { url: URL.createObjectURL(new Blob([bytes.slice().buffer])) };
+        const max =
+          typeof params.maxBytes === "number" ? Math.min(params.maxBytes, 1 << 20) : 65536;
+        const all = this.streamBytes(id) ?? new Uint8Array();
+        const next = all.slice(stream.read, stream.read + max);
+        stream.read += next.length;
+        return { data: toBase64(next), done: stream.closed && stream.read >= all.length };
       },
 
       "sidecar.call": async (context, params) => {

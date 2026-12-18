@@ -42,6 +42,13 @@ sysinfo = "0.40"
 # MIT or Apache-2.0: the native folder picker and "reveal in file manager", called from Rust only.
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
+# CC0-1.0 (a public-domain dedication, more permissive than the list in AGENTS.md section 6; the
+# plan names it): file watching for `fs.watch` (FR-40).
+notify = "9"
+# MIT: `fs.delete` moves to the OS trash.
+trash = "5.4"
+# MIT or Apache-2.0: unguessable tokens for stream URLs.
+getrandom = "0.4"
 thiserror = "2.0"
 tempfile = "3.27"
 toml = "1"

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Croft contributors
 
 /**
- * What a sprout view may ask of the host in L1: `croft-core::standin` answers. Errors are thrown
+ * What a sprout view may ask of the host in L1: `croft-core::api` answers. Errors are thrown
  * as JSON-RPC errors, which the bridge hands back to the view.
  */
 
