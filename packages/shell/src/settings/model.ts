@@ -6,6 +6,7 @@
 export type SettingsPage =
   | "look"
   | "keymap"
+  | "integrations"
   | "sprouts"
   | "permissions"
   | "general"
@@ -24,6 +25,7 @@ export const GROUPS: readonly {
     pages: [
       ["look", "Look"],
       ["keymap", "Keymap"],
+      ["integrations", "Integrations"],
       ["sprouts", "Sprouts"],
       ["permissions", "Permissions"],
     ],
