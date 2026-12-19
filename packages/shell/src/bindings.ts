@@ -45,6 +45,14 @@ export const commands = {
 	/**  The file tree's share of the window's width, or `None` until the user has resized it. */
 	layoutSideSize: (options?: InvokeOptions) => __TAURI_INVOKE<number | null>("layout_side_size", undefined, options),
 	layoutSetSideSize: (size: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_side_size", { size }, options),
+	/**  The rail and what shows beside the focused sprout. */
+	companionsView: (field: string, project: string | null, focused: string | null, options?: InvokeOptions) => __TAURI_INVOKE<CompanionsDto_Serialize>("companions_view", { field, project, focused }, options),
+	/**  Opens, closes or adjusts the companion area, and answers with what shows now. */
+	companionsChange: (field: string, project: string | null, focused: string | null, change: CompanionChange, options?: InvokeOptions) => __TAURI_INVOKE<CompanionsDto_Serialize>("companions_change", { field, project, focused, change }, options),
+	/**  The integrations available in the field, for Settings › Integrations. */
+	integrationsList: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<IntegrationDto[]>("integrations_list", { field }, options),
+	/**  Turns one integration on or off in the field. */
+	integrationsSet: (field: string, provider: string, partner: string, on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("integrations_set", { field, provider, partner, on }, options),
 	/**  Whether the status bar is shown; it is until the user turns it off. */
 	layoutStatusBar: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("layout_status_bar", undefined, options),
 	layoutSetStatusBar: (shown: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_status_bar", { shown }, options),
@@ -245,6 +253,51 @@ export type CommandError = {
 	message: string,
 };
 
+/**  What changed in the companion area, from the shell. */
+export type CompanionChange = 
+/**  The rail icon (or its key) was used. */
+{ kind: "toggle"; key: string } | { kind: "keep_open"; on: boolean } | 
+/**  `docked` or `collapsed`. */
+{ kind: "mode"; mode: string } | { kind: "width"; width: number };
+
+export type CompanionDto = {
+	/**  `sprout/id`. */
+	key: string,
+	sprout: string,
+	sprout_name: string,
+	version: string,
+	title: string,
+	entry: string,
+};
+
+export type CompanionsDto = CompanionsDto_Serialize | CompanionsDto_Deserialize;
+
+export type CompanionsDto_Deserialize = {
+	/**  One rail icon each, in the order the sprouts are listed. */
+	rail: CompanionDto[],
+	/**  The one that shows beside the focused sprout now. */
+	shown?: string | null,
+	keep_open: boolean,
+	/**  `docked` or `collapsed`. */
+	mode: string,
+	width?: number | null,
+	/**  The last one used, for the toggle key. */
+	last?: string | null,
+};
+
+export type CompanionsDto_Serialize = {
+	/**  One rail icon each, in the order the sprouts are listed. */
+	rail: CompanionDto[],
+	/**  The one that shows beside the focused sprout now. */
+	shown: string | null,
+	keep_open: boolean,
+	/**  `docked` or `collapsed`. */
+	mode: string,
+	width: number | null,
+	/**  The last one used, for the toggle key. */
+	last: string | null,
+};
+
 export type ConflictDto = ConflictDto_Serialize | ConflictDto_Deserialize;
 
 export type ConflictDto_Deserialize = {
@@ -429,6 +482,15 @@ export type InstanceDto_Serialize = {
 	sprout: string,
 	/**  `null` for state that follows the field, or when no project is open. */
 	project: string | null,
+};
+
+export type IntegrationDto = {
+	provider: string,
+	provider_name: string,
+	partner: string,
+	partner_name: string,
+	interface: string,
+	on: boolean,
 };
 
 export type JobDto = JobDto_Serialize | JobDto_Deserialize;

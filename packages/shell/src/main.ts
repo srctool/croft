@@ -33,6 +33,13 @@ import { createFakeSprouts } from "./fake-core/sprouts.ts";
 import type { CroftFileTree } from "./file-tree/croft-file-tree.ts";
 import type { CroftPalette, PaletteChoice } from "./palette/croft-palette.ts";
 import "./palette/croft-palette.ts";
+import {
+  appCompanions,
+  type Companions,
+  type CompanionsView,
+  createFakeCompanions,
+  NONE as NO_COMPANIONS,
+} from "./companions.ts";
 import { createFakeInstaller } from "./fake-core/install.ts";
 import { createFakeKeymap } from "./fake-core/keymap.ts";
 import { createFakeLifecycle } from "./fake-core/lifecycle.ts";
@@ -64,12 +71,15 @@ import { emptyStatus, type StatusData } from "./status-bar/model.ts";
 import "./status-bar/croft-status-bar.ts";
 import { appSidecars, type RecoveryAction, type Sidecars } from "./sidecars.ts";
 import "./settings/croft-settings.ts";
+import type { CroftCompanionArea } from "./companion/croft-companion.ts";
+import type { CompanionChange } from "./companions.ts";
 import { registerFileIcons } from "./file-tree/icons.ts";
 import { getLayout, type Layout } from "./layout.ts";
 import { Controller, keyOf } from "./lifecycle/controller.ts";
 import type { CroftStage } from "./lifecycle/croft-stage.ts";
 import type { StageArea } from "./lifecycle/divider.ts";
 import { appLifecycle, type Lifecycle } from "./lifecycle.ts";
+import "./companion/croft-companion.ts";
 import "./lifecycle/croft-stage.ts";
 import { appNotices, type Notices } from "./notices.ts";
 import type { CroftToasts } from "./notifications/croft-toasts.ts";
@@ -153,6 +163,21 @@ export class CroftApp extends LitElement {
       flex: 1;
       min-width: 0;
     }
+    /* The workbench, then the companion area and its rail at the right edge (ADR-54). */
+    .beside {
+      display: flex;
+      gap: var(--croft-panel-gap);
+      height: 100%;
+      min-width: 0;
+    }
+    .beside > main {
+      flex: 1;
+      min-width: 0;
+    }
+    .beside > croft-companion-area,
+    .beside > croft-companion-rail {
+      flex: none;
+    }
     .focused {
       text-align: center;
     }
@@ -220,6 +245,7 @@ export class CroftApp extends LitElement {
   @state() private benchTree = "show";
   @state() private running: readonly RunningSprout[] = [];
   @query("croft-stage") private stage!: CroftStage;
+  @query("croft-companion-area") private companionArea!: CroftCompanionArea | null;
   private lifecycle: Lifecycle = appLifecycle;
   private sproutsPort: Sprouts = appSprouts;
   private calls: Calls = appCalls;
@@ -267,6 +293,8 @@ export class CroftApp extends LitElement {
   private readonly layout: Layout = getLayout();
   private projects: Projects = inApp ? appProjects : noProjects;
   private readonly keymapPort: Keymap = inApp ? appKeymap : createFakeKeymap();
+  private readonly companionsPort: Companions = inApp ? appCompanions : createFakeCompanions();
+  @state() private companions: CompanionsView = NO_COMPANIONS;
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (event.key === "Escape" && this.fullScreen) {
@@ -630,7 +658,13 @@ export class CroftApp extends LitElement {
       void this.notices.post("error", "This sprout couldn’t be opened.");
     });
     // The look is applied by now, so the frames read the new tokens.
-    if (changed.has("field")) this.stage?.themeChanged();
+    if (changed.has("field")) {
+      this.stage?.themeChanged();
+      this.companionArea?.themeChanged();
+    }
+    if (["field", "focused", "projectsState", "dock"].some((k) => changed.has(k))) {
+      void this.syncCompanions();
+    }
   }
 
   private focusSprout(id: string | null | undefined): void {
@@ -916,6 +950,68 @@ export class CroftApp extends LitElement {
     return this.focused !== null && !this.takeover && !this.settingsPage;
   }
 
+  /** The workbench with the companion area and rail beside it (FR-48, ADR-54). */
+  private beside() {
+    const shown = this.companions.rail.find((c) => c.key === this.companions.shown) ?? null;
+    const ready = this.field !== null && !this.takeover && !this.settingsPage;
+    return html`<div class="beside">
+      ${this.workbench()}
+      ${
+        ready
+          ? html`<croft-companion-area
+                .shown=${shown}
+                .field=${this.field?.id ?? ""}
+                .project=${this.projectsState.active}
+                .collapsed=${this.companions.mode === "collapsed"}
+                .keepOpen=${this.companions.keep_open}
+                .width=${this.companions.width}
+                .calls=${this.calls}
+                @croft-companion-change=${(e: CustomEvent<CompanionChange>) =>
+                  void this.changeCompanion(e.detail)}
+              ></croft-companion-area>
+              <croft-companion-rail
+                .rail=${this.companions.rail}
+                .shown=${this.companions.shown}
+                @croft-companion-change=${(e: CustomEvent<CompanionChange>) =>
+                  void this.changeCompanion(e.detail)}
+              ></croft-companion-rail>`
+          : nothing
+      }
+    </div>`;
+  }
+
+  /** What shows beside the focused sprout follows the integrations and what the project kept. */
+  private async syncCompanions(): Promise<void> {
+    if (!this.field) {
+      this.companions = NO_COMPANIONS;
+      return;
+    }
+    try {
+      this.companions = await this.companionsPort.view(
+        this.field.id,
+        this.projectsState.active,
+        this.focused,
+      );
+      this.companionArea?.forget(new Set(this.companions.rail.map((c) => c.key)));
+    } catch (error) {
+      console.error("croft: couldn't read the companions", error);
+    }
+  }
+
+  private async changeCompanion(change: CompanionChange): Promise<void> {
+    if (!this.field) return;
+    try {
+      this.companions = await this.companionsPort.change(
+        this.field.id,
+        this.projectsState.active,
+        this.focused,
+        change,
+      );
+    } catch (error) {
+      console.error("croft: couldn't change the companion", error);
+    }
+  }
+
   /**
    * The main area: onboarding or an install, the Settings tab, or the focused sprout. The stage
    * is always there, hidden or not, so its frames are never made again.
@@ -949,6 +1045,8 @@ export class CroftApp extends LitElement {
                 .usage=${this.usage}
                 .permissions=${this.permissions}
                 .keymap=${this.keymapPort}
+                .companions=${this.companionsPort}
+                @croft-integrations-changed=${() => void this.syncCompanions()}
                 .mac=${this.chrome?.mac ?? false}
                 .project=${
                   this.projectsState.open.find((p) => p.id === this.projectsState.active) ?? null
@@ -1049,7 +1147,7 @@ export class CroftApp extends LitElement {
             : nothing
         }
       </camo-pane>
-      <camo-pane size=${1 - size}>${this.workbench()}</camo-pane>
+      <camo-pane size=${1 - size}>${this.beside()}</camo-pane>
     </camo-split-pane>`;
   }
 

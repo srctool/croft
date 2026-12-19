@@ -578,6 +578,8 @@ pub struct ProjectState {
     pub sprouts: BTreeMap<String, serde_json::Value>,
     /// The workbench layout each sprout shows in this project (ADR-68), by sprout id.
     pub layouts: BTreeMap<String, String>,
+    /// The companion area: which companion is open and how (ADR-52).
+    pub companion: crate::companions::CompanionState,
 }
 
 /// `state/<field>/<project>.json`; the same folder in two fields has two states.

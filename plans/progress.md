@@ -375,3 +375,10 @@ Ruling: "tabs" means the project chips in the title bar; the active one keeps `�
 - Ruling: a switcher's commands are named `<last segment of the sprout id>.switcher.<id>` (`farmhand.switcher.profile`), with `.next`, `.previous` and `:<item id>` — why: the note's examples — cost if wrong: two sprouts with the same last segment collide; use the full id.
 - Ruling: presets differ only by `croft.palette.open` (JetBrains `mod+shift+a`) until the real presets are written — why: nothing else is specified — cost if wrong: add rows to the table.
 - Not verified here: the page in the running app (recording a key with a real keyboard); whether the OS delivers the reserved keys to the window.
+
+- 2026-12-19: L2-10 (#35) on `feat/L2-10-companions`: companion rail and area, integrations. Tests: `tests/companions.rs` 7 pass.
+- Ruling: a companion contributes `{ part, id, title, view | entry }` and `view` names a view in `contributes.views` — why: the manifest leaves companion keys open and this reuses the view's entry — cost if wrong: change the keys before sprouts use them.
+- Ruling: the rail icon opens the companion beside the focused sprout only; beside others it closes again unless Keep open is on — why: ADR-54 says it closes beside others and opens from the rail beside any sprout — cost if wrong: a rule about how long a rail-opened companion stays.
+- Ruling: a companion the user closed is remembered per project (`dismissed`) and doesn't open by itself again — why: otherwise closing it beside Tend would be undone by the next focus change — cost if wrong: a way to reset it.
+- Ruling: the pop-out window and window-scoped sprouts are not in this task — why: each needs a second window or a new state store that the rest of L2 doesn't use — cost if wrong: they come as their own task.
+- Not verified here: the companion area, rail and Integrations page in the running app (not opened); no sprout in the repo declares a companion yet, so the area is only exercised by the core tests.

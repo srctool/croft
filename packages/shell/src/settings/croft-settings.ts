@@ -8,11 +8,13 @@
 
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import type { Companions } from "../companions.ts";
 import type { Core, FieldDto, LookDto } from "../core.ts";
 import type { Keymap } from "../keymap.ts";
 import type { Permissions, PermissionsPage } from "../permissions.ts";
 import { ACCENTS, schemeFor } from "../theme/compact.ts";
 import type { MemoryReport, Storage, Usage } from "../usage.ts";
+import "./croft-integrations.ts";
 import "./croft-keymap.ts";
 import { formatBytes, GROUPS, LATER, type RunningSprout, type SettingsPage } from "./model.ts";
 
@@ -140,6 +142,7 @@ export class CroftSettings extends LitElement {
   @property({ type: Boolean }) statusBar = true;
   @property({ attribute: false }) permissions!: Permissions;
   @property({ attribute: false }) keymap!: Keymap;
+  @property({ attribute: false }) companions!: Companions;
   /** Whether keys are shown the Mac way. */
   @property({ type: Boolean }) mac = false;
   /** The project on screen, whose trust and grants Permissions shows. */
@@ -449,6 +452,12 @@ export class CroftSettings extends LitElement {
         .mac=${this.mac}
         field=${this.field?.id ?? ""}
       ></croft-keymap>`;
+    }
+    if (this.page === "integrations") {
+      return html`<croft-integrations
+        .companions=${this.companions}
+        field=${this.field?.id ?? ""}
+      ></croft-integrations>`;
     }
     if (this.page === "permissions") return this.permissionsPage();
     if (this.page === "storage") return this.storagePage();
