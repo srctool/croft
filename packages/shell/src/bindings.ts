@@ -122,6 +122,8 @@ export const commands = {
 	/**  Show log (recovery panel): reveals the sidecar's log file in the file manager. */
 	sidecarShowLog: (field: string, sprout: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("sidecar_show_log", { field, sprout }, options),
 	permissionsAnswer: (id: number, answer: AnswerDto, options?: InvokeOptions) => __TAURI_INVOKE<null>("permissions_answer", { id, answer }, options),
+	/**  The shell's answer: whether the sprout took the resource. */
+	openersHandled: (id: number, handled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("openers_handled", { id, handled }, options),
 	/**  The shell's answer to a [`UiAsked`]; `null` is a dismissal (or, for `fullScreen`, a no). */
 	uiAnswer: (id: number, answer: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("ui_answer", { id, answer }, options),
 	/**  The user left full screen with Esc: the sprout is told. */
@@ -137,6 +139,7 @@ export const commands = {
 export const events = {
 	apiNotice: makeEvent<ApiNotice_Serialize, ApiNotice_Deserialize>("api-notice"),
 	fullScreenChanged: makeEvent<FullScreenChanged, FullScreenChanged>("full-screen-changed"),
+	handoffAsked: makeEvent<HandoffAsked, HandoffAsked>("handoff-asked"),
 	jobsChanged: makeEvent<JobsChanged, JobsChanged>("jobs-changed"),
 	notificationsChanged: makeEvent<NotificationsChanged_Serialize, NotificationsChanged_Deserialize>("notifications-changed"),
 	permissionAsked: makeEvent<PermissionAsked_Serialize, PermissionAsked_Deserialize>("permission-asked"),
@@ -363,6 +366,16 @@ export type GrantDto = {
 	words: string,
 	/**  Given in the project on screen. */
 	here: boolean,
+};
+
+/**  The shell of `window` shows `sprout` and hands it the resource (`openers.handle`). */
+export type HandoffAsked = {
+	window: string,
+	id: number,
+	field: string,
+	sprout: string,
+	/**  The `openers.handle` params as JSON text. */
+	params: string,
 };
 
 export type InstalledDto = {

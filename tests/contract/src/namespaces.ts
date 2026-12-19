@@ -33,7 +33,9 @@ export const NAMESPACES: Record<string, Namespace> = {
   jobs: { cases: jobs },
   lifecycle: { cases: lifecycle },
   mcp: pending("L2-7"),
-  openers: pending("L2-5"),
+  openers: pending(
+    "L2-5: needs a second sprout that opens the resource on both hosts; real host in crates/croft-core/tests/openers.rs",
+  ),
   process: pending(
     "L2-4d: needs a program both hosts run; real host in crates/croft-core/tests/system.rs",
   ),

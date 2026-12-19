@@ -24,6 +24,7 @@ mod fs;
 mod http;
 mod jobs;
 mod live;
+mod openers;
 mod process;
 mod projects;
 mod secrets;
@@ -48,6 +49,7 @@ use crate::sprouts::Sprouts;
 pub use ask::Asker;
 pub use desktop::{Desktop, OsDesktop};
 pub use jobs::Job;
+pub use openers::{Handoff, Picker};
 pub use secrets::{Keychain, MemoryVault, StoreError, Vault};
 pub use ui::{Clipboard, MemoryClipboard, Presenter};
 
@@ -160,6 +162,9 @@ pub(crate) struct State {
     pub next_watch: u64,
     /// The URLs `fs.streamUrl` handed out, by token.
     pub tokens: BTreeMap<String, fs::StreamToken>,
+    /// What a hand-off gave each sprout, by `(field, sprout)`: the addresses and whether it may
+    /// write them (ADR-67). Gone when the sprout is turned off or uninstalled.
+    pub handed: BTreeMap<(String, String), BTreeMap<String, bool>>,
     /// Open `streams`, by id.
     pub streams: BTreeMap<String, streams::Stream>,
     pub next_stream: u64,
@@ -178,6 +183,8 @@ pub struct Api {
     pub(crate) cache_cap: u64,
     runner: Mutex<Option<Arc<dyn Runner>>>,
     asker: Mutex<Option<Arc<dyn Asker>>>,
+    handoff: Mutex<Option<Arc<dyn Handoff>>>,
+    picker: Mutex<Option<Arc<dyn Picker>>>,
     presenter: Mutex<Option<Arc<dyn Presenter>>>,
     clipboard: Mutex<Option<Arc<dyn Clipboard>>>,
     vault: Mutex<Arc<dyn Vault>>,
@@ -200,6 +207,8 @@ impl Api {
             cache_cap: CACHE_CAP,
             runner: Mutex::new(None),
             asker: Mutex::new(None),
+            handoff: Mutex::new(None),
+            picker: Mutex::new(None),
             presenter: Mutex::new(None),
             clipboard: Mutex::new(None),
             vault: Mutex::new(Arc::new(Keychain)),
@@ -259,6 +268,7 @@ impl Api {
     /// Forgets everything a sprout left in a field: its commands, topics and jobs. The host
     /// calls it when the sprout is turned off, uninstalled or its sidecar is gone.
     pub fn forget(&self, field: &str, sprout: &str) {
+        self.openers_forget(field, sprout);
         {
             // What the sprout started stops with it.
             let mut live = self.live();
@@ -408,6 +418,7 @@ impl Api {
             "terminal" => self.terminal(origin, &permissions, method, params),
             "http" => self.http(origin, &permissions, method, params, request_id),
             "secrets" => self.secrets(origin, &permissions, method, params),
+            "openers" => self.openers(origin, &permissions, params),
             "ui" => self.ui(origin, &permissions, method, params),
             "clipboard" => self.clipboard_call(origin, &permissions, method, params),
             _ => Err(not_served(method)),
@@ -481,6 +492,7 @@ const SERVED: &[&str] = &[
     "jobs.start",
     "jobs.update",
     "jobs.finish",
+    "openers.open",
     "ui.notify",
     "ui.quickPick",
     "ui.input",

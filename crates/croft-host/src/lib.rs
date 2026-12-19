@@ -17,6 +17,7 @@ mod layout_cmd;
 mod lifecycle_cmd;
 mod manage_cmd;
 mod notifications_cmd;
+pub mod openers_cmd;
 mod projects_cmd;
 pub mod protocol;
 mod sidecar_cmd;
@@ -154,6 +155,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             sidecar_cmd::sidecar_turn_off,
             sidecar_cmd::sidecar_show_log,
             broker_cmd::permissions_answer,
+            openers_cmd::openers_handled,
             ui_cmd::ui_answer,
             ui_cmd::ui_exit_full_screen,
             broker_cmd::permissions_page,
@@ -168,6 +170,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             sidecar_cmd::SidecarEvent,
             api_cmd::ApiNotice,
             api_cmd::JobsChanged,
+            openers_cmd::HandoffAsked,
             ui_cmd::UiAsked,
             ui_cmd::UiShown,
             ui_cmd::FullScreenChanged
@@ -202,6 +205,7 @@ pub fn run() {
                 projects_cmd::window_closed(window.app_handle(), window.label());
                 lifecycle_cmd::window_closed(window.app_handle(), window.label());
                 broker_cmd::window_closed(window.app_handle(), window.label());
+                openers_cmd::window_closed(window.app_handle(), window.label());
                 ui_cmd::window_closed(window.app_handle(), window.label());
             }
         })
@@ -224,6 +228,11 @@ pub fn run() {
             api.api.set_asker(std::sync::Arc::new(broker_cmd::HostAsker(
                 app.handle().clone(),
             )));
+            app.manage(openers_cmd::HandoffState::default());
+            api.api
+                .set_handoff(std::sync::Arc::new(openers_cmd::HostHandoff(
+                    app.handle().clone(),
+                )));
             app.manage(ui_cmd::UiState::default());
             ui_cmd::install(app.handle(), &api);
             app.manage(api);
