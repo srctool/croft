@@ -1,10 +1,14 @@
 # Changelog: the plugin API
 
-Every change to the plugin API lands here, with a version bump, **before** the host or any sprout uses it (ADR-44). Until 1.0 a minor version may break; from 1.0 changes within a major are additive, and deprecations are announced one major ahead. The version is `croft_protocol::API_VERSION` and `@srctool/sprout`'s `API_VERSION`; sprouts declare the range they need as `api = "^0.2"` in `sprout.toml`.
+Every change to the plugin API lands here, with a version bump, **before** the host or any sprout uses it (ADR-44). Until 1.0 a minor version may break; from 1.0 changes within a major are additive, and deprecations are announced one major ahead. The version is `croft_protocol::API_VERSION` and `@srctool/sprout`'s `API_VERSION`; sprouts declare the range they need as `api = "^0.3"` in `sprout.toml`.
 
 A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION` has no entry below.
 
 ## [Unreleased]
+
+## [0.3.0], 2026-12-19
+
+The L2 additions below, in one minor bump so a sprout changes its `api` range once. **Under 1.0 a minor may break: `api = "^0.2"` no longer matches, declare `"^0.3"`.** The version is `0.3.0` for `croft-protocol`, `srctool-sprout`, `@srctool/sprout` and `@srctool/fake-host`.
 
 ### Added
 - **`workbench.setSide({ open })` → `{ open }`** (srctool/croft#145): a sprout opens or closes the side area of its own workbench. A closed side area takes no space, and neither does its divider; the views in it keep running. `-32004` when the sprout has no view in `side`. No permission; it changes only the caller's own workbench. The file tree is the sprout's own, drawn in that area (ADR pending).

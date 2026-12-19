@@ -225,7 +225,7 @@ impl World {
         fs::create_dir_all(&sprout).unwrap();
         fs::write(
             sprout.join("sprout.toml"),
-            "id = \"test.petal\"\nname = \"petal\"\nversion = \"1.0.0\"\napi = \"^0.2\"\nlicense = \"Apache-2.0\"\n\n\
+            "id = \"test.petal\"\nname = \"petal\"\nversion = \"1.0.0\"\napi = \"^0.3\"\nlicense = \"Apache-2.0\"\n\n\
              [[parts]]\nid = \"main\"\nrequired = true\npermissions = { fs = { read = [\"project\"], write = [\"project\"] } }\n",
         )
         .unwrap();

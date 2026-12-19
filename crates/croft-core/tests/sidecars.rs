@@ -529,7 +529,7 @@ impl Brokered {
         fs::write(
             dir.join("sprout.toml"),
             format!(
-                "id = \"test.sample\"\nname = \"Sample\"\nversion = \"1.0.0\"\napi = \"^0.2\"\n\
+                "id = \"test.sample\"\nname = \"Sample\"\nversion = \"1.0.0\"\napi = \"^0.3\"\n\
                  license = \"Apache-2.0\"\n\n[[parts]]\nid = \"main\"\nrequired = true\n{permissions}\n\
                  \n[sidecar]\ncommand = \"sidecar/bin\"\n"
             ),
@@ -614,7 +614,7 @@ impl Manifests {
         fs::write(
             dir.join("sprout.toml"),
             format!(
-                "id = \"test.sample\"\nname = \"Sample\"\nversion = \"1.0.0\"\napi = \"^0.2\"\n\
+                "id = \"test.sample\"\nname = \"Sample\"\nversion = \"1.0.0\"\napi = \"^0.3\"\n\
                  license = \"Apache-2.0\"\n\n[[parts]]\nid = \"main\"\nrequired = true\n{sidecar}\n"
             ),
         )
