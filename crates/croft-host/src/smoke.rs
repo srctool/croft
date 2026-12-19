@@ -27,6 +27,13 @@ pub fn requested() -> Option<PathBuf> {
     std::env::var_os("CROFT_SMOKE_SPROUT").map(PathBuf::from)
 }
 
+/// Whether the run goes on after the view's first call (`CROFT_SMOKE_HOLD`), so a harness can
+/// measure the app with the view live.
+#[must_use]
+pub fn hold() -> bool {
+    std::env::var_os("CROFT_SMOKE_HOLD").is_some()
+}
+
 static DONE: AtomicBool = AtomicBool::new(false);
 
 /// Whether a call from `sprout` is the first one the view check waits for (the view makes several
