@@ -461,6 +461,7 @@ export class CroftSettings extends LitElement {
         .agents=${this.agents}
         field=${this.field?.id ?? ""}
       ></croft-agents>`;
+    }
     if (this.page === "integrations") {
       return html`<croft-integrations
         .companions=${this.companions}
