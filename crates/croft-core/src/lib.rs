@@ -18,6 +18,7 @@ pub mod installer;
 pub mod keymap;
 pub mod lifecycle;
 pub mod manage;
+pub mod mcp;
 pub mod menu;
 pub mod notifications;
 pub mod package;

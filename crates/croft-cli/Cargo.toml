@@ -12,7 +12,9 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+croft-core = { path = "../croft-core" }
 croft-protocol = { path = "../croft-protocol" }
+serde_json.workspace = true
 
 [[bin]]
 name = "croft"

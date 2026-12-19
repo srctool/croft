@@ -17,6 +17,7 @@ mod keymap_cmd;
 mod layout_cmd;
 mod lifecycle_cmd;
 mod manage_cmd;
+mod mcp_cmd;
 mod menu_cmd;
 mod notifications_cmd;
 pub mod openers_cmd;
@@ -111,6 +112,11 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             projects_cmd::projects_save_tree_state,
             layout_cmd::layout_side_size,
             layout_cmd::layout_set_side_size,
+            mcp_cmd::agents_page,
+            mcp_cmd::agents_set,
+            mcp_cmd::agents_set_act,
+            mcp_cmd::agents_set_tool,
+            mcp_cmd::agents_stop,
             layout_cmd::layout_status_bar,
             layout_cmd::layout_set_status_bar,
             layout_cmd::layout_stage_sizes,
@@ -258,6 +264,7 @@ pub fn run() {
             api_cmd::forward(app.handle());
             sidecar_cmd::forward(app.handle());
             app.manage(projects_cmd::ProjectsState::new(data_paths()?));
+            mcp_cmd::start(app.handle(), &data_paths()?);
             app.manage(layout_cmd::LayoutState::new(data_paths()?));
             app.manage(usage_cmd::UsageState::new(data_paths()?));
             app.manage(lifecycle_cmd::LifecycleState::new(data_paths()?));
