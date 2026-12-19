@@ -68,8 +68,10 @@ test("FR-11 Memory shows numbers and keeps the budget", async ({ page }) => {
 
 test("FR-11 unbuilt pages say so, and Close returns to the workbench", async ({ page }) => {
   await open(page);
-  await nav(page, "Agents").click();
-  await expect(settings(page).getByText("Agents connect once Croft")).toBeVisible();
+  await nav(page, "Updates").click();
+  await expect(
+    settings(page).getByText("Updates are checked once releases of Croft exist."),
+  ).toBeVisible();
   await settings(page).locator('camo-button[text="Close"]').click();
   await expect(settings(page)).toHaveCount(0);
   await expect(page.getByText("No sprout focused.")).toBeVisible();

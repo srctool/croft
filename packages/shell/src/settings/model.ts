@@ -46,7 +46,6 @@ export const GROUPS: readonly {
 /** Pages that aren't built yet, and what will be there. */
 export const LATER: Partial<Record<SettingsPage, string>> = {
   general: "There is nothing to set for Croft as a whole yet.",
-  agents: "Agents connect once Croft serves its tools to them.",
   updates: "Updates are checked once releases of Croft exist.",
 };
 
