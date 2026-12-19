@@ -27,6 +27,7 @@ mod projects_cmd;
 pub mod protocol;
 mod providers_cmd;
 mod sidecar_cmd;
+pub mod smoke;
 pub mod ui_cmd;
 mod usage_cmd;
 
@@ -68,7 +69,8 @@ fn app_info(app: AppHandle) -> AppInfo {
 fn shell_ready(app: AppHandle) {
     tracing::info!("shell ready");
     println!("croft: shell-ready");
-    if smoke_requested() {
+    // A view check goes on until the sprout's view calls the host (`smoke`).
+    if smoke_requested() && smoke::requested().is_none() {
         app.exit(0);
     }
 }
@@ -238,6 +240,9 @@ pub fn run() {
             builder.mount_events(app);
             let mut workspace = Workspace::new(data_paths()?);
             // A later start shows the field the main window had (Container › Startup).
+            if let Some(folder) = smoke::requested() {
+                smoke::seed(&data_paths()?, &folder)?;
+            }
             fields_cmd::restore_main(&mut workspace, &data_paths()?);
             app.manage(fields_cmd::AppState {
                 workspace: Mutex::new(workspace),

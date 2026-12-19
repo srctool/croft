@@ -9,7 +9,7 @@
 use croft_core::api::{Endpoint, Origin};
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use tauri::{State, Window};
+use tauri::{AppHandle, State, Window};
 
 use crate::api_cmd::ApiState;
 use crate::fields_cmd::CommandError;
@@ -37,6 +37,7 @@ pub struct CallReplyDto {
 #[specta::specta]
 #[allow(clippy::too_many_arguments)]
 pub async fn sprout_call(
+    app: AppHandle,
     window: Window,
     projects: State<'_, ProjectsState>,
     api: State<'_, ApiState>,
@@ -76,6 +77,7 @@ pub async fn sprout_call(
     // Some calls wait for the user's answer or for a program, so they don't run on the async
     // workers.
     let api = std::sync::Arc::clone(&api.api);
+    let watched = sprout.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         api.call(
             &Origin {
@@ -91,6 +93,10 @@ pub async fn sprout_call(
     })
     .await
     .map_err(|_| CommandError::state())?;
+    if result.is_ok() && crate::smoke::is_watched(&watched) {
+        println!("croft: view-ready {watched}");
+        app.exit(0);
+    }
     Ok(match result {
         Ok(value) => CallReplyDto {
             result: Some(value.to_string()),

@@ -96,6 +96,50 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then target/debug/croft.exe --smoke; else target/debug/croft --smoke; fi
 
+  # L2-14b: a sample sprout's view loads in the real app on all three OSes. The app starts on a
+  # seeded data folder (a field with the Notes sample, a project, the sprout focused) and exits 0
+  # when the view's first call reaches the host through the broker, 1 after 60 s without one.
+  app-view:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux system packages for Tauri
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf xvfb
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The samples carry a built copy of the view SDK.
+      - run: pnpm --filter @srctool/sprout --filter "./sprouts/*" build
+      - name: Build the app (debug, no installer)
+        run: pnpm tauri build --debug --no-bundle
+      - name: View check
+        shell: bash
+        env:
+          CROFT_SMOKE: "1"
+        run: |
+          export CROFT_HOME="$RUNNER_TEMP/croft-home"
+          export CROFT_SMOKE_SPROUT="$PWD/sprouts/sample-notes"
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a target/debug/croft | tee view.log
+          elif [ "$RUNNER_OS" = "Windows" ]; then
+            target/debug/croft.exe | tee view.log
+          else
+            target/debug/croft | tee view.log
+          fi
+          grep -q "croft: view-ready srctool.sample-notes" view.log
+
   dco:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
