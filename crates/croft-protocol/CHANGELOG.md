@@ -9,6 +9,11 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 ### Added
 - **`fs.imageUrl({ uri, size })` → `{ state, url? }` and the `fs.imageReady` notification `{ uri, size, url }`** (srctool/croft#175): a sprout asks for a project image at `size` `"grid"` (320 px on the long edge) or `"carousel"` (1600 px), and gets `{ state: "ready", url }` (a stream-style URL on the sprout's own origin, for an `<img>`), `{ state: "pending" }` while Croft makes it in the background (then `fs.imageReady` follows with the URL), or `{ state: "failed" }` for a file that isn't a JPEG, PNG or WebP Croft can read. Croft keeps the versions on disk per project and sprout, keyed by path, size and modified time; it starts making the grid versions when a project opens, makes the next and previous images of a carousel ahead, and removes them when the project is closed or the sprout is uninstalled. Needs `fs.read`, as `fs.streamUrl` does; works on Linux too (an `<img>` loads from the custom scheme there). `-32602` for a file that isn't a file or a `size` that isn't one of the two.
 
+## [0.3.2], 2026-12-20
+
+### Changed
+- **`fs.streamUrl`'s URL with no `Range` header over 64 MiB** (srctool/croft#187, ADR-70): answers `413` (with `Accept-Ranges: bytes`) instead of the whole file. The host sends a response as one buffer, so the whole-file answer of 0.3.1 held the entire file in memory; ask for a big file with `Range`, as media elements do. A file up to 64 MiB still gets `200` with the whole file, and a request **with** `Range` is unchanged (`206`, at most 8 MiB per response).
+
 ## [0.3.1], 2026-12-20
 
 ### Changed
