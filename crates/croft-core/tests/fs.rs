@@ -809,3 +809,33 @@ fn fr_49_a_stream_on_a_file_is_read_from_the_offset_and_needs_fs_read() {
         Err(-32602)
     );
 }
+
+/// #185: a stream URL fetched with no `Range` header (a download, a `fetch`) gets the whole file;
+/// only a ranged request is cut to the 8 MiB chunk a player asks again from.
+#[test]
+fn fr_49_a_stream_url_with_no_range_gets_the_whole_file_and_a_range_gets_a_chunk() {
+    const NINE_MIB: u64 = 9 * 1024 * 1024;
+    const CHUNK: usize = 8 * 1024 * 1024;
+    let dir = tempfile::tempdir().expect("temp dir");
+    let file = dir.path().join("big.mp4");
+    let bytes: Vec<u8> = (0..NINE_MIB).map(|i| (i % 251) as u8).collect();
+    std::fs::write(&file, &bytes).expect("write file");
+
+    let whole = croft_core::serve::stream("acme.notes", &file, None);
+    assert_eq!(whole.status, 200);
+    assert_eq!(whole.body.len() as u64, NINE_MIB, "not cut to the chunk");
+    assert!(whole.body == bytes, "the same bytes");
+    assert_eq!(whole.header("content-range"), None);
+    assert_eq!(whole.header("accept-ranges"), Some("bytes"));
+
+    let ranged = croft_core::serve::stream("acme.notes", &file, Some("bytes=0-"));
+    assert_eq!(ranged.status, 206);
+    assert_eq!(ranged.body.len(), CHUNK, "a ranged request keeps the chunk");
+    assert_eq!(
+        ranged.header("content-range"),
+        Some(format!("bytes 0-{}/{NINE_MIB}", CHUNK - 1).as_str())
+    );
+    let rest = croft_core::serve::stream("acme.notes", &file, Some(&format!("bytes={CHUNK}-")));
+    assert_eq!(rest.status, 206);
+    assert_eq!(rest.body.len() as u64, NINE_MIB - CHUNK as u64);
+}
