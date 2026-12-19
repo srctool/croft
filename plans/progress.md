@@ -375,3 +375,10 @@ Ruling: "tabs" means the project chips in the title bar; the active one keeps `�
 - Ruling: a switcher's commands are named `<last segment of the sprout id>.switcher.<id>` (`farmhand.switcher.profile`), with `.next`, `.previous` and `:<item id>` — why: the note's examples — cost if wrong: two sprouts with the same last segment collide; use the full id.
 - Ruling: presets differ only by `croft.palette.open` (JetBrains `mod+shift+a`) until the real presets are written — why: nothing else is specified — cost if wrong: add rows to the table.
 - Not verified here: the page in the running app (recording a key with a real keyboard); whether the OS delivers the reserved keys to the window.
+
+- 2026-12-19: L2-9 (#34) on `feat/L2-9-app-menu`: the app menu. Tests: `tests/menu.rs` 9 pass, `tests/switchers.rs` has the menu-run test.
+- Ruling: only items whose action exists today are in the menu; the rest of the note's items are listed in `plans/L2.md` as not built — why: an item that does nothing is worse than none — cost if wrong: add them as the actions land.
+- Ruling: a sprout's menu command is delivered as the notification `commands.execute { id }` to its views and sidecar, not as a request — why: nobody waits for an answer and the host has no request path to views — cost if wrong: add a request route later; sprouts that handle the notification keep working.
+- Ruling: on macOS the native menu items carry the keymap's keys as accelerators, so a key also works while focus is inside a sprout frame — why: the OS delivers it before the web view — cost if wrong: a key pressed in the frame could run twice (menu and shell); drop the accelerator on the items the shell already handles.
+- Ruling: the new host commands `croft.settings.keymap`, `croft.palette.open`, `croft.app.quit` and `croft.window.close` join `HOST_COMMANDS` — why: the menu runs them and the palette lists them — cost if wrong: remove them from the list.
+- Not verified here: the native menu bar on macOS and the ≡ menu and `Alt` row in the running app (I did not open the app); Windows and Linux.

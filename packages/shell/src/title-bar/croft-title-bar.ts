@@ -10,6 +10,7 @@
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import type { CommandError, Core, FieldDto } from "../core.ts";
+import type { Menu } from "../menu.ts";
 import type { Notices } from "../notices.ts";
 import { noProjects, type Projects, type ProjectsState } from "../projects.ts";
 import type { WindowChrome } from "../window-chrome.ts";
@@ -17,6 +18,7 @@ import type { CroftFieldDialog, FieldDialogMode, FieldDialogResult } from "./cro
 import type { CroftFieldMenu, FieldAction } from "./croft-field-menu.ts";
 import type { CroftProjectMenu, ProjectAction } from "./croft-project-menu.ts";
 import { nextProject, type Shortcut, shortcutFor } from "./model.ts";
+import "./croft-app-menu.ts";
 import "./croft-field-dialog.ts";
 import "./croft-field-menu.ts";
 import "./croft-project-chips.ts";
@@ -70,6 +72,8 @@ export class CroftTitleBar extends LitElement {
   @property({ attribute: false }) projects: Projects = noProjects;
   @property({ attribute: false }) chrome!: WindowChrome;
   @property({ attribute: false }) notices!: Notices;
+  /** The app menu, drawn here on Windows and Linux; the host draws it on macOS. */
+  @property({ attribute: false }) menus: readonly Menu[] = [];
   /** During first start the bar holds nothing but the window's own buttons (ADR-36). */
   @property({ type: Boolean }) bare = false;
   /** The project switcher exists to serve sprouts: it appears once the field has one. */
@@ -131,6 +135,11 @@ export class CroftTitleBar extends LitElement {
       if (path.endsWith(".sprout")) continue;
       await this.project({ kind: "open", path });
     }
+  }
+
+  /** A menu item that is one of the bar's own shortcuts (Projects…, Fields…). */
+  trigger(shortcut: Shortcut): boolean {
+    return this.run(shortcut);
   }
 
   /** Region shortcuts belong to the app; everything else the bar handles is its own. */
@@ -294,6 +303,11 @@ export class CroftTitleBar extends LitElement {
         @dragover=${(e: DragEvent) => e.preventDefault()}
         @drop=${this.dropFolder}
       >
+        ${
+          this.chrome.mac || this.bare
+            ? nothing
+            : html`<croft-app-menu .menus=${this.menus}></croft-app-menu>`
+        }
         ${
           this.bare || !this.showProjects
             ? nothing

@@ -59,6 +59,13 @@ export const commands = {
 	/**  Every file of the project, for the palette. Async: walking a big folder takes a moment. */
 	projectsFiles: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("projects_files", { id }, options),
 	commandsList: (options?: InvokeOptions) => __TAURI_INVOKE<CommandDto[]>("commands_list", undefined, options),
+	/**  The menu for the field and the focused sprout. On macOS it also becomes the menu bar. */
+	menuSync: (field: string, sprout: string | null, hasProject: boolean, options?: InvokeOptions) => __TAURI_INVOKE<MenuDto_Serialize[]>("menu_sync", { field, sprout, hasProject }, options),
+	/**
+	 *  An item was chosen. A sprout's switcher item or command is delivered to the sprout; anything
+	 *  else is Croft's own, and the shell runs it.
+	 */
+	menuRun: (field: string, id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("menu_run", { field, id }, options),
 	keymapPage: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<KeymapPageDto_Serialize>("keymap_page", { field }, options),
 	keymapCheck: (field: string, command: string, key: string, scope: string | null, options?: InvokeOptions) => __TAURI_INVOKE<KeyCheckDto_Serialize>("keymap_check", { field, command, key, scope }, options),
 	keymapBind: (field: string, command: string, key: string, scope: string | null, replace: boolean, options?: InvokeOptions) => __TAURI_INVOKE<KeymapPageDto_Serialize>("keymap_bind", { field, command, key, scope, replace }, options),
@@ -152,6 +159,7 @@ export const events = {
 	handoffAsked: makeEvent<HandoffAsked, HandoffAsked>("handoff-asked"),
 	jobsChanged: makeEvent<JobsChanged, JobsChanged>("jobs-changed"),
 	keymapChanged: makeEvent<KeymapChanged, KeymapChanged>("keymap-changed"),
+	menuAction: makeEvent<MenuAction, MenuAction>("menu-action"),
 	notificationsChanged: makeEvent<NotificationsChanged_Serialize, NotificationsChanged_Deserialize>("notifications-changed"),
 	permissionAsked: makeEvent<PermissionAsked_Serialize, PermissionAsked_Deserialize>("permission-asked"),
 	sidecarChanged: makeEvent<SidecarChanged_Serialize, SidecarChanged_Deserialize>("sidecar-changed"),
@@ -568,6 +576,51 @@ export type MemoryDto = {
 	children_mb: number,
 	includes_webview: boolean,
 	budget_mb: number,
+};
+
+/**  The user chose a menu item that is Croft's own: the shell runs the command. */
+export type MenuAction = {
+	id: string,
+};
+
+export type MenuDto = MenuDto_Serialize | MenuDto_Deserialize;
+
+export type MenuDto_Deserialize = {
+	id: string,
+	title: string,
+	items: MenuItemDto_Deserialize[],
+};
+
+export type MenuDto_Serialize = {
+	id: string,
+	title: string,
+	items: MenuItemDto_Serialize[],
+};
+
+export type MenuItemDto = MenuItemDto_Serialize | MenuItemDto_Deserialize;
+
+export type MenuItemDto_Deserialize = {
+	/**  `command`, `separator` or `submenu`. */
+	kind: string,
+	id?: string | null,
+	title: string,
+	/**  The key as the keymap writes it (`mod+alt+p`). */
+	key?: string | null,
+	enabled: boolean,
+	checked?: boolean | null,
+	items: MenuItemDto_Deserialize[],
+};
+
+export type MenuItemDto_Serialize = {
+	/**  `command`, `separator` or `submenu`. */
+	kind: string,
+	id: string | null,
+	title: string,
+	/**  The key as the keymap writes it (`mod+alt+p`). */
+	key: string | null,
+	enabled: boolean,
+	checked: boolean | null,
+	items: MenuItemDto_Serialize[],
 };
 
 export type NoticeDto = NoticeDto_Serialize | NoticeDto_Deserialize;
