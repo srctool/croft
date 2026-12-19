@@ -29,8 +29,12 @@ fn folder(root: &Path) -> std::path::PathBuf {
 }
 
 fn started(dir: &Path) -> (DevWatcher, mpsc::Receiver<DevChange>) {
+    started_with(dir, Duration::from_millis(100))
+}
+
+fn started_with(dir: &Path, debounce: Duration) -> (DevWatcher, mpsc::Receiver<DevChange>) {
     let (tx, rx) = mpsc::channel();
-    let watcher = DevWatcher::new(Duration::from_millis(100), move |change| {
+    let watcher = DevWatcher::new(debounce, move |change| {
         let _ = tx.send(change);
     });
     watcher.sync(&[("dev.demo".to_owned(), dir.to_path_buf())]);
@@ -38,7 +42,10 @@ fn started(dir: &Path) -> (DevWatcher, mpsc::Receiver<DevChange>) {
     // reports the files made just before it started, late. None of that is a save: wait until
     // nothing more arrives, so each test sees only its own writes.
     std::thread::sleep(Duration::from_millis(300));
-    while rx.recv_timeout(Duration::from_millis(700)).is_ok() {}
+    while rx
+        .recv_timeout(debounce + Duration::from_millis(700))
+        .is_ok()
+    {}
     (watcher, rx)
 }
 
@@ -115,10 +122,16 @@ fn fr_23_what_isnt_the_sprouts_code_is_ignored_and_a_dropped_folder_stops_being_
 fn fr_23_saves_gathered_before_a_folder_is_dropped_are_not_reported_after_it() {
     let root = tempfile::tempdir().unwrap();
     let dir = folder(root.path());
-    let (watcher, rx) = started(&dir);
-    // A save, then the drop inside the debounce: the gathered save must not go out.
+    // A debounce far longer than anything the test thread can be stalled by (a loaded CI runner
+    // oversleeps), so the save is certainly still being gathered when the folder is dropped.
+    let debounce = Duration::from_secs(2);
+    let (watcher, rx) = started_with(&dir, debounce);
     fs::write(dir.join("views/index.html"), "<p>d</p>").unwrap();
-    std::thread::sleep(Duration::from_millis(30));
+    std::thread::sleep(Duration::from_millis(100));
     watcher.sync(&[]);
-    assert_eq!(next_quiet(&rx), None);
+    // Wait past the moment the gathered save would have gone out.
+    assert_eq!(
+        rx.recv_timeout(debounce + Duration::from_secs(1)).ok(),
+        None
+    );
 }

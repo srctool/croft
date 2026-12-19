@@ -44,7 +44,10 @@ impl DevWatcher {
         let (raised, saved) = mpsc::channel::<Raised>();
         let active = Arc::new(Mutex::new(HashSet::new()));
         let live = Arc::clone(&active);
-        let watching = move |sprout: &str| live.lock().is_ok_and(|set| set.contains(sprout));
+        let watching = {
+            let live = Arc::clone(&live);
+            move |sprout: &str| live.lock().is_ok_and(|set| set.contains(sprout))
+        };
         std::thread::spawn(move || {
             // Per sprout: whether any gathered file was the sidecar's.
             let mut pending: HashMap<String, bool> = HashMap::new();
@@ -60,7 +63,12 @@ impl DevWatcher {
                     Err(RecvTimeoutError::Timeout) => {
                         for (sprout, sidecar) in pending.drain() {
                             // Dropped while its saves were being gathered: nothing to reload.
-                            if watching(&sprout) {
+                            // The check and the call happen under one lock, so a `sync` that
+                            // drops the folder either runs before (nothing goes out) or after
+                            // (the call was already made), never in between. `on_change` must
+                            // not call `sync`.
+                            let Ok(active) = live.lock() else { continue };
+                            if active.contains(&sprout) {
                                 on_change(DevChange { sprout, sidecar });
                             }
                         }
@@ -82,10 +90,14 @@ impl DevWatcher {
         let Ok(mut watchers) = self.watchers.lock() else {
             return;
         };
-        watchers.retain(|id, (folder, _)| folders.iter().any(|(i, f)| i == id && f == folder));
+        let kept =
+            |id: &String, folder: &PathBuf| folders.iter().any(|(i, f)| i == id && f == folder);
+        // Stop reporting a dropped sprout first, then drop its watcher: saves still on their way
+        // (FSEvents delivers late) meet the guard, not a watcher that is already gone.
         if let Ok(mut active) = self.active.lock() {
-            *active = watchers.keys().cloned().collect();
+            active.retain(|id| watchers.get(id).is_some_and(|(folder, _)| kept(id, folder)));
         }
+        watchers.retain(|id, (folder, _)| kept(id, folder));
         for (id, folder) in folders {
             if watchers.contains_key(id) {
                 continue;
