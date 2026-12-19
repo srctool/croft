@@ -11,9 +11,7 @@ use std::sync::{Arc, Mutex};
 
 use croft_core::api::MemoryVault;
 use croft_core::fields::{FieldSpec, Fields};
-use croft_core::mcp::{
-    Activity, AgentState, Agents, Failure, Host, Server, Tool, socket_path, token,
-};
+use croft_core::mcp::{Activity, AgentState, Agents, Failure, Host, Server, Tool, token};
 use croft_core::paths::Paths;
 use croft_core::sprouts::Sprouts;
 use serde_json::{Value, json};
@@ -424,6 +422,7 @@ mod over_a_socket {
     use tokio::net::{UnixListener, UnixStream};
 
     use super::*;
+    use croft_core::mcp::socket_path;
 
     async fn send(stream: &mut BufReader<UnixStream>, line: Value) -> Value {
         stream

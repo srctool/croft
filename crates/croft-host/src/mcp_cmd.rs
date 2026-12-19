@@ -8,6 +8,7 @@
 
 use std::sync::Arc;
 
+#[cfg(unix)]
 use croft_core::api::Keychain;
 use croft_core::mcp::{self, Activity, AgentState, Agents, Failure, Host, Kind, Server, Tool};
 use croft_core::paths::Paths;
