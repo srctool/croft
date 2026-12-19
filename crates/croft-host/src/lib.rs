@@ -13,6 +13,7 @@ mod commands_cmd;
 mod dock_cmd;
 mod fields_cmd;
 mod install_cmd;
+mod keymap_cmd;
 mod layout_cmd;
 mod lifecycle_cmd;
 mod manage_cmd;
@@ -120,6 +121,12 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             notifications_cmd::notifications_mark_read,
             projects_cmd::projects_files,
             commands_cmd::commands_list,
+            keymap_cmd::keymap_page,
+            keymap_cmd::keymap_check,
+            keymap_cmd::keymap_bind,
+            keymap_cmd::keymap_unbind,
+            keymap_cmd::keymap_reset,
+            keymap_cmd::keymap_set_preset,
             usage_cmd::storage_report,
             usage_cmd::storage_clear_cache,
             usage_cmd::storage_clear_tools,
@@ -171,6 +178,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             sidecar_cmd::SidecarEvent,
             api_cmd::ApiNotice,
             api_cmd::JobsChanged,
+            keymap_cmd::KeymapChanged,
             openers_cmd::HandoffAsked,
             ui_cmd::UiAsked,
             ui_cmd::UiShown,

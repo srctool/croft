@@ -32,6 +32,7 @@ mod secrets;
 mod settings;
 mod storage;
 mod streams;
+mod switchers;
 mod terminal;
 mod tools;
 mod ui;
@@ -54,6 +55,7 @@ pub use jobs::Job;
 pub use openers::{Handoff, Picker};
 pub use providers::Provider;
 pub use secrets::{Keychain, MemoryVault, StoreError, Vault};
+pub use switchers::Switcher;
 pub use ui::{Clipboard, MemoryClipboard, Presenter};
 
 /// What a cache may grow to before the oldest files go (`storage`, FR-40).
@@ -104,6 +106,8 @@ pub enum Notice {
     JobsChanged,
     /// A sprout registered a command; read them with [`Api::commands`].
     CommandsChanged,
+    /// A sprout reported or lost the items of a switcher; read them with [`Api::switchers`].
+    SwitchersChanged { field: String },
     /// Something for the shell to draw that needs no answer: `notify`, `progress`, `badge` or
     /// `statusItem`, with the call's params.
     Ui {
@@ -175,6 +179,8 @@ pub(crate) struct State {
     pub selections: BTreeMap<(String, String), Vec<String>>,
     /// Kinds sprouts added to a project, per project.
     pub kinds: BTreeMap<String, BTreeSet<String>>,
+    /// What sprouts reported for their switchers, by `(field, sprout, switcher id)`.
+    pub switchers: BTreeMap<(String, String, String), switchers::Switcher>,
 }
 
 /// The plugin API of one running Croft.
@@ -274,6 +280,7 @@ impl Api {
     /// calls it when the sprout is turned off, uninstalled or its sidecar is gone.
     pub fn forget(&self, field: &str, sprout: &str) {
         self.openers_forget(field, sprout);
+        self.switchers_forget(field, sprout);
         {
             // What the sprout started stops with it.
             let mut live = self.live();
@@ -425,6 +432,7 @@ impl Api {
             "secrets" => self.secrets(origin, &permissions, method, params),
             "workbench" => self.workbench(origin, method, params),
             "providers" => self.providers(origin, method, params),
+            "switchers" => self.switchers_call(origin, method, params),
             "openers" => self.openers(origin, &permissions, params),
             "ui" => self.ui(origin, &permissions, method, params),
             "clipboard" => self.clipboard_call(origin, &permissions, method, params),
@@ -502,6 +510,8 @@ const SERVED: &[&str] = &[
     "workbench.setLayout",
     "workbench.current",
     "providers.call",
+    "switchers.setItems",
+    "switchers.setCurrent",
     "providers.available",
     "openers.open",
     "ui.notify",
