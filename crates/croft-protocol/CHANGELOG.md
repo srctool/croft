@@ -6,6 +6,11 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ## [Unreleased]
 
+## [0.3.1], 2026-12-20
+
+### Changed
+- **`fs.streamUrl`'s URL with no `Range` header** (srctool/croft#185, ADR-70): a plain GET (a download, a `fetch`) gets the whole file with `200`, no `Content-Range`, `Accept-Ranges: bytes`. Before, it got a `206` with only the first 8 MiB, which a client that can't send another request took as the whole file. A request **with** a `Range` header is unchanged: `206` with `Content-Range`, at most 8 MiB per response, `416` past the end.
+
 ## [0.3.0], 2026-12-19
 
 The L2 additions below, in one minor bump so a sprout changes its `api` range once. **Under 1.0 a minor may break: `api = "^0.2"` no longer matches, declare `"^0.3"`.** The version is `0.3.0` for `croft-protocol`, `srctool-sprout`, `@srctool/sprout` and `@srctool/fake-host`.
