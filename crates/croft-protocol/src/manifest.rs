@@ -425,6 +425,19 @@ fn semantic_checks(report: &mut Report, manifest: &Value) {
             ),
         );
     }
+    let extension = text("kind") == "extension";
+    if extension && text("extends").is_empty() {
+        report.error(
+            "extends",
+            "an extension says which interface it extends, for example `extends = \"srctool.tend/language@1\"`",
+        );
+    }
+    if !extension && manifest.get("extends").is_some() {
+        report.error(
+            "extends",
+            "only `kind = \"extension\"` can extend an interface",
+        );
+    }
     match semver::VersionReq::parse(text("api")) {
         Err(error) => report.error(
             "api",

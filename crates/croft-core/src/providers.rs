@@ -101,6 +101,87 @@ pub fn providers_of(
     Ok(found)
 }
 
+/// Whether a sprout can use an extension's interface (FR-28, ADR-35).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Extends {
+    /// An installed sprout provides exactly this interface and version.
+    Ready { provider: String },
+    /// No installed sprout provides the interface at all.
+    NoProvider { interface: String },
+    /// Sprouts provide the interface, but not this version.
+    NeedsVersion {
+        interface: String,
+        needed: String,
+        provider: String,
+        provides: Vec<String>,
+    },
+}
+
+impl Extends {
+    /// What the installer tells the user; `None` when it just works.
+    #[must_use]
+    pub fn message(&self) -> Option<String> {
+        match self {
+            Self::Ready { .. } => None,
+            Self::NoProvider { interface } => Some(format!(
+                "No sprout that provides `{interface}` is installed. Install one first; this extension has nothing to extend."
+            )),
+            Self::NeedsVersion {
+                interface,
+                needed,
+                provider,
+                provides,
+            } => Some(format!(
+                "Needs `{interface}@{needed}`; {provider} provides {}. It installs but won't start until {provider} is newer.",
+                provides.join(", ")
+            )),
+        }
+    }
+}
+
+/// Checks `extends` (`name@version`) against every installed sprout's `provides`. A dev folder
+/// counts like any other.
+///
+/// # Errors
+///
+/// When the installed sprouts can't be listed.
+pub fn extension_status(sprouts: &Sprouts, extends: &str) -> Result<Extends, SproutsError> {
+    let (name, version) = split(extends);
+    let mut same_name: Vec<(String, String)> = Vec::new();
+    for installed in sprouts.list()? {
+        let Ok(manifest) = sprouts.manifest(&installed) else {
+            continue;
+        };
+        for provided in listed(&manifest, "provides") {
+            let (provided_name, provided_version) = split(provided);
+            if provided_name != name {
+                continue;
+            }
+            if provided_version == version || (version.is_none() && provided_version.is_none()) {
+                return Ok(Extends::Ready {
+                    provider: installed.name,
+                });
+            }
+            same_name.push((installed.name.clone(), provided.to_owned()));
+        }
+    }
+    let Some((provider, _)) = same_name.first().cloned() else {
+        return Ok(Extends::NoProvider {
+            interface: extends.to_owned(),
+        });
+    };
+    Ok(Extends::NeedsVersion {
+        interface: name.to_owned(),
+        needed: version.unwrap_or("1").to_owned(),
+        provides: same_name
+            .iter()
+            .filter(|(p, _)| *p == provider)
+            .map(|(_, provided)| provided.clone())
+            .collect(),
+        provider,
+    })
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {

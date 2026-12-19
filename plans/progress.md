@@ -356,3 +356,8 @@ Ruling: "tabs" means the project chips in the title bar; the active one keeps `�
 - Ruling: a name without a version takes the highest version provided, ties go by sprout id, an unreachable provider is skipped — why: ADR-30 versions and a stable order — cost if wrong: ask the user to pick a provider.
 - Ruling: `providers.call` reaches a provider only through its sidecar, as the request `providers.call` with the caller's params — why: views can't answer a request yet — cost if wrong: add a view route later; no API change.
 - Ruling: a sprout never calls itself through an interface (its own provision is skipped) — why: ADR-7 — cost if wrong: allow it.
+
+- 2026-12-19: L2-11 (#36) on `feat/L2-11-extensions`: extensions of sprout interfaces. Tests: `tests/installer.rs` fr_28 x3 pass (9 in file), `croft-protocol` manifest test fr28 passes.
+- Ruling: `kind` (`sprout` or `extension`) and `extends` become manifest keys now — why: ADR-35 and Plugin Model already define them and the schema rejects unknown keys; changelog entry added first (ADR-44) — cost if wrong: remove two optional keys.
+- Ruling: a provider is any installed sprout (any field, dev folders too) whose manifest lists the interface under `provides` — why: install happens before the field's sprouts are chosen — cost if wrong: also require it on in the field.
+- Ruling: no provider refuses the install (FR-28); a version nobody provides installs and doesn't start, with a message naming the needed version (ADR-48, Plugin Model) — why: the notes differ in wording and these two together satisfy both — cost if wrong: refuse both.

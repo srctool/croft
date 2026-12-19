@@ -15,6 +15,8 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 - **`providers.call` is served** (FR-44, srctool/croft#31): the description now says how it works. The caller lists the interface under `[interfaces]` `requires` or `recommends` (else `-32000`), the provider under `provides`; a name without `@version` takes the highest version, the first provider that can be reached answers, and the host sends it the request `providers.call` with the same params on its sidecar. No new method and no new field.
 
+- **Manifest keys `kind` and `extends`** (ADR-35, FR-28, srctool/croft#36): `kind = "extension"` marks an add-on to one sprout and `extends = "<interface>@<version>"` names the interface it extends. An extension without `extends`, or `extends` on a sprout, is an error. No API method changes. The host refuses to install an extension when no installed sprout provides the interface, and an extension of a version no sprout provides installs but doesn't start (the installer names the version it needs).
+
 ### Removed
 - **`streams.url`** (ADR-65, added in 0.2.0, superseded by ADR-70): no host ever served it. Pull with `streams.read`. `fs.streamUrl` stays, with Range support, where the webview plays it (macOS and Windows); on Linux it answers `-32004` and the SDK's media helper pulls the file instead.
 

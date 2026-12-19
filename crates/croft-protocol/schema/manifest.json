@@ -18,6 +18,15 @@
     "api": { "description": "The plugin API versions the sprout needs, as a SemVer range, for example ^0.2.", "type": "string", "minLength": 1 },
     "license": { "description": "An SPDX license expression, for example MPL-2.0.", "type": "string", "minLength": 1 },
     "icon": { "description": "Path of the icon inside the sprout, for example icon.svg.", "type": "string", "minLength": 1 },
+    "kind": {
+      "description": "sprout (the default) is a mini app; extension adds to one sprout through an interface it publishes, has no dock icon or workbench of its own, and shows inside that sprout (ADR-35).",
+      "enum": ["sprout", "extension"]
+    },
+    "extends": {
+      "description": "For kind = extension: the interface it extends, namespaced and versioned, for example srctool.tend/language@1.",
+      "type": "string",
+      "minLength": 1
+    },
     "forked_from": {
       "description": "The id of the sprout this one is a fork of (ADR-20).",
       "type": "string",

@@ -212,3 +212,16 @@ fn fr60_system_open_is_flagged_as_wide_and_direct_access_is_known() {
     );
     assert!(!rendered.contains("error"), "{rendered}");
 }
+
+#[test]
+fn fr28_an_extension_names_the_interface_it_extends_and_a_sprout_cannot() {
+    let head = "id = \"acme.flutter\"\nname = \"Flutter\"\nversion = \"0.1.0\"\napi = \"^0.2\"\nlicense = \"MIT\"\n";
+    let (ok, _) = validate_toml(&format!(
+        "{head}kind = \"extension\"\nextends = \"srctool.tend/language@1\"\n"
+    ));
+    assert!(ok.is_valid(), "{}", show(&ok));
+    let (missing, _) = validate_toml(&format!("{head}kind = \"extension\"\n"));
+    assert!(show(&missing).contains("extends: an extension says which interface"));
+    let (wrong, _) = validate_toml(&format!("{head}extends = \"srctool.tend/language@1\"\n"));
+    assert!(show(&wrong).contains("only `kind = \"extension\"` can extend"));
+}
