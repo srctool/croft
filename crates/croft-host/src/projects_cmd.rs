@@ -120,6 +120,7 @@ fn require_field(app: &AppState, window: &WebviewWindow) -> Result<String, Comma
 #[specta::specta]
 pub fn projects_state(
     app: State<'_, AppState>,
+    api: State<'_, crate::api_cmd::ApiState>,
     state: State<'_, ProjectsState>,
     window: WebviewWindow,
 ) -> Result<ProjectsDto, CommandError> {
@@ -127,6 +128,10 @@ pub fn projects_state(
         return Ok(ProjectsDto::default());
     };
     let view = state.lock()?.view(window.label(), &field)?;
+    // After a restart the open projects get what they were missing made (once per run).
+    for project in &view.open {
+        api.api.images_prewarm(&project.id, &project.root);
+    }
     Ok(ProjectsDto {
         open: view.open.into_iter().map(Into::into).collect(),
         active: view.active,
@@ -138,14 +143,15 @@ pub fn projects_state(
 #[specta::specta]
 pub fn projects_open(
     app: State<'_, AppState>,
+    api: State<'_, crate::api_cmd::ApiState>,
     state: State<'_, ProjectsState>,
     window: WebviewWindow,
     path: String,
 ) -> Result<(), CommandError> {
     let field = require_field(&app, &window)?;
-    state
-        .lock()?
-        .open(window.label(), &field, &PathBuf::from(path))?;
+    let mut projects = state.lock()?;
+    let id = projects.open(window.label(), &field, &PathBuf::from(path))?;
+    prewarm(&api, &projects, window.label(), &id);
     Ok(())
 }
 
@@ -155,6 +161,7 @@ pub fn projects_open(
 #[specta::specta]
 pub async fn projects_pick_folder(
     app: AppHandle,
+    api: State<'_, crate::api_cmd::ApiState>,
     fields: State<'_, AppState>,
     state: State<'_, ProjectsState>,
     window: WebviewWindow,
@@ -172,8 +179,22 @@ pub async fn projects_pick_folder(
         code: "croft-projects-open-notFolder".into(),
         message: e.to_string(),
     })?;
-    state.lock()?.open(window.label(), &field, &folder)?;
+    let mut projects = state.lock()?;
+    let id = projects.open(window.label(), &field, &folder)?;
+    prewarm(&api, &projects, window.label(), &id);
     Ok(())
+}
+
+/// A project was opened: the sprouts that made images for it before get what's missing made.
+fn prewarm(
+    api: &crate::api_cmd::ApiState,
+    projects: &croft_core::projects::Projects,
+    window: &str,
+    id: &str,
+) {
+    if let Ok(project) = projects.get(window, id) {
+        api.api.images_prewarm(&project.id, &project.root);
+    }
 }
 
 #[tauri::command]
@@ -189,11 +210,18 @@ pub fn projects_activate(
 #[tauri::command]
 #[specta::specta]
 pub fn projects_close(
+    api: State<'_, crate::api_cmd::ApiState>,
     state: State<'_, ProjectsState>,
     window: WebviewWindow,
     id: String,
 ) -> Result<(), CommandError> {
-    Ok(state.lock()?.close(window.label(), &id)?)
+    let mut projects = state.lock()?;
+    projects.close(window.label(), &id)?;
+    // Another window may still have it open; its images stay then.
+    if !projects.is_open_anywhere(&id) {
+        api.api.images_clear_project(&id);
+    }
+    Ok(())
 }
 
 #[tauri::command]

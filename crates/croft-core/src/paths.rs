@@ -212,6 +212,12 @@ impl Paths {
         Ok(self.cache.join("sprouts").join(check_id(field)?))
     }
 
+    /// The image cache (`fs.imageUrl`): one folder per project, and in it one per sprout.
+    #[must_use]
+    pub fn images_dir(&self) -> PathBuf {
+        self.cache.join("images")
+    }
+
     /// A sprout's cache in one field (`storage.cachePath`).
     ///
     /// # Errors

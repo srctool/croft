@@ -598,6 +598,14 @@ export class FakeHost {
         const bytes = this.fs.read(this.#key(str(params, "uri")));
         return { url: URL.createObjectURL(new Blob([bytes.slice().buffer])) };
       },
+      "fs.imageUrl": (_context, params) => {
+        const size = str(params, "size");
+        if (size !== "grid" && size !== "carousel") throw invalid("`size` is `grid` or `carousel`");
+        // The fake host makes no versions: the file itself is the answer, ready at once (the
+        // real host answers pending first and sends fs.imageReady).
+        const bytes = this.fs.read(this.#key(str(params, "uri")));
+        return { state: "ready", url: URL.createObjectURL(new Blob([bytes.slice().buffer])) };
+      },
 
       "process.spawn": () => {
         throw unavailable("process runner");

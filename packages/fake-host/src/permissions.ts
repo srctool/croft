@@ -26,6 +26,7 @@ const METHOD_PERMISSION: Record<string, Permission> = {
   "fs.watch": "fs.read",
   "fs.unwatch": "fs.read",
   "fs.streamUrl": "fs.read",
+  "fs.imageUrl": "fs.read",
   "fs.reveal": "fs.read",
   "fs.localPath": "fs.direct",
   "clipboard.write": "clipboard.write",

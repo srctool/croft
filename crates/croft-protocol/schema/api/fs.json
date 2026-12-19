@@ -13,8 +13,10 @@
     "fs.watch": { "kind": "request", "direction": "sprout-to-host", "params": "FsWatchParams", "result": "FsWatchResult" },
     "fs.unwatch": { "kind": "request", "direction": "sprout-to-host", "params": "FsUnwatchParams", "result": "Null" },
     "fs.streamUrl": { "kind": "request", "direction": "sprout-to-host", "params": "FsUriParams", "result": "FsStreamUrlResult" },
+    "fs.imageUrl": { "kind": "request", "direction": "sprout-to-host", "params": "FsImageUrlParams", "result": "FsImageUrlResult" },
     "fs.localPath": { "kind": "request", "direction": "sprout-to-host", "params": "FsUriParams", "result": "FsLocalPathResult" },
     "fs.reveal": { "kind": "request", "direction": "sprout-to-host", "params": "FsUriParams", "result": "Null" },
+    "fs.imageReady": { "kind": "notification", "direction": "host-to-sprout", "params": "FsImageReadyParams" },
     "fs.changed": { "kind": "notification", "direction": "host-to-sprout", "params": "FsChangedParams" },
     "fs.rescan": { "kind": "notification", "direction": "host-to-sprout", "params": "FsRescanParams" }
   },
@@ -108,6 +110,35 @@
       "type": "object",
       "required": ["url"],
       "properties": { "url": { "description": "A URL on the sprout's own origin (sprout://<id>/.croft/stream/<token>) for a media element; supports Range requests. The token is unguessable, tied to the sprout and to this one file, and expires.", "type": "string" } }
+    },
+    "FsImageSize": {
+      "description": "grid is 320 px and carousel 1600 px on the long edge. An image already smaller is not enlarged.",
+      "type": "string",
+      "enum": ["grid", "carousel"]
+    },
+    "FsImageUrlParams": {
+      "type": "object",
+      "required": ["uri", "size"],
+      "properties": { "uri": { "$ref": "common.json#/definitions/Uri" }, "size": { "$ref": "#/definitions/FsImageSize" } }
+    },
+    "FsImageUrlResult": {
+      "description": "ready: url is on the sprout's own origin (sprout://<id>/.croft/stream/<token>), for an <img>; the token is as fsStreamUrl's. pending: Croft is making the version in the background (a call for it moves it to the front of the queue) and sends fs.imageReady when it is done. failed: the file isn't a JPEG, PNG or WebP Croft can read, or is too large to decode; the call is not retried until the file changes.",
+      "type": "object",
+      "required": ["state"],
+      "properties": {
+        "state": { "type": "string", "enum": ["ready", "pending", "failed"] },
+        "url": { "description": "Present when state is ready.", "type": "string", "minLength": 1 }
+      }
+    },
+    "FsImageReadyParams": {
+      "description": "A version asked for with fs.imageUrl (and answered pending) is ready.",
+      "type": "object",
+      "required": ["uri", "size", "url"],
+      "properties": {
+        "uri": { "$ref": "common.json#/definitions/Uri" },
+        "size": { "$ref": "#/definitions/FsImageSize" },
+        "url": { "type": "string", "minLength": 1 }
+      }
     },
     "FsLocalPathResult": {
       "description": "For sidecars only: a view that calls fs.localPath gets -32000. Needs the fs.direct permission. The path is on the sidecar's own device; a URI that names another device gets -32004 (ADR-64).",

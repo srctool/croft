@@ -258,6 +258,8 @@ pub fn run() {
                 data_paths()?,
                 std::sync::Arc::clone(&api.api),
             ));
+            // The thread that makes the cached image versions (`fs.imageUrl`).
+            api.api.start_images();
             api.api.set_asker(std::sync::Arc::new(broker_cmd::HostAsker(
                 app.handle().clone(),
             )));

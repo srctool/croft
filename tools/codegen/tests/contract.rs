@@ -129,6 +129,8 @@ const ADDED: &[&str] = &[
     "fs.unwatch",
     "fs.changed",
     "fs.rescan",
+    "fs.imageUrl",
+    "fs.imageReady",
     "switchers.selected",
 ];
 

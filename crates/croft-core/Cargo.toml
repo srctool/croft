@@ -20,6 +20,7 @@ croft-protocol = { path = "../croft-protocol", features = ["manifest", "tokio"] 
 bytes.workspace = true
 futures-util.workspace = true
 getrandom.workspace = true
+image.workspace = true
 ignore.workspace = true
 minisign-verify.workspace = true
 notify.workspace = true

@@ -46,6 +46,9 @@ tauri-plugin-opener = "2"
 # CC0-1.0 (a public-domain dedication, more permissive than the list in AGENTS.md section 6; the
 # plan names it): file watching for `fs.watch` (FR-40).
 notify = "9"
+# MIT or Apache-2.0: decodes JPEG, PNG and WebP and makes the grid and carousel versions of project
+# images (`fs.imageUrl`, #175); only those three formats are compiled in.
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 # MIT: `fs.delete` moves to the OS trash.
 trash = "5.4"
 # MIT or Apache-2.0: unguessable tokens for stream URLs.
