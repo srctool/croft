@@ -90,6 +90,25 @@ impl Api {
         }
     }
 
+    /// The menu chose a command a sprout owns: its views and sidecar are told with
+    /// `commands.execute`, as a notification because nobody waits for an answer. `false` when the
+    /// command is Croft's own or nobody has it.
+    pub fn run_for_menu(&self, field: &str, id: &str) -> bool {
+        match self.owner_of(field, id) {
+            Some(owner) if owner != "croft" => {
+                self.notify(Notice::Deliver {
+                    field: field.to_owned(),
+                    sprout: owner,
+                    method: "commands.execute",
+                    params: serde_json::json!({ "id": id }),
+                    from: None,
+                });
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// Who owns a command: Croft, a sprout that declared it, or one that registered it.
     fn owner_of(&self, field: &str, id: &str) -> Option<String> {
         if HOST_COMMANDS.iter().any(|(host, _)| *host == id) {

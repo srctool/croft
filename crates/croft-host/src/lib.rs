@@ -18,6 +18,7 @@ mod keymap_cmd;
 mod layout_cmd;
 mod lifecycle_cmd;
 mod manage_cmd;
+mod menu_cmd;
 mod notifications_cmd;
 pub mod openers_cmd;
 mod projects_cmd;
@@ -126,6 +127,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             notifications_cmd::notifications_mark_read,
             projects_cmd::projects_files,
             commands_cmd::commands_list,
+            menu_cmd::menu_sync,
+            menu_cmd::menu_run,
             keymap_cmd::keymap_page,
             keymap_cmd::keymap_check,
             keymap_cmd::keymap_bind,
@@ -184,6 +187,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             api_cmd::ApiNotice,
             api_cmd::JobsChanged,
             keymap_cmd::KeymapChanged,
+            menu_cmd::MenuAction,
             openers_cmd::HandoffAsked,
             ui_cmd::UiAsked,
             ui_cmd::UiShown,
@@ -249,6 +253,7 @@ pub fn run() {
                 )));
             app.manage(ui_cmd::UiState::default());
             ui_cmd::install(app.handle(), &api);
+            menu_cmd::install(app.handle());
             api.api
                 .set_provider(std::sync::Arc::new(providers_cmd::HostProvider(
                     app.handle().clone(),

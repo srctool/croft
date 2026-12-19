@@ -49,6 +49,7 @@ import { createFakeUsage } from "./fake-core/usage.ts";
 import { appInstaller, type InstalledSprout, type Installer } from "./install.ts";
 import type { SproutsAction } from "./installer/croft-sprouts-page.ts";
 import { appKeymap, type Keymap } from "./keymap.ts";
+import { type AppMenu, appMenu, createFakeMenu, type Menu } from "./menu.ts";
 import "./installer/croft-configure.ts";
 import "./installer/croft-sprouts-page.ts";
 import type { CroftOnboarding, FlowMode } from "./onboarding/croft-onboarding.ts";
@@ -295,6 +296,8 @@ export class CroftApp extends LitElement {
   private readonly keymapPort: Keymap = inApp ? appKeymap : createFakeKeymap();
   private readonly companionsPort: Companions = inApp ? appCompanions : createFakeCompanions();
   @state() private companions: CompanionsView = NO_COMPANIONS;
+  private readonly menuPort: AppMenu = inApp ? appMenu : createFakeMenu();
+  @state() private menus: readonly Menu[] = [];
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (event.key === "Escape" && this.fullScreen) {
@@ -392,6 +395,11 @@ export class CroftApp extends LitElement {
       const fake = createFakePermissions();
       this.permissions = fake;
       Object.assign(window, { croftPermissions: fake });
+    }
+    await this.menuPort.watch((id) => void this.hostCommand(id));
+    if (inApp) {
+      const { events } = await import("./bindings.ts");
+      await events.keymapChanged.listen(() => void this.syncMenu());
     }
     await this.permissions.watch((ask) => {
       this.asks = [...this.asks, ask];
@@ -665,6 +673,51 @@ export class CroftApp extends LitElement {
     if (["field", "focused", "projectsState", "dock"].some((k) => changed.has(k))) {
       void this.syncCompanions();
     }
+    if (["field", "focused", "projectsState", "dock", "flow"].some((k) => changed.has(k))) {
+      void this.syncMenu();
+    }
+  }
+
+  /** The menu follows the field, the focused sprout and whether a project is open (ADR-51). */
+  private async syncMenu(): Promise<void> {
+    if (!this.field || this.flow === "first") {
+      this.menus = [];
+      return;
+    }
+    try {
+      this.menus = await this.menuPort.sync(
+        this.field.id,
+        this.focused,
+        this.projectsState.active !== null,
+      );
+    } catch (error) {
+      console.error("croft: couldn't build the menu", error);
+    }
+  }
+
+  /** An item of the app menu: the host delivers a sprout's, and answers Croft's own here. */
+  private async runMenu(id: string): Promise<void> {
+    if (this.field) await this.menuPort.run(this.field.id, id);
+  }
+
+  /** Croft's own menu commands that the palette doesn't already run. */
+  private async hostCommand(id: string): Promise<void> {
+    const [, area, rest] = id.split(".");
+    const target = id.split(":").slice(1).join(":");
+    if (id === "croft.palette.open") await this.palette.show();
+    else if (id === "croft.project.quickSwitch") this.titleBar.trigger("quickSwitch");
+    else if (id === "croft.field.switch") this.titleBar.trigger("fieldSwitcher");
+    else if (id === "croft.settings.keymap") this.settingsPage = "keymap";
+    else if (id === "croft.app.quit" || id === "croft.window.close") await this.chrome?.close();
+    else if (id === "croft.sprout.next") this.dockShortcut("nextSprout");
+    else if (id === "croft.sprout.previous") this.dockShortcut("previousSprout");
+    else if (id === "croft.sprout.last") this.dockShortcut("lastSprout");
+    else if (area === "sprout" && rest?.startsWith("focus:")) this.focusSprout(target);
+    else if (area === "sprout" && rest?.startsWith("settings:")) this.settingsPage = "sprouts";
+    else if (area === "sprout" && rest?.startsWith("configure:")) this.configuring = target;
+    else if (area === "sprout" && rest?.startsWith("restart:") && this.field) {
+      await (await import("./bindings.ts")).commands.sidecarRestart(this.field.id, target);
+    } else await this.choose({ kind: "command", id });
   }
 
   private focusSprout(id: string | null | undefined): void {
@@ -1169,8 +1222,10 @@ export class CroftApp extends LitElement {
           .projects=${this.projects}
           .chrome=${this.chrome}
           .notices=${this.notices}
+          .menus=${this.menus}
           ?bare=${this.flow === "first"}
           .showProjects=${this.hasSprouts}
+          @croft-menu-run=${(e: CustomEvent<string>) => void this.runMenu(e.detail)}
           @croft-new-field=${() => {
             this.settingsPage = null;
             this.flow = "new";
