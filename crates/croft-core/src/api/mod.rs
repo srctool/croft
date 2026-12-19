@@ -24,14 +24,17 @@ mod fs;
 mod http;
 mod jobs;
 mod live;
+mod openers;
 mod process;
 mod projects;
+mod providers;
 mod secrets;
 mod settings;
 mod storage;
 mod streams;
 mod terminal;
 mod tools;
+mod ui;
 mod workbench;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -48,7 +51,10 @@ use crate::sprouts::Sprouts;
 pub use ask::Asker;
 pub use desktop::{Desktop, OsDesktop};
 pub use jobs::Job;
+pub use openers::{Handoff, Picker};
+pub use providers::Provider;
 pub use secrets::{Keychain, MemoryVault, StoreError, Vault};
+pub use ui::{Clipboard, MemoryClipboard, Presenter};
 
 /// What a cache may grow to before the oldest files go (`storage`, FR-40).
 pub const CACHE_CAP: u64 = 200 * 1024 * 1024;
@@ -98,6 +104,14 @@ pub enum Notice {
     JobsChanged,
     /// A sprout registered a command; read them with [`Api::commands`].
     CommandsChanged,
+    /// Something for the shell to draw that needs no answer: `notify`, `progress`, `badge` or
+    /// `statusItem`, with the call's params.
+    Ui {
+        field: String,
+        sprout: String,
+        kind: &'static str,
+        params: Value,
+    },
 }
 
 /// Runs a command that another half of the host or a sprout owns (`commands.execute`).
@@ -151,6 +165,9 @@ pub(crate) struct State {
     pub next_watch: u64,
     /// The URLs `fs.streamUrl` handed out, by token.
     pub tokens: BTreeMap<String, fs::StreamToken>,
+    /// What a hand-off gave each sprout, by `(field, sprout)`: the addresses and whether it may
+    /// write them (ADR-67). Gone when the sprout is turned off or uninstalled.
+    pub handed: BTreeMap<(String, String), BTreeMap<String, bool>>,
     /// Open `streams`, by id.
     pub streams: BTreeMap<String, streams::Stream>,
     pub next_stream: u64,
@@ -169,6 +186,11 @@ pub struct Api {
     pub(crate) cache_cap: u64,
     runner: Mutex<Option<Arc<dyn Runner>>>,
     asker: Mutex<Option<Arc<dyn Asker>>>,
+    provider: Mutex<Option<Arc<dyn Provider>>>,
+    handoff: Mutex<Option<Arc<dyn Handoff>>>,
+    picker: Mutex<Option<Arc<dyn Picker>>>,
+    presenter: Mutex<Option<Arc<dyn Presenter>>>,
+    clipboard: Mutex<Option<Arc<dyn Clipboard>>>,
     vault: Mutex<Arc<dyn Vault>>,
     /// Programs, terminals and requests in flight.
     live: Arc<Mutex<live::Live>>,
@@ -189,6 +211,11 @@ impl Api {
             cache_cap: CACHE_CAP,
             runner: Mutex::new(None),
             asker: Mutex::new(None),
+            provider: Mutex::new(None),
+            handoff: Mutex::new(None),
+            picker: Mutex::new(None),
+            presenter: Mutex::new(None),
+            clipboard: Mutex::new(None),
             vault: Mutex::new(Arc::new(Keychain)),
             live: Arc::default(),
             desktop: Mutex::new(Arc::new(OsDesktop)),
@@ -246,6 +273,7 @@ impl Api {
     /// Forgets everything a sprout left in a field: its commands, topics and jobs. The host
     /// calls it when the sprout is turned off, uninstalled or its sidecar is gone.
     pub fn forget(&self, field: &str, sprout: &str) {
+        self.openers_forget(field, sprout);
         {
             // What the sprout started stops with it.
             let mut live = self.live();
@@ -396,6 +424,10 @@ impl Api {
             "http" => self.http(origin, &permissions, method, params, request_id),
             "secrets" => self.secrets(origin, &permissions, method, params),
             "workbench" => self.workbench(origin, method, params),
+            "providers" => self.providers(origin, method, params),
+            "openers" => self.openers(origin, &permissions, params),
+            "ui" => self.ui(origin, &permissions, method, params),
+            "clipboard" => self.clipboard_call(origin, &permissions, method, params),
             _ => Err(not_served(method)),
         };
         if result
@@ -469,6 +501,20 @@ const SERVED: &[&str] = &[
     "jobs.finish",
     "workbench.setLayout",
     "workbench.current",
+    "providers.call",
+    "providers.available",
+    "openers.open",
+    "ui.notify",
+    "ui.quickPick",
+    "ui.input",
+    "ui.confirm",
+    "ui.progress",
+    "ui.badge",
+    "ui.statusItem",
+    "ui.setFullScreen",
+    "ui.resourceMenu",
+    "clipboard.write",
+    "clipboard.read",
 ];
 
 /// A project as the schema's `Project` has it.

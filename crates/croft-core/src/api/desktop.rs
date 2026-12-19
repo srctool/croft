@@ -22,6 +22,15 @@ pub trait Desktop: Send + Sync + 'static {
     ///
     /// When the file manager can't be started.
     fn reveal(&self, path: &Path) -> io::Result<()>;
+
+    /// Opens a file in the OS's default app (ADR-67); the broker has already asked.
+    ///
+    /// # Errors
+    ///
+    /// When the OS can't start it.
+    fn open(&self, _path: &Path) -> io::Result<()> {
+        Err(io::Error::from(io::ErrorKind::Unsupported))
+    }
 }
 
 /// The real desktop.
@@ -52,5 +61,16 @@ impl Desktop for OsDesktop {
             c
         };
         command.spawn().map(|_| ())
+    }
+
+    fn open(&self, path: &Path) -> io::Result<()> {
+        #[cfg(target_os = "macos")]
+        let mut command = Command::new("open");
+        #[cfg(windows)]
+        // Not `cmd /C start`: cmd would read `&` and `^` in a file name as commands.
+        let mut command = Command::new("explorer");
+        #[cfg(not(any(target_os = "macos", windows)))]
+        let mut command = Command::new("xdg-open");
+        command.arg(path).spawn().map(|_| ())
     }
 }

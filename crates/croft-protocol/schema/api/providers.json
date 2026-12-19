@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://croft.srctool.dev/schema/api/v0/providers.json",
   "title": "providers",
-  "description": "Calls another sprout through an interface the host defines; sprouts never call each other directly (ADR-7).",
+  "description": "Calls another sprout through an interface the host defines; sprouts never call each other directly (ADR-7). The caller lists the interface under [interfaces] requires or recommends, the provider under provides; both sides are checked. A name without a version (srctool.tend/language) takes the highest version provided, one with it (@1) only that version; the first provider that can be reached answers. The host forwards the call to the provider's sidecar as the request providers.call with the same params (interface, method, params), and the provider answers with its own permissions. -32004 when no sprout provides the interface.",
   "x-methods": {
     "providers.call": { "kind": "request", "direction": "sprout-to-host", "params": "ProvidersCallParams", "result": "Json" },
     "providers.available": { "kind": "request", "direction": "sprout-to-host", "params": "ProvidersAvailableParams", "result": "ProvidersAvailableResult" }

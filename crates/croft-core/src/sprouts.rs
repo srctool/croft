@@ -351,7 +351,7 @@ impl Sprouts {
     }
 
     /// The parsed `sprout.toml` of an installed or dev-mode sprout.
-    pub(crate) fn manifest(&self, sprout: &InstalledSprout) -> Result<Value, SproutsError> {
+    pub fn manifest(&self, sprout: &InstalledSprout) -> Result<Value, SproutsError> {
         let path = sprout.dir.join("sprout.toml");
         let text = fs::read_to_string(&path).map_err(io_at(&path))?;
         let (_, parsed) = manifest::validate_toml(&text);

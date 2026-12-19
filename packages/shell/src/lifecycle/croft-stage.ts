@@ -27,6 +27,8 @@ import { arrange, type Layout, placements } from "./layouts.ts";
 /** The plugin API the shell speaks (`croft-protocol`). */
 const API_VERSION = "0.2.0";
 const START_TIMEOUT_MS = 5000;
+/** How long a hand-off waits for the sprout to start and answer. */
+const HANDOFF_WAIT_MS = 15_000;
 const SAVE_TIMEOUT_MS = 2000;
 const METHOD_NOT_FOUND = -32601;
 const INVALID_PARAMS = -32602;
@@ -305,6 +307,22 @@ export class CroftStage extends LitElement implements Stage {
       tell();
       return null;
     }
+    if (method === "ui.resourceMenu") {
+      // `at` is in the view's own pixels; the host draws the menu over the window.
+      const rect = mounted.frames.find((f) => f.target === frame)?.element.getBoundingClientRect();
+      const at = (params as { at?: { x?: unknown; y?: unknown } } | null)?.at;
+      if (rect && at && typeof at.x === "number" && typeof at.y === "number") {
+        return this.calls(
+          {
+            field: mounted.field,
+            project: mounted.project ?? this.activeProject,
+            sprout: sproutId,
+          },
+          method,
+          { ...(params as object), at: { x: at.x + rect.left, y: at.y + rect.top } },
+        );
+      }
+    }
     if (method === "workbench.setSide") return this.setSide(mounted, params);
     if (method === "workbench.side") return this.sideOf(mounted);
     return this.calls(
@@ -440,6 +458,38 @@ export class CroftStage extends LitElement implements Stage {
     if (mounted.layout === layoutId || !mounted.layouts.some((l) => l.id === layoutId)) return;
     mounted.layout = layoutId;
     this.arrange(mounted);
+  }
+
+  /**
+   * `openers.handle` (ADR-67): waits for the sprout's views to start, then sends the request to
+   * the view the opener names (the first when it names none). `false` when the sprout never
+   * appears, the view isn't there, or the sprout says it didn't handle it.
+   */
+  async handle(field: string, sprout: string, params: Record<string, unknown>): Promise<boolean> {
+    const deadline = performance.now() + HANDOFF_WAIT_MS;
+    const find = () =>
+      [...this.mounted.values()].find((m) => m.field === field && m.sprout === sprout);
+    let mounted = find();
+    while (!mounted && performance.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      mounted = find();
+    }
+    if (!mounted) return false;
+    const wanted = typeof params.viewId === "string" ? params.viewId : null;
+    const frame = wanted ? mounted.frames.find((f) => f.view.id === wanted) : mounted.frames[0];
+    if (!frame || !(await frame.ready)) return false;
+    try {
+      const answer = (await this.frameHost.bridge.request(
+        frame.target,
+        "openers.handle",
+        params,
+        HANDOFF_WAIT_MS,
+      )) as { handled?: unknown } | null;
+      return answer?.handled === true;
+    } catch {
+      // A sprout that doesn't know the request can't have handled it.
+      return false;
+    }
   }
 
   /** The panel sits at the top of the main area, so the rest of the sprout keeps working. */
