@@ -138,7 +138,7 @@ test("FR-40 fs is scoped to the project and refuses traversal", async () => {
   );
   assert.equal(
     await code(host.call(view, "fs.read", { uri: `${root}../x` })),
-    ErrorCode.InvalidParams,
+    ErrorCode.PermissionDenied,
   );
   assert.equal(
     await code(host.call(view, "fs.read", { uri: "/etc/passwd" })),
