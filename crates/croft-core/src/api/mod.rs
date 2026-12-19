@@ -26,6 +26,7 @@ mod jobs;
 mod live;
 mod process;
 mod projects;
+mod providers;
 mod secrets;
 mod settings;
 mod storage;
@@ -48,6 +49,7 @@ use crate::sprouts::Sprouts;
 pub use ask::Asker;
 pub use desktop::{Desktop, OsDesktop};
 pub use jobs::Job;
+pub use providers::Provider;
 pub use secrets::{Keychain, MemoryVault, StoreError, Vault};
 pub use ui::{Clipboard, MemoryClipboard, Presenter};
 
@@ -178,6 +180,7 @@ pub struct Api {
     pub(crate) cache_cap: u64,
     runner: Mutex<Option<Arc<dyn Runner>>>,
     asker: Mutex<Option<Arc<dyn Asker>>>,
+    provider: Mutex<Option<Arc<dyn Provider>>>,
     presenter: Mutex<Option<Arc<dyn Presenter>>>,
     clipboard: Mutex<Option<Arc<dyn Clipboard>>>,
     vault: Mutex<Arc<dyn Vault>>,
@@ -200,6 +203,7 @@ impl Api {
             cache_cap: CACHE_CAP,
             runner: Mutex::new(None),
             asker: Mutex::new(None),
+            provider: Mutex::new(None),
             presenter: Mutex::new(None),
             clipboard: Mutex::new(None),
             vault: Mutex::new(Arc::new(Keychain)),
@@ -408,6 +412,7 @@ impl Api {
             "terminal" => self.terminal(origin, &permissions, method, params),
             "http" => self.http(origin, &permissions, method, params, request_id),
             "secrets" => self.secrets(origin, &permissions, method, params),
+            "providers" => self.providers(origin, method, params),
             "ui" => self.ui(origin, &permissions, method, params),
             "clipboard" => self.clipboard_call(origin, &permissions, method, params),
             _ => Err(not_served(method)),
@@ -481,6 +486,8 @@ const SERVED: &[&str] = &[
     "jobs.start",
     "jobs.update",
     "jobs.finish",
+    "providers.call",
+    "providers.available",
     "ui.notify",
     "ui.quickPick",
     "ui.input",

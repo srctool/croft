@@ -19,6 +19,7 @@ mod manage_cmd;
 mod notifications_cmd;
 mod projects_cmd;
 pub mod protocol;
+mod providers_cmd;
 mod sidecar_cmd;
 pub mod ui_cmd;
 mod usage_cmd;
@@ -226,6 +227,10 @@ pub fn run() {
             )));
             app.manage(ui_cmd::UiState::default());
             ui_cmd::install(app.handle(), &api);
+            api.api
+                .set_provider(std::sync::Arc::new(providers_cmd::HostProvider(
+                    app.handle().clone(),
+                )));
             app.manage(api);
             app.manage(broker);
             api_cmd::forward(app.handle());

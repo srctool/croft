@@ -39,7 +39,9 @@ export const NAMESPACES: Record<string, Namespace> = {
   ),
   projects: { cases: projects },
   protocol: pending("L2-2"),
-  providers: pending("L2-6"),
+  providers: pending(
+    "L2-6: needs two sprouts with interfaces on both hosts; real host in crates/croft-core/tests/providers.rs",
+  ),
   secrets: { cases: secrets },
   settings: { cases: settings },
   sidecar: pending("L2-2"),

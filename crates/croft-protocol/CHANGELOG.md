@@ -13,6 +13,8 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 - **`streams.read({ streamId, maxBytes? })` → `{ data, done }`** (ADR-70, srctool/croft#29): a view pulls a stream's bytes, base64, on every OS. The reply waits until there is data (or a short time passes, then `data` is empty and `done` false); `done` is true once the stream is closed and drained. `maxBytes` defaults to 65536 and is capped at 1 MiB.
 - **`streams.open` takes `uri` and `offset`**: a stream the host fills from a file (needs `fs.read` covering the URI), read from the offset with `streams.read`. To seek, close it and open another. A sidecar writes only to a stream it opened without a `uri`.
 
+- **`providers.call` is served** (FR-44, srctool/croft#31): the description now says how it works. The caller lists the interface under `[interfaces]` `requires` or `recommends` (else `-32000`), the provider under `provides`; a name without `@version` takes the highest version, the first provider that can be reached answers, and the host sends it the request `providers.call` with the same params on its sidecar. No new method and no new field.
+
 ### Removed
 - **`streams.url`** (ADR-65, added in 0.2.0, superseded by ADR-70): no host ever served it. Pull with `streams.read`. `fs.streamUrl` stays, with Range support, where the webview plays it (macOS and Windows); on Linux it answers `-32004` and the SDK's media helper pulls the file instead.
 
