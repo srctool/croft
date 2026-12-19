@@ -350,3 +350,9 @@ Ruling: "tabs" means the project chips in the title bar; the active one keeps `�
 - Ruling: `ui.resourceMenu` returns the sprout's own item only if it was offered and not disabled; a standard item (Reveal, Copy Path) runs in the host on the click with no permission, checked to be inside the project; "Open With" waits for L2-5 — why: ADR-67 — cost if wrong: none.
 - Ruling: `ui.notify` shows as a Croft notice posted by the shell, so it joins the notification center — why: one list for the user — cost if wrong: attribute the sprout's name.
 - Not verified here: `cargo fmt` and `clippy` (not installed, CI covers them); the dialogs, the menu position over a real iframe, full screen and the system clipboard in the running app (needs a person).
+
+- 2026-12-19: L2-6 (#31) on `feat/L2-6-providers`: providers and interfaces on the real host. Tests: `tests/providers.rs` 6 pass, unit tests in `providers.rs` 3 pass.
+- Ruling: the caller needs the interface in `requires` or `recommends`, otherwise -32000 — why: FR-44 and the manifest's `[interfaces]` are how a sprout says what it uses, and the broker check on both sides needs a declared right — cost if wrong: allow any sprout to call, which loses the declaration.
+- Ruling: a name without a version takes the highest version provided, ties go by sprout id, an unreachable provider is skipped — why: ADR-30 versions and a stable order — cost if wrong: ask the user to pick a provider.
+- Ruling: `providers.call` reaches a provider only through its sidecar, as the request `providers.call` with the caller's params — why: views can't answer a request yet — cost if wrong: add a view route later; no API change.
+- Ruling: a sprout never calls itself through an interface (its own provision is skipped) — why: ADR-7 — cost if wrong: allow it.

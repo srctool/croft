@@ -27,6 +27,7 @@ mod live;
 mod openers;
 mod process;
 mod projects;
+mod providers;
 mod secrets;
 mod settings;
 mod storage;
@@ -50,6 +51,7 @@ pub use ask::Asker;
 pub use desktop::{Desktop, OsDesktop};
 pub use jobs::Job;
 pub use openers::{Handoff, Picker};
+pub use providers::Provider;
 pub use secrets::{Keychain, MemoryVault, StoreError, Vault};
 pub use ui::{Clipboard, MemoryClipboard, Presenter};
 
@@ -183,6 +185,7 @@ pub struct Api {
     pub(crate) cache_cap: u64,
     runner: Mutex<Option<Arc<dyn Runner>>>,
     asker: Mutex<Option<Arc<dyn Asker>>>,
+    provider: Mutex<Option<Arc<dyn Provider>>>,
     handoff: Mutex<Option<Arc<dyn Handoff>>>,
     picker: Mutex<Option<Arc<dyn Picker>>>,
     presenter: Mutex<Option<Arc<dyn Presenter>>>,
@@ -207,6 +210,7 @@ impl Api {
             cache_cap: CACHE_CAP,
             runner: Mutex::new(None),
             asker: Mutex::new(None),
+            provider: Mutex::new(None),
             handoff: Mutex::new(None),
             picker: Mutex::new(None),
             presenter: Mutex::new(None),
@@ -418,6 +422,7 @@ impl Api {
             "terminal" => self.terminal(origin, &permissions, method, params),
             "http" => self.http(origin, &permissions, method, params, request_id),
             "secrets" => self.secrets(origin, &permissions, method, params),
+            "providers" => self.providers(origin, method, params),
             "openers" => self.openers(origin, &permissions, params),
             "ui" => self.ui(origin, &permissions, method, params),
             "clipboard" => self.clipboard_call(origin, &permissions, method, params),
@@ -492,6 +497,8 @@ const SERVED: &[&str] = &[
     "jobs.start",
     "jobs.update",
     "jobs.finish",
+    "providers.call",
+    "providers.available",
     "openers.open",
     "ui.notify",
     "ui.quickPick",
