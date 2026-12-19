@@ -250,10 +250,18 @@ fn open(
 pub fn lifecycle_focus(
     window: Window,
     state: State<'_, LifecycleState>,
+    projects: State<'_, crate::projects_cmd::ProjectsState>,
     field: String,
     project: Option<String>,
     sprout: String,
 ) -> Result<OpeningDto, CommandError> {
+    // The sprout wakes to references that are current, whether files moved while it was frozen
+    // through Croft (already followed) or outside it (found again by content here, ADR-63).
+    if let Some(id) = project.as_deref()
+        && let Ok(Some(found)) = projects.open_project(window.label(), id)
+    {
+        crate::assets_cmd::reconcile(&found.root);
+    }
     open(&state, &window, &field, project.as_deref(), &sprout)
 }
 

@@ -389,6 +389,12 @@ Ruling: "tabs" means the project chips in the title bar; the active one keeps `�
 - Ruling: the new host commands `croft.settings.keymap`, `croft.palette.open`, `croft.app.quit` and `croft.window.close` join `HOST_COMMANDS` — why: the menu runs them and the palette lists them — cost if wrong: remove them from the list.
 - Not verified here: the native menu bar on macOS and the ≡ menu and `Alt` row in the running app (I did not open the app); Windows and Linux.
 
+- 2026-12-19: L2-13 (#37) on `feat/L2-13-assets`: the asset lock. Tests: `tests/assets.rs` 9 pass.
+- Ruling: hashes are `sha256:` of the content, not blake3 — why: the note says blake3 but it isn't an allowed-and-present dependency and sha2 already is; the prefix keeps the algorithm explicit — cost if wrong: re-hash when switching.
+- Ruling: no new plugin API methods for assets in this task — why: ADR-44 puts a contract change in `croft-protocol` first and the plan names only the lock and renames — cost if wrong: sprouts read the lock file themselves until the methods exist.
+- Ruling: a file moved outside Croft is found again at the next sprout focus, by content, only when exactly one file matches — why: a watcher over the whole project is a larger piece and two equal files can't be told apart — cost if wrong: a stale reference until Relink.
+- Ruling: `fs.rename` doesn't create a lock for a project that has none — why: Croft shouldn't write into projects that don't use assets — cost if wrong: none.
+- Not verified here: the running app (focus reconcile, `fs.rename` from a real sprout).
 - 2026-12-19: L2-7 (#32) on `feat/L2-7-mcp`: the MCP server, `croft mcp` and Settings › Agents. Tests: `tests/mcp.rs` 10 pass (9 on the server, 1 over a socket in a temp directory).
 - Ruling: a tool is named `<last segment of the sprout id>_<tool>` (`srctool.graft` gives `graft_diff`) — why: the note's examples use the short name and ids are unique per sprout but not short — cost if wrong: two sprouts with the same last segment collide; the first wins.
 - Ruling: an agent seen for the first time is pending and gets nothing until allowed on the Agents page, instead of a prompt on its first call — why: no dialog path exists for it yet and refusing is the safe default — cost if wrong: add the prompt later; the list stays.
