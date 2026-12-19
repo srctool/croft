@@ -58,4 +58,24 @@ export const fs: Case[] = [
       await fails("fs.read", { uri: "croft://local/p2/notes/a.md" }, -32000);
     },
   },
+  {
+    name: "FR-80 an address that climbs out of the project is denied, like any address outside it",
+    permissions: BOTH,
+    async run({ fails }) {
+      // Each of these would name a place outside `p1` once the OS resolved it. The notes give
+      // no separate code for a malformed address, and an address that leaves the project is one
+      // outside it, so it is the same -32000 (Ruling in plans/progress.md).
+      for (const uri of [
+        "croft://local/p1/../p2/notes/a.md",
+        "croft://local/p1/notes/../../p2/a.md",
+        "croft://local/p1/notes/a.md/..",
+        "croft://local/p1/notes\\..\\..\\a.md",
+        "croft://local/../p1/notes/a.md",
+      ]) {
+        await fails("fs.read", { uri }, -32000);
+        await fails("fs.write", { uri, content: "x" }, -32000);
+        await fails("fs.list", { uri }, -32000);
+      }
+    },
+  },
 ];

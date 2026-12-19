@@ -19,14 +19,20 @@ export function parseUri(uri: string): ParsedUri {
     });
   }
   const [, device, project, rest = ""] = match;
+  // The real host's rule (`croft-core` address.rs): a backslash is a separator on Windows and a
+  // NUL ends a path, so either could climb there.
+  const climbs = (text: string) => /[\\\0]/.test(text) || text.split("/").includes("..");
+  // An address that leaves its project is one outside it, so it is denied like any other
+  // (-32000), the same as the real host answers (contract suite, FR-80).
+  if (project === ".." || climbs(rest)) {
+    throw new RpcError(ErrorCode.PermissionDenied, "Permission denied", {
+      code: "croft-fake-host-broker-scope",
+      detail: "An address can't climb out of its project.",
+    });
+  }
   const parts: string[] = [];
   for (const part of rest.split("/")) {
     if (part === "" || part === ".") continue;
-    if (part === "..") {
-      throw new RpcError(ErrorCode.InvalidParams, "An address can't climb out of its project.", {
-        code: "croft-fake-host-uri-traversal",
-      });
-    }
     parts.push(part);
   }
   return { device: device ?? "local", project: project ?? "", path: parts.join("/") };
