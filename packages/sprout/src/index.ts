@@ -13,6 +13,7 @@ export const API_VERSION = "0.2.0";
 export * from "./framing.js";
 export * from "./generated/api.js";
 export * from "./helpers.js";
+export * from "./media-source.js";
 export * from "./rpc.js";
 export * from "./transports.js";
 export * from "./view.js";

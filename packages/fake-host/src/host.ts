@@ -73,6 +73,11 @@ export interface FakeHostOptions {
     /** Answers for `ui.resourceMenu`: the chosen item id, or null for a dismissed menu. */
     resourceMenu?: Array<string | null>;
   };
+  /**
+   * Whether `fs.streamUrl` serves a URL (the default, as on macOS and Windows) or answers `-32004`
+   * as the real host does on Linux (ADR-70), so a sprout can try the pull path in `sprout dev`.
+   */
+  streamUrls?: boolean;
   now?: () => number;
 }
 
@@ -589,6 +594,7 @@ export class FakeHost {
         return null;
       },
       "fs.streamUrl": (_context, params) => {
+        if (this.#options.streamUrls === false) throw unavailable("stream URLs (as on Linux)");
         const bytes = this.fs.read(this.#key(str(params, "uri")));
         return { url: URL.createObjectURL(new Blob([bytes.slice().buffer])) };
       },

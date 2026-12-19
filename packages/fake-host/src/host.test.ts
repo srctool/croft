@@ -297,6 +297,18 @@ test("FR-40 binary seed files read back byte for byte, and fs.streamUrl serves t
   assert.match(url, /^blob:/);
 });
 
+test("FR-49 streamUrls: false makes fs.streamUrl answer -32004 as the real host does on Linux", async () => {
+  const host = new FakeHost({
+    manifest: manifest(["fs.read"]),
+    binaryFiles: { "img/pixel.png": "iVBORwD/" },
+    streamUrls: false,
+  });
+  await assert.rejects(
+    host.call(view, "fs.streamUrl", { uri: `${root}img/pixel.png` }),
+    (error: { code?: number }) => error.code === -32004,
+  );
+});
+
 test("FR-40 streams: open, write base64 chunks, close, and the host keeps the bytes", async () => {
   const host = new FakeHost({ manifest: manifest([]) });
   const { streamId } = (await host.call(sidecar, "streams.open", { kind: "thumbnail" })) as {
