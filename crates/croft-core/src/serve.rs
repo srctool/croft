@@ -165,6 +165,11 @@ pub const STREAM_PREFIX: &str = ".croft/stream/";
 /// The most one ranged response carries; a player asks for the rest with the next Range.
 const STREAM_CHUNK: u64 = 8 * 1024 * 1024;
 
+/// The most a request with no `Range` header gets. The host answers with one buffer (a custom
+/// scheme can't send a body in pieces), so a bigger file is refused with 413 and has to be asked
+/// for with `Range`, which is what media elements do anyway (#187).
+pub const STREAM_WHOLE_MAX: u64 = 64 * 1024 * 1024;
+
 /// The token of a stream URL's path, if it is one.
 #[must_use]
 pub fn stream_token(path: &str) -> Option<&str> {
@@ -175,9 +180,14 @@ pub fn stream_token(path: &str) -> Option<&str> {
 /// Answers a stream URL: `file` with 206 and `Content-Range` for what `range` asks (at most one
 /// chunk; a player asks again for the rest), 416 for a range past the end. A request with no
 /// `Range` header gets the whole file with 200: it can't know to ask again (a download, a
-/// `fetch`), and cutting it short would be silent truncation. A refusal is the same 404 as
-/// anywhere else.
+/// `fetch`), and cutting it short would be silent truncation; over [`STREAM_WHOLE_MAX`] it gets 413
+/// instead. A refusal is the same 404 as anywhere else.
 pub fn stream(id: &str, file: &Path, range: Option<&str>) -> Served {
+    stream_with(id, file, range, STREAM_WHOLE_MAX)
+}
+
+/// [`stream`] with the whole-file limit given (a test lowers it).
+pub fn stream_with(id: &str, file: &Path, range: Option<&str>, whole_max: u64) -> Served {
     use std::io::{Read, Seek, SeekFrom};
     let Ok(mut open) = fs::File::open(file) else {
         return Served::not_found();
@@ -186,6 +196,11 @@ pub fn stream(id: &str, file: &Path, range: Option<&str>) -> Served {
         return Served::not_found();
     };
     let ranged = range.is_some();
+    if !ranged && size > whole_max {
+        let mut response = Served::with(413, "text/plain; charset=utf-8", b"Too large".to_vec());
+        response.headers.push(("Accept-Ranges", "bytes".to_owned()));
+        return response;
+    }
     let wanted = match range.map(parse_range) {
         None => Some((0, size.saturating_sub(1))),
         Some(Some((first, last))) => resolve_range(first, last, size),
