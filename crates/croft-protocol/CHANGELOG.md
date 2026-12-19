@@ -6,6 +6,9 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ## [Unreleased]
 
+### Changed
+- **`fs.streamUrl`'s URL with no `Range` header over 64 MiB** (srctool/croft#187, ADR-70): answers `413` (with `Accept-Ranges: bytes`) instead of the whole file. The host sends a response as one buffer, so the whole-file answer of 0.3.1 held the entire file in memory; ask for a big file with `Range`, as media elements do. A file up to 64 MiB still gets `200` with the whole file, and a request **with** `Range` is unchanged (`206`, at most 8 MiB per response).
+
 ## [0.3.1], 2026-12-20
 
 ### Changed

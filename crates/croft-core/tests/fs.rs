@@ -839,3 +839,36 @@ fn fr_49_a_stream_url_with_no_range_gets_the_whole_file_and_a_range_gets_a_chunk
     assert_eq!(rest.status, 206);
     assert_eq!(rest.body.len() as u64, NINE_MIB - CHUNK as u64);
 }
+
+/// #187: the host answers with one buffer, so a plain GET of a file over the limit is refused
+/// with 413 (and says ranges work), while a ranged GET of the same file still gets its chunk.
+#[test]
+fn fr_49_a_stream_url_with_no_range_over_the_limit_is_413_and_a_range_still_works() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let file = dir.path().join("big.mp4");
+    std::fs::write(&file, vec![7u8; 1000]).expect("write file");
+    let ask = |range: Option<&str>, limit: u64| {
+        croft_core::serve::stream_with("acme.notes", &file, range, limit)
+    };
+
+    // At the limit: the whole file. One byte over: 413.
+    let whole = ask(None, 1000);
+    assert_eq!((whole.status, whole.body.len()), (200, 1000));
+    let refused = ask(None, 999);
+    assert_eq!(refused.status, 413);
+    assert!(
+        refused.body.len() < 100,
+        "the refusal doesn't carry the file"
+    );
+    assert_eq!(refused.header("accept-ranges"), Some("bytes"));
+    assert_eq!(refused.header("content-range"), None);
+
+    // The same file with a Range header, under the same low limit: unchanged.
+    let ranged = ask(Some("bytes=0-99"), 999);
+    assert_eq!(ranged.status, 206);
+    assert_eq!(ranged.body.len(), 100);
+    assert_eq!(ranged.header("content-range"), Some("bytes 0-99/1000"));
+
+    // The real limit is 64 MiB.
+    assert_eq!(croft_core::serve::STREAM_WHOLE_MAX, 64 * 1024 * 1024);
+}
