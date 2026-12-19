@@ -765,6 +765,8 @@ impl Sprouts {
             cleaned.push(field);
         }
         cleaned.sort();
+        // What it asked the image cache for, in every project.
+        crate::images::clear_sprout(&self.paths, id);
         Ok(cleaned)
     }
 

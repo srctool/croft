@@ -6,6 +6,9 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ## [Unreleased]
 
+### Added
+- **`fs.imageUrl({ uri, size })` → `{ state, url? }` and the `fs.imageReady` notification `{ uri, size, url }`** (srctool/croft#175): a sprout asks for a project image at `size` `"grid"` (320 px on the long edge) or `"carousel"` (1600 px), and gets `{ state: "ready", url }` (a stream-style URL on the sprout's own origin, for an `<img>`), `{ state: "pending" }` while Croft makes it in the background (then `fs.imageReady` follows with the URL), or `{ state: "failed" }` for a file that isn't a JPEG, PNG or WebP Croft can read. Croft keeps the versions on disk per project and sprout, keyed by path, size and modified time; it starts making the grid versions when a project opens, makes the next and previous images of a carousel ahead, and removes them when the project is closed or the sprout is uninstalled. Needs `fs.read`, as `fs.streamUrl` does; works on Linux too (an `<img>` loads from the custom scheme there). `-32602` for a file that isn't a file or a `size` that isn't one of the two.
+
 ## [0.3.1], 2026-12-20
 
 ### Changed

@@ -431,6 +431,14 @@ impl Projects {
         })
     }
 
+    /// Whether any window has the project open.
+    #[must_use]
+    pub fn is_open_anywhere(&self, id: &str) -> bool {
+        self.windows
+            .values()
+            .any(|w| w.open.iter().any(|p| p.id == id))
+    }
+
     /// Opens a folder and makes it active; a folder already open is only activated.
     ///
     /// # Errors

@@ -22,6 +22,7 @@ mod desktop;
 mod events;
 mod fs;
 mod http;
+mod images;
 mod jobs;
 mod live;
 mod openers;
@@ -190,6 +191,8 @@ pub struct Api {
     pub(crate) state: Mutex<State>,
     notices: broadcast::Sender<Notice>,
     pub(crate) cache_cap: u64,
+    /// The versions the image cache is making (`fs.imageUrl`).
+    pub(crate) images: Arc<crate::images::Queue>,
     runner: Mutex<Option<Arc<dyn Runner>>>,
     asker: Mutex<Option<Arc<dyn Asker>>>,
     provider: Mutex<Option<Arc<dyn Provider>>>,
@@ -215,6 +218,7 @@ impl Api {
             state: Mutex::new(State::default()),
             notices,
             cache_cap: CACHE_CAP,
+            images: Arc::new(crate::images::Queue::default()),
             runner: Mutex::new(None),
             asker: Mutex::new(None),
             provider: Mutex::new(None),
@@ -493,6 +497,7 @@ const SERVED: &[&str] = &[
     "fs.watch",
     "fs.unwatch",
     "fs.streamUrl",
+    "fs.imageUrl",
     "fs.localPath",
     "fs.reveal",
     "streams.open",
