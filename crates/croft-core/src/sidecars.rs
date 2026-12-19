@@ -349,6 +349,14 @@ pub fn spec_for_target(
         ));
     }
     let manifest = sprouts.manifest(&sprout).map_err(|_| none())?;
+    // FR-28: an extension whose interface version no installed sprout provides doesn't start.
+    if manifest.get("kind").and_then(Value::as_str) == Some("extension")
+        && let Some(extends) = manifest.get("extends").and_then(Value::as_str)
+        && let Ok(status) = crate::providers::extension_status(sprouts, extends)
+        && let Some(message) = status.message()
+    {
+        return Err(unavailable("croft-sidecars-spec-extension", &message));
+    }
     let declared = manifest.get("sidecar").ok_or_else(none)?;
     let line = match declared.get("command") {
         Some(Value::String(line)) => line.as_str(),
