@@ -402,6 +402,10 @@ export class CroftApp extends LitElement {
     if (inApp) {
       const { events } = await import("./bindings.ts");
       await events.keymapChanged.listen(() => void this.syncMenu());
+      // A dev sprout was saved: its views are made again from the folder (L2-21).
+      await events.sproutDevChanged.listen(
+        ({ payload }) => void this.controller?.reload(payload.sprout),
+      );
     }
     await this.permissions.watch((ask) => {
       this.asks = [...this.asks, ask];
@@ -767,6 +771,7 @@ export class CroftApp extends LitElement {
 
   private async sproutsAction(action: SproutsAction): Promise<void> {
     if (action.kind === "install") await this.install(await this.installer.pick());
+    else if (action.kind === "installFolder") await this.install(await this.installer.pickFolder());
     else if (action.kind === "configure") this.configuring = action.id;
     else if (action.kind === "reload") await this.controller?.reload(action.id);
     else if (this.field) await this.dockPort.disable(this.field.id, action.id);

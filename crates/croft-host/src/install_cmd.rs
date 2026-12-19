@@ -215,6 +215,26 @@ pub async fn install_pick(
         .collect())
 }
 
+/// "Dev folder…": the OS's folder picker for a sprout being written (dev mode). Empty when
+/// cancelled.
+#[tauri::command]
+#[specta::specta]
+pub async fn install_pick_folder(
+    app: AppHandle,
+    window: WebviewWindow,
+) -> Result<Vec<String>, CommandError> {
+    let picked = app
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .blocking_pick_folder()
+        .and_then(|p| p.into_path().ok());
+    Ok(picked
+        .into_iter()
+        .map(|p| p.display().to_string())
+        .collect())
+}
+
 /// The sprouts on in a field.
 #[tauri::command]
 #[specta::specta]

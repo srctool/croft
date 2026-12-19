@@ -64,6 +64,26 @@ test("FR-1 Create your own field with three dropped sprouts installs all three",
   await expect(page.getByText("Sprouts in this field: Notes, Clock, Board.")).toBeVisible();
 });
 
+test("FR-21 Dev folder… picks a sprout folder and lists it as a dev sprout (L2-21)", async ({
+  page,
+}) => {
+  await first(page);
+  await button(page, "Get started").click();
+  await option(page, "Create your own field").click();
+  await page.keyboard.type("Software");
+  await button(page, "Next").click();
+  await expect(heading(page, "Add sprouts")).toBeVisible();
+  await page.evaluate(() => {
+    (window as unknown as { croftInstaller: { nextFolder: string[] } }).croftInstaller.nextFolder =
+      ["/work/notes-dev"];
+  });
+  await button(page, "Dev folder…").click();
+  const added = page.getByRole("list", { name: "Added sprouts" }).getByRole("listitem");
+  await expect(added).toHaveCount(1);
+  await expect(added).toContainText("Notes");
+  await expect(added).toContainText("Dev");
+});
+
 test("FR-1 Blank ends at once with an empty field that offers a first sprout", async ({ page }) => {
   await first(page);
   await button(page, "Get started").click();

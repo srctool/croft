@@ -12,6 +12,7 @@ pub mod broker_cmd;
 mod calls_cmd;
 mod commands_cmd;
 mod companions_cmd;
+mod devwatch_cmd;
 mod dock_cmd;
 mod fields_cmd;
 mod install_cmd;
@@ -154,6 +155,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             install_cmd::install_inspect,
             install_cmd::install_commit,
             install_cmd::install_pick,
+            install_cmd::install_pick_folder,
             install_cmd::sprouts_in_field,
             install_cmd::field_file_read,
             dock_cmd::dock_state,
@@ -194,6 +196,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             sidecar_cmd::SidecarChanged,
             sidecar_cmd::SidecarEvent,
             api_cmd::ApiNotice,
+            devwatch_cmd::SproutDevChanged,
             api_cmd::JobsChanged,
             keymap_cmd::KeymapChanged,
             menu_cmd::MenuAction,
@@ -276,6 +279,7 @@ pub fn run() {
             sidecar_cmd::forward(app.handle());
             app.manage(projects_cmd::ProjectsState::new(data_paths()?));
             mcp_cmd::start(app.handle(), &data_paths()?);
+            devwatch_cmd::start(app.handle(), data_paths()?);
             app.manage(layout_cmd::LayoutState::new(data_paths()?));
             app.manage(usage_cmd::UsageState::new(data_paths()?));
             app.manage(lifecycle_cmd::LifecycleState::new(data_paths()?));

@@ -108,6 +108,11 @@ export const commands = {
 	installCommit: (field: string, path: string, digest: string, choice: ChoiceDto, options?: InvokeOptions) => __TAURI_INVOKE<null>("install_commit", { field, path, digest, choice }, options),
 	/**  "Browse…": the OS's file picker for `.sprout` files. Empty when cancelled. */
 	installPick: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("install_pick", undefined, options),
+	/**
+	 *  "Dev folder…": the OS's folder picker for a sprout being written (dev mode). Empty when
+	 *  cancelled.
+	 */
+	installPickFolder: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("install_pick_folder", undefined, options),
 	/**  The sprouts on in a field. */
 	sproutsInField: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<InstalledDto[]>("sprouts_in_field", { field }, options),
 	/**  Reads a `.croft-field` file for review; nothing is fetched or written. */
@@ -182,6 +187,7 @@ export const events = {
 	permissionAsked: makeEvent<PermissionAsked_Serialize, PermissionAsked_Deserialize>("permission-asked"),
 	sidecarChanged: makeEvent<SidecarChanged_Serialize, SidecarChanged_Deserialize>("sidecar-changed"),
 	sidecarEvent: makeEvent<SidecarEvent, SidecarEvent>("sidecar-event"),
+	sproutDevChanged: makeEvent<SproutDevChanged, SproutDevChanged>("sprout-dev-changed"),
 	sproutsChanged: makeEvent<SproutsChanged, SproutsChanged>("sprouts-changed"),
 	uiAsked: makeEvent<UiAsked, UiAsked>("ui-asked"),
 	uiShown: makeEvent<UiShown, UiShown>("ui-shown"),
@@ -996,6 +1002,12 @@ export type SidecarStatusDto_Serialize = {
 	attempt: number | null,
 	/**  While `restarting`: milliseconds until it starts again. */
 	retry_in_ms: number | null,
+};
+
+/**  A dev sprout was saved: reload its views (`sidecar`: its helper was restarted too). */
+export type SproutDevChanged = {
+	sprout: string,
+	sidecar: boolean,
 };
 
 export type SproutPartsDto = SproutPartsDto_Serialize | SproutPartsDto_Deserialize;
