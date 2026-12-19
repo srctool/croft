@@ -162,7 +162,7 @@ impl Served {
 /// Where stream URLs live in a sprout's origin (`fs.streamUrl`, ADR-70).
 pub const STREAM_PREFIX: &str = ".croft/stream/";
 
-/// The most one response carries; a player asks for the rest with the next Range.
+/// The most one ranged response carries; a player asks for the rest with the next Range.
 const STREAM_CHUNK: u64 = 8 * 1024 * 1024;
 
 /// The token of a stream URL's path, if it is one.
@@ -172,9 +172,11 @@ pub fn stream_token(path: &str) -> Option<&str> {
         .filter(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_alphanumeric()))
 }
 
-/// Answers a stream URL: `file` with 206 and `Content-Range` for what `range` asks (a request
-/// with none gets the first chunk), 416 for a range past the end. A refusal is the same 404 as
-/// anywhere else. A short answer is fine: the player asks again for the rest.
+/// Answers a stream URL: `file` with 206 and `Content-Range` for what `range` asks (at most one
+/// chunk; a player asks again for the rest), 416 for a range past the end. A request with no
+/// `Range` header gets the whole file with 200: it can't know to ask again (a download, a
+/// `fetch`), and cutting it short would be silent truncation. A refusal is the same 404 as
+/// anywhere else.
 pub fn stream(id: &str, file: &Path, range: Option<&str>) -> Served {
     use std::io::{Read, Seek, SeekFrom};
     let Ok(mut open) = fs::File::open(file) else {
@@ -183,15 +185,20 @@ pub fn stream(id: &str, file: &Path, range: Option<&str>) -> Served {
     let Ok(size) = open.metadata().map(|m| m.len()) else {
         return Served::not_found();
     };
+    let ranged = range.is_some();
     let wanted = match range.map(parse_range) {
         None => Some((0, size.saturating_sub(1))),
         Some(Some((first, last))) => resolve_range(first, last, size),
         Some(None) => None,
     };
-    let Some((start, end)) = wanted
-        .filter(|_| size > 0)
-        .map(|(a, b)| (a, b.min(a + STREAM_CHUNK - 1)))
-    else {
+    let Some((start, end)) = wanted.filter(|_| size > 0 || !ranged).map(|(a, b)| {
+        // The chunk cap is for players, which ask again; a plain GET gets everything.
+        if ranged {
+            (a, b.min(a + STREAM_CHUNK - 1))
+        } else {
+            (a, b)
+        }
+    }) else {
         let mut response = Served::with(416, "text/plain; charset=utf-8", Vec::new());
         response
             .headers
@@ -199,16 +206,23 @@ pub fn stream(id: &str, file: &Path, range: Option<&str>) -> Served {
         return response;
     };
     let mut body = Vec::new();
-    if open.seek(SeekFrom::Start(start)).is_err()
-        || open.take(end - start + 1).read_to_end(&mut body).is_err()
+    if size > 0
+        && (open.seek(SeekFrom::Start(start)).is_err()
+            || open.take(end - start + 1).read_to_end(&mut body).is_err())
     {
         return Served::not_found();
     }
-    let mut response = Served::with(206, mime(file), body);
+    let mut response = if ranged {
+        Served::with(206, mime(file), body)
+    } else {
+        Served::with(200, mime(file), body)
+    };
     response.headers.push(("Accept-Ranges", "bytes".to_owned()));
-    response
-        .headers
-        .push(("Content-Range", format!("bytes {start}-{end}/{size}")));
+    if ranged {
+        response
+            .headers
+            .push(("Content-Range", format!("bytes {start}-{end}/{size}")));
+    }
     for (name, value) in &mut response.headers {
         if *name == "Content-Security-Policy" {
             *value = policy(id);
@@ -661,7 +675,12 @@ mod tests {
             ask(Some("bytes=90-999")).header("content-range"),
             Some("bytes 90-99/100")
         );
-        assert_eq!(ask(None).header("content-range"), Some("bytes 0-99/100"));
+        // No Range header: the whole file, 200, no Content-Range (#185).
+        let whole = ask(None);
+        assert_eq!(whole.status, 200);
+        assert_eq!(whole.body, (0u8..100).collect::<Vec<_>>());
+        assert_eq!(whole.header("content-range"), None);
+        assert_eq!(whole.header("accept-ranges"), Some("bytes"));
         for bad in [
             "bytes=100-",
             "bytes=5-2",
