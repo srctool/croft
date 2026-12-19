@@ -12,13 +12,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use croft_core::api::{Api, Endpoint, Notice, Origin};
+use croft_core::api::{Api, Endpoint, MemoryVault, Notice, Origin};
 use croft_core::broker::Broker;
 use croft_core::fields::{FieldSpec, Fields};
 use croft_core::images::{self, ImageSize};
 use croft_core::paths::Paths;
 use croft_core::projects::Project;
-use croft_core::sprouts::{SecretStore, Sprouts};
+use croft_core::sprouts::{NoSecrets, Sprouts};
 use serde_json::{Value, json};
 
 struct World {
@@ -45,6 +45,8 @@ impl World {
             paths.clone(),
             Arc::new(Broker::new(paths.clone())),
         ));
+        // No test here may reach the OS keychain (AGENTS.md section 4).
+        api.set_vault(Arc::new(MemoryVault::default()));
         api.start_images();
         let notices = api.subscribe();
         Self {
@@ -381,9 +383,7 @@ fn fr_49_closing_a_project_and_uninstalling_a_sprout_remove_their_images() {
     assert!(w.cache_dir(&bloom).is_dir() && w.cache_dir(&other).is_dir());
 
     // Uninstalling one sprout removes only its folder.
-    w.sprouts
-        .uninstall(&bloom, w.api.as_ref() as &dyn SecretStore)
-        .unwrap();
+    w.sprouts.uninstall(&bloom, &NoSecrets).unwrap();
     w.api.images_forget_sprout(&bloom);
     assert!(!w.cache_dir(&bloom).exists());
     assert!(w.cache_dir(&other).is_dir());
@@ -412,6 +412,7 @@ fn fr_49_opening_a_project_again_makes_what_is_missing_for_the_sprouts_that_aske
         w.paths.clone(),
         Arc::new(Broker::new(w.paths.clone())),
     ));
+    again.set_vault(Arc::new(MemoryVault::default()));
     again.start_images();
     again.images_prewarm("p1", &w.project.root);
     let dir = w.cache_dir(&id);
