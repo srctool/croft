@@ -35,7 +35,7 @@ The host refuses a sprout whose `api` range it can't serve.
 | `sidecar` | `call({ method, params? })` → result | a view's request to its own sprout's sidecar, routed by the host from the view's origin; no target, no extra permission; `-32004` without a sidecar; push back with `events` (ADR-66) |
 | `projects` | `list()`, `active()`, `roots(projectId)`, `selection()`, `setSelection()`, `addKind()` | read-mostly; host owns projects |
 | `events` | `subscribe(topic)`, `unsubscribe()`, `publish(topic, payload)` | topics namespaced by sprout id, schemas in manifest |
-| `fs` | `read`, `write`, `list`, `stat`, `delete` (to trash), `rename`, `watch`, `streamUrl(uri)`, `localPath(uri)`, `reveal(uri)` | URIs, scoped by permissions; `reveal` shows the file in Finder or File Explorer, needs only `fs.read` (ADR-67); `streamUrl` returns a URL on the sprout's own origin with ranges (ADR-65); `localPath` is for sidecars only, needs `fs.direct` and returns a path on the sidecar's own device (ADR-64) |
+| `fs` | `read`, `write`, `list`, `stat`, `delete` (to trash), `rename`, `watch`, `streamUrl(uri)`, `localPath(uri)`, `reveal(uri)` | URIs, scoped by permissions; `reveal` shows the file in Finder or File Explorer, needs only `fs.read` (ADR-67); `streamUrl` returns a URL on the sprout's own origin with ranges, which media elements can't load on Linux, where the SDK pulls the file instead (ADR-70); `localPath` is for sidecars only, needs `fs.direct` and returns a path on the sidecar's own device (ADR-64) |
 | `process` | `spawn({ command, args, cwd, env })`, `write`, `kill`, events `output`, `exit` | named executables only; cleaned environment |
 | `terminal` | `open({ cwd, shell?, name? })`, `write`, `resize`, `close`, events `data`, `exit` | PTY; needs `terminal` |
 | `http` | `request({ method, url, headers, body, timeoutMs, … })`, `cancel` | per-host approval (`user-approved`) or named hosts |
@@ -47,9 +47,9 @@ The host refuses a sprout whose `api` range it can't serve.
 | `lifecycle` | events `hidden`, `shown`, `saveState` (request), `restoreState` | freeze and restore |
 | `tools` | `ensure(toolId, version)` → `{ path }` | on-demand tools in the tool cache |
 | `jobs` | `start(title)` → token, `update`, `finish`, event `cancel` | shown in the status bar |
-| `streams` | `open(kind)` → `streamId`, `write`, `close`, `url(streamId)` → `{ url }` | binary data from sidecar to view; the view reads the URL's body as it arrives; the host's buffer per stream is bounded and `write` waits when it's full (ADR-65) |
+| `streams` | `open(kind)` → `streamId`, `write`, `close`, `read { streamId, maxBytes }` → `{ data, done }` | binary data from sidecar to view; the view pulls it, `data` in base64; the reply waits until there is data; the host's buffer per stream is bounded and `write` waits when it's full (ADR-70) |
 | `openers` | `open(uri, { target?, preferSprout? })` → `{ opened, sproutId? }`; host to sprout: `handle({ uris, openerId, viewId?, layoutId?, reason })` → `{ handled }` | `target` is `sprout` (default), `system` (the default app, needs `system.open`) or `ask` (the host's Open With picker); `handle` is held until the opener's `initialized` and grants it the handed URIs for the session (ADR-67) |
-| `workbench` | `setLayout({ layoutId, params? })`, `current()` → `{ layoutId }`, event `layoutChanged` | the sprout's own layouts only; the host makes them a switcher (ADR-68) |
+| `workbench` | `setLayout({ layoutId, params? })`, `current()` → `{ layoutId }`, `setSide({ open })` → `{ open }`, event `layoutChanged` | the sprout's own layouts only; the host makes them a switcher (ADR-68); `setSide` opens or closes the side area of the sprout's own workbench, `-32004` without a view in it, no permission (ADR-71) |
 | `providers` | `call(interface, method, params)`, `available(interface)` | calls another sprout through an interface |
 | `menus`, `switchers` | `setItems(switcherId, items)`, `setCurrent(switcherId, itemId)` | items for switchers (ADR-50) |
 | `companions` | `show(viewId)`, `hide(viewId)` | companion area (ADR-52) |

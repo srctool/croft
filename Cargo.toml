@@ -8,10 +8,11 @@ members = [
     "crates/sprout",
     "crates/sprout-cli",
     "tools/codegen",
+    "sprouts/sample-clock/helper",
 ]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/srctool/croft"
@@ -23,6 +24,10 @@ publish = false
 # tokio, tokio-util, tokio-tungstenite, axum, futures-util (MIT); zip, sha2, minisign-verify,
 # minisign (MIT or Apache-2.0, MIT, MIT, MIT).
 [workspace.dependencies]
+# L2-4d: the OS keychain (MIT or Apache-2.0), a PTY (MIT), and HTTP for `http.request` with the OS TLS stack (MIT or Apache-2.0).
+keyring = "4.2"
+portable-pty = "0.9"
+reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
 bytes = "1.12"
 clap = { version = "4", features = ["derive"] }
@@ -35,8 +40,16 @@ ignore = "0.4"
 # MIT: memory numbers for the Memory page (also used by the L1-2 spike).
 sysinfo = "0.40"
 # MIT or Apache-2.0: the native folder picker and "reveal in file manager", called from Rust only.
+tauri-plugin-clipboard-manager = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
+# CC0-1.0 (a public-domain dedication, more permissive than the list in AGENTS.md section 6; the
+# plan names it): file watching for `fs.watch` (FR-40).
+notify = "9"
+# MIT: `fs.delete` moves to the OS trash.
+trash = "5.4"
+# MIT or Apache-2.0: unguessable tokens for stream URLs.
+getrandom = "0.4"
 thiserror = "2.0"
 tempfile = "3.27"
 toml = "1"

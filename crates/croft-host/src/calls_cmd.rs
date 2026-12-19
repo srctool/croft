@@ -2,18 +2,19 @@
 // Copyright (C) 2026 Croft contributors
 
 //! A sprout view's call, as the shell's bridge forwards it. The bridge decides which sprout it
-//! came from; this finds the window's project and asks `croft_core::standin` (L2 puts the
-//! permission broker here).
+//! came from; this finds the window's projects and asks `croft_core::api`, which checks each
+//! call with the permission broker. `sidecar.call` goes to the sprout's own sidecar instead
+//! (`sidecar_cmd`).
 
-use croft_core::sprouts::Sprouts;
-use croft_core::standin::Caller;
+use croft_core::api::{Endpoint, Origin};
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use tauri::{State, Window};
+use tauri::{AppHandle, State, Window};
 
+use crate::api_cmd::ApiState;
 use crate::fields_cmd::CommandError;
-use crate::install_cmd::InstallState;
 use crate::projects_cmd::ProjectsState;
+use crate::sidecar_cmd::SidecarState;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct CallErrorDto {
@@ -36,9 +37,11 @@ pub struct CallReplyDto {
 #[specta::specta]
 #[allow(clippy::too_many_arguments)]
 pub async fn sprout_call(
+    app: AppHandle,
     window: Window,
-    install: State<'_, InstallState>,
     projects: State<'_, ProjectsState>,
+    api: State<'_, ApiState>,
+    sidecars: State<'_, SidecarState>,
     field: String,
     project: Option<String>,
     sprout: String,
@@ -50,14 +53,53 @@ pub async fn sprout_call(
         Some(id) => projects.open_project(window.label(), &id)?,
         None => None,
     };
-    let sprouts = Sprouts::new(install.0.clone());
-    let caller = Caller {
-        sprouts: &sprouts,
-        field: &field,
-        sprout: &sprout,
-        project: open.as_ref(),
-    };
-    Ok(match caller.call(&method, &params) {
+    // ADR-66: the view's own sprout is the only target, taken from the frame the bridge stamped.
+    if method == "sidecar.call" {
+        return Ok(match sidecars.call(&field, &sprout, open, &params).await {
+            Ok(value) => CallReplyDto {
+                result: Some(value.to_string()),
+                error: None,
+            },
+            Err(e) => CallReplyDto {
+                result: None,
+                error: Some(CallErrorDto {
+                    code: i32::try_from(e.code.code()).unwrap_or(-32603),
+                    message: e.message.clone(),
+                    detail: e
+                        .error_data()
+                        .and_then(|data| data.code)
+                        .unwrap_or_else(|| "croft-sidecars-call-failed".into()),
+                }),
+            },
+        });
+    }
+    let open_projects = projects.open_in(window.label(), &field)?;
+    // Some calls wait for the user's answer or for a program, so they don't run on the async
+    // workers.
+    let api = std::sync::Arc::clone(&api.api);
+    let watched = sprout.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        api.call(
+            &Origin {
+                field: &field,
+                sprout: &sprout,
+                endpoint: Endpoint::View,
+                project: open.as_ref(),
+                open: &open_projects,
+            },
+            &method,
+            &params,
+        )
+    })
+    .await
+    .map_err(|_| CommandError::state())?;
+    if result.is_ok() && crate::smoke::is_watched(&watched) {
+        println!("croft: view-ready {watched}");
+        if !crate::smoke::hold() {
+            app.exit(0);
+        }
+    }
+    Ok(match result {
         Ok(value) => CallReplyDto {
             result: Some(value.to_string()),
             error: None,

@@ -12,6 +12,7 @@ on:
   pull_request:
     paths:
       - "tests/perf/budgets/**"
+      - "sprouts/sample-clock/**"
       - "packages/shell/e2e/perf.spec.ts"
       - ".github/workflows/perf.yml"
 
@@ -52,6 +53,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @srctool/croft-shell exec playwright install --with-deps chromium webkit
       - run: pnpm --filter @srctool/sprout --filter "./sprouts/*" build
+      # NFR-4 measures a live view and an idle sidecar with the Clock sample, which needs its
+      # Rust sidecar built for this computer.
+      - run: pnpm --filter @srctool/sample-clock build:helper
 
       # NFR-3 in the shell, in both engines.
       - name: Shell timings (NFR-3)

@@ -43,9 +43,9 @@ The host's requirements, numbered so code and tests can point at them. Design is
 | ID | Requirement |
 |---|---|
 | FR-1 | Start empty with onboarding: Welcome, Set up a field (Blank or Create your own), Add sprouts, Review and install, Open a project (Container › Startup). |
-| FR-2 | Title bar: field menu, project chips with status dots, `▾` menu, `+`, overflow; macOS overlay title bar, custom title bar on Windows and Linux. |
-| FR-3 | Sprout dock on the left: one icon per workbench sprout, reorder, badges, context menu; pinned or floating with auto-hide (`mod+shift+D`). |
-| FR-4 | Shared file tree for the active project; a sprout can show, hide or replace it; decorations and context actions from sprouts. |
+| FR-2 | Title bar: project tabs (shaped like a browser's) with status dots, `▾` menu, `+`, overflow; the field menu at the right beside notifications, its button an icon only; macOS overlay title bar, custom title bar on Windows and Linux. |
+| FR-3 | Sprout dock on the left: one icon per workbench sprout, reorder, badges, context menu; pinned or floating with auto-hide (`mod+shift+D`); collapsed to icons or expanded with names, kept per field. |
+| FR-4 | A sprout shows the project's files as a tree in its own side area, with the SDK's file tree component or its own drawing (ADR-71); a sprout opens and closes that area (`workbench.setSide`); decorations and context actions work in any tree. Until the host tree is removed it stays, with `show`, `hide` and `replace`. |
 | FR-5 | Focus switching: the focused sprout's workbench fills the main area; others stay live or frozen by the memory budget. |
 | FR-6 | Several projects per window; one active; per-project state restored on switch; Move to New Window. |
 | FR-7 | One field per window; field menu: switch, New, New Window with Field, Duplicate, Edit, Export, Import, Delete. |
@@ -82,7 +82,7 @@ The host's requirements, numbered so code and tests can point at them. Design is
 | FR-46 | Keymap: every command bindable per field on a preset; switchers; scopes; conflict detection (ADR-50). |
 | FR-47 | App menu: host menus plus the focused sprout's menu and sections; native on macOS, ≡ and Alt on Windows and Linux (ADR-51). |
 | FR-48 | Companion area and rail; integrations decide where companions show (ADR-52–54). |
-| FR-49 | PTYs for terminals; jobs with progress and cancel; binary streams for sidecars (video, thumbnails); per-sprout file streaming URLs with range support. |
+| FR-49 | PTYs for terminals; jobs with progress and cancel; binary streams for sidecars (video, thumbnails); per-sprout file streaming URLs with range support (on Linux, media elements pull the file instead, and a large ordinary MP4 can't seek, ADR-70). |
 
 ### Distribution, sharing and OS (L8–L9)
 

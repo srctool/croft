@@ -2,12 +2,12 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://croft.srctool.dev/schema/api/v0/streams.json",
   "title": "streams",
-  "description": "Binary data from a sidecar to a view. A sidecar opens a stream and writes base64 chunks; the view reads the body of the URL from streams.url as it arrives. The host keeps a bounded buffer per stream (for example 1 MiB) and the reply to streams.write waits while it is full, so a fast sidecar slows down instead of filling memory (ADR-65). A binary side channel for video rates (FR-49) comes with L2-4 or L7.",
+  "description": "Binary data from a sidecar, or from a file, to a view, pulled over RPC on every OS (ADR-70). A sidecar opens a stream and writes base64 chunks; a view reads them with streams.read, which waits until there is data. The host keeps a bounded buffer per stream (1 MiB) and the reply to streams.write waits while it is full, so a fast sidecar slows down instead of filling memory. A stream can also be opened on a file (uri, with an offset): the host fills it from the file and a view reads it the same way; to seek, close it and open another at the new offset. Streams are one way in v0. A binary side channel for video rates (FR-49) comes later.",
   "x-methods": {
     "streams.open": { "kind": "request", "direction": "sprout-to-host", "params": "StreamsOpenParams", "result": "StreamsOpenResult" },
     "streams.write": { "kind": "request", "direction": "sprout-to-host", "params": "StreamsWriteParams", "result": "Null" },
     "streams.close": { "kind": "request", "direction": "sprout-to-host", "params": "StreamsIdParams", "result": "Null" },
-    "streams.url": { "kind": "request", "direction": "sprout-to-host", "params": "StreamsIdParams", "result": "StreamsUrlResult" }
+    "streams.read": { "kind": "request", "direction": "sprout-to-host", "params": "StreamsReadParams", "result": "StreamsReadResult" }
   },
   "definitions": {
     "StreamsIdParams": {
@@ -18,17 +18,32 @@
     "StreamsOpenParams": {
       "type": "object",
       "required": ["kind"],
-      "properties": { "kind": { "description": "What the stream carries, for example thumbnail or video.", "type": "string", "minLength": 1 } }
+      "properties": {
+        "kind": { "description": "What the stream carries, for example thumbnail or video.", "type": "string", "minLength": 1 },
+        "uri": { "description": "Opens the stream on a file instead: the host fills it from the file, which needs fs.read covering the URI. A sidecar writes to a stream it opened without a uri only.", "$ref": "common.json#/definitions/Uri" },
+        "offset": { "description": "With uri: the first byte to read. To seek, close the stream and open another at the new offset.", "type": "integer", "minimum": 0 }
+      }
     },
     "StreamsOpenResult": {
       "type": "object",
       "required": ["streamId"],
       "properties": { "streamId": { "type": "string", "minLength": 1 } }
     },
-    "StreamsUrlResult": {
+    "StreamsReadParams": {
       "type": "object",
-      "required": ["url"],
-      "properties": { "url": { "description": "A URL on the sprout's own origin (sprout://<id>/.croft/stream/<token>) whose body is the stream's bytes as they arrive. The token is unguessable, tied to the sprout and expires.", "type": "string" } }
+      "required": ["streamId"],
+      "properties": {
+        "streamId": { "type": "string", "minLength": 1 },
+        "maxBytes": { "description": "At most this many bytes; 65536 when left out, and never more than 1 MiB.", "type": "integer", "minimum": 1 }
+      }
+    },
+    "StreamsReadResult": {
+      "type": "object",
+      "required": ["data", "done"],
+      "properties": {
+        "data": { "description": "The next bytes, base64. Empty only when done, or when the wait ran out with the stream still open.", "type": "string" },
+        "done": { "description": "The stream is closed (or the file ended) and nothing is left to read.", "type": "boolean" }
+      }
     },
     "StreamsWriteParams": {
       "type": "object",

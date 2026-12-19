@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Croft contributors
 
-/** One chip per open project, with `▾` on the active one; what doesn't fit moves into that menu. */
+/**
+ * One tab per open project, with `▾` on the active one; what doesn't fit moves into that menu.
+ * The active tab is drawn like a browser's: the content's color, flowing into the strip below.
+ * The tabs are plain buttons, which `camo-chip` can't be shaped into.
+ */
 
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import type { ProjectInfo } from "../projects.ts";
 import { fitChips, mostUrgent, STATUS_LABEL } from "./model.ts";
 
-const GAP = 6;
+const GAP = 2;
 /** How far the pointer moves before a press on a chip becomes a drag. */
 const DRAG_SLOP = 5;
 
@@ -19,6 +23,7 @@ export class CroftProjectChips extends LitElement {
       display: flex;
       flex: 1;
       min-width: 0;
+      height: max(28px, var(--camo-chip-height, 28px)); /* 32 px when comfortable */
       align-items: center;
       gap: 6px;
     }
@@ -27,20 +32,77 @@ export class CroftProjectChips extends LitElement {
       display: flex;
       flex: 0 1 auto;
       min-width: 0;
-      height: 34px;
-      align-items: center;
+      height: max(28px, var(--camo-chip-height, 28px)); /* 32 px when comfortable */
       gap: ${GAP}px;
       overflow: hidden;
-      padding: 0 2px;
+      padding: 0 8px;
     }
     .chip {
+      position: relative;
       display: inline-flex;
       flex: none;
       align-items: center;
+      border-radius: 8px 8px 0 0;
+      color: var(--camo-color-on-surface-variant);
+    }
+    .chip:not([data-active]):hover {
+      background: color-mix(in srgb, var(--camo-color-on-surface) 8%, transparent);
+    }
+    .chip[data-active] {
+      background: var(--camo-color-surface-container-high);
+      color: var(--camo-color-on-surface);
+    }
+    /* The curves where the active tab meets the strip. */
+    .chip[data-active]::before,
+    .chip[data-active]::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      width: 8px;
+      height: 8px;
+    }
+    .chip[data-active]::before {
+      left: -8px;
+      background: radial-gradient(
+        circle at 0 0,
+        transparent 8px,
+        var(--camo-color-surface-container-high) 8.5px
+      );
+    }
+    .chip[data-active]::after {
+      right: -8px;
+      background: radial-gradient(
+        circle at 100% 0,
+        transparent 8px,
+        var(--camo-color-surface-container-high) 8.5px
+      );
+    }
+    .tab {
+      all: unset;
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: max(28px, var(--camo-chip-height, 28px)); /* 32 px when comfortable */
+      padding: 0 12px;
+      border-radius: 8px 8px 0 0;
+      font-size: 12px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .chip[data-active] .tab {
+      padding-right: 4px;
+    }
+    .tab:focus-visible {
+      outline: 2px solid var(--camo-color-primary);
+      outline-offset: -2px;
     }
     .chip[data-overflow] {
       position: absolute;
       visibility: hidden;
+    }
+    .add {
+      align-self: center;
     }
     .dot {
       width: 8px;
@@ -78,9 +140,9 @@ export class CroftProjectChips extends LitElement {
 
   override updated(changed: PropertyValues): void {
     if (changed.has("projects") || changed.has("active")) {
-      // Chips are measured after they've drawn their own shadow trees.
-      const chips = [...this.renderRoot.querySelectorAll<LitElement>("camo-chip")];
-      void Promise.all(chips.map((c) => c.updateComplete)).then(() => this.fit());
+      // The `▾` button draws its own shadow tree before the tabs can be measured.
+      const menu = this.renderRoot.querySelector<LitElement>(".row camo-icon-button");
+      void Promise.resolve(menu?.updateComplete).then(() => this.fit());
     }
   }
 
@@ -108,7 +170,7 @@ export class CroftProjectChips extends LitElement {
   private onKey(event: KeyboardEvent): void {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     const chips = [
-      ...this.renderRoot.querySelectorAll<HTMLElement>(".chip:not([data-overflow]) camo-chip"),
+      ...this.renderRoot.querySelectorAll<HTMLElement>(".chip:not([data-overflow]) .tab"),
     ];
     const at = chips.indexOf(event.target as HTMLElement);
     if (at < 0) return;
@@ -159,22 +221,25 @@ export class CroftProjectChips extends LitElement {
     return html`<span
       class="chip"
       data-id=${project.id}
+      ?data-active=${active}
       ?data-overflow=${overflow}
       @pointerdown=${(e: PointerEvent) => this.dragStart(e, project.id)}
     >
-      <camo-chip
-        label=${project.name}
+      <button
+        type="button"
+        class="tab"
+        data-name=${project.name}
         aria-label=${status ? `${project.name}, ${STATUS_LABEL[status]}` : project.name}
+        aria-pressed=${active}
         title=${project.path}
-        selectable
-        ?selected=${active}
         @click=${() => {
           if (!this.swallowClick) this.emit("croft-project-activate", project.id);
           this.swallowClick = false;
         }}
       >
-        ${status ? html`<span slot="leading" class="dot" data-status=${status}></span>` : nothing}
-      </camo-chip>
+        ${status ? html`<span class="dot" data-status=${status}></span>` : nothing}
+        ${project.name}
+      </button>
       ${
         active
           ? html`<camo-icon-button label="Project menu" @click=${() => this.emit("croft-project-menu")}>

@@ -1,0 +1,660 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Croft contributors
+
+//! `secrets`, `process`, `terminal` and `http` on the real router (L2-4d, FR-40, NFR-5).
+//! Nothing here touches the real keychain or the network: secrets go to memory, requests to a
+//! server on this machine.
+
+#![allow(clippy::unwrap_used)]
+
+use std::fs;
+use std::io::{Read, Write};
+use std::net::TcpListener;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use croft_core::api::{Api, Asker, Endpoint, MemoryVault, Notice, Origin};
+use croft_core::broker::{Answer, Broker, Prompt};
+use croft_core::fields::{FieldSpec, Fields};
+use croft_core::paths::Paths;
+use croft_core::projects::Project;
+use croft_core::sprouts::Sprouts;
+use serde_json::{Value, json};
+use tokio::sync::broadcast::Receiver;
+
+struct World {
+    root: tempfile::TempDir,
+    paths: Paths,
+    api: Api,
+    broker: Arc<Broker>,
+    store: Arc<MemoryVault>,
+    notices: std::sync::Mutex<Receiver<Notice>>,
+    field: String,
+    project: Project,
+}
+
+/// Answers every question at once, the way the user's click would.
+struct Answers(Arc<Broker>, Answer);
+
+impl Asker for Answers {
+    fn ask(&self, _field: &str, prompt: Prompt) {
+        self.0.answer(prompt.id, self.1).unwrap();
+    }
+}
+
+impl World {
+    fn new() -> Self {
+        let root = tempfile::tempdir().unwrap();
+        let paths = Paths::under(&root.path().join("croft"));
+        let field = Fields::new(paths.clone())
+            .create(FieldSpec::blank())
+            .unwrap()
+            .id;
+        let folder = root.path().join("project");
+        fs::create_dir_all(folder.join("sub")).unwrap();
+        let broker = Arc::new(Broker::new(paths.clone()));
+        broker.set_trusted("p1", true).unwrap();
+        let api = Api::new(paths.clone(), broker.clone());
+        let store = Arc::new(MemoryVault::default());
+        api.set_vault(store.clone());
+        Self {
+            notices: std::sync::Mutex::new(api.subscribe()),
+            project: Project {
+                id: "p1".into(),
+                root: folder,
+                name: "demo".into(),
+                kinds: Vec::new(),
+                nested: Vec::new(),
+            },
+            api,
+            broker,
+            store,
+            paths,
+            field,
+            root,
+        }
+    }
+
+    fn sprout(&self, name: &str, permissions: &str) -> String {
+        let folder = self.root.path().join(name);
+        fs::create_dir_all(&folder).unwrap();
+        let id = format!("test.{name}");
+        fs::write(
+            folder.join("sprout.toml"),
+            format!(
+                "id = \"{id}\"\nname = \"{name}\"\nversion = \"1.0.0\"\napi = \"^0.3\"\n\
+                 license = \"Apache-2.0\"\n\n[[parts]]\nid = \"main\"\nrequired = true\n{permissions}\n"
+            ),
+        )
+        .unwrap();
+        let sprouts = Sprouts::new(self.paths.clone());
+        sprouts.add_dev(&folder).unwrap();
+        sprouts.enable(&self.field, &id).unwrap();
+        id
+    }
+
+    fn call(&self, sprout: &str, method: &str, params: Value) -> Result<Value, i32> {
+        self.call_as(sprout, Endpoint::View, method, params)
+    }
+
+    fn call_as(
+        &self,
+        sprout: &str,
+        endpoint: Endpoint,
+        method: &str,
+        params: Value,
+    ) -> Result<Value, i32> {
+        self.call_id(sprout, endpoint, method, params, None)
+    }
+
+    fn call_id(
+        &self,
+        sprout: &str,
+        endpoint: Endpoint,
+        method: &str,
+        params: Value,
+        id: Option<&str>,
+    ) -> Result<Value, i32> {
+        self.api
+            .call_with_id(
+                &Origin {
+                    field: &self.field,
+                    sprout,
+                    endpoint,
+                    project: Some(&self.project),
+                    open: std::slice::from_ref(&self.project),
+                },
+                method,
+                &params,
+                id,
+            )
+            .map_err(|e| e.code)
+    }
+
+    /// Notices for `method` until `done` says enough, or ten seconds pass.
+    fn collect(&self, method: &str, mut done: impl FnMut(&[Value]) -> bool) -> Vec<Value> {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut seen = Vec::new();
+        let mut notices = self.notices.lock().unwrap();
+        while Instant::now() < deadline && !done(&seen) {
+            match notices.try_recv() {
+                Ok(Notice::Deliver {
+                    method: m, params, ..
+                }) if m == method => seen.push(params),
+                Ok(_) => {}
+                Err(_) => std::thread::sleep(Duration::from_millis(20)),
+            }
+        }
+        seen
+    }
+}
+
+const SECRETS: &str = r#"permissions = { secrets = ["github-token", "other"] }"#;
+
+#[test]
+fn fr_40_a_secret_is_kept_per_sprout_and_per_name() {
+    let world = World::new();
+    let one = world.sprout("one", SECRETS);
+    let two = world.sprout("two", SECRETS);
+    let none = world.sprout("none", "");
+    let get = |sprout: &str, name: &str| world.call(sprout, "secrets.get", json!({ "name": name }));
+
+    assert_eq!(get(&one, "github-token"), Ok(json!({ "value": null })));
+    world
+        .call(
+            &one,
+            "secrets.set",
+            json!({ "name": "github-token", "value": "s3cret" }),
+        )
+        .unwrap();
+    assert_eq!(get(&one, "github-token"), Ok(json!({ "value": "s3cret" })));
+    // Another sprout, even with the same name declared, sees nothing of it.
+    assert_eq!(get(&two, "github-token"), Ok(json!({ "value": null })));
+    // A name the sprout never declared, and a sprout that declared none, are refused.
+    assert_eq!(get(&one, "not-declared"), Err(-32000));
+    assert_eq!(get(&none, "github-token"), Err(-32000));
+    assert_eq!(
+        world.call(
+            &one,
+            "secrets.set",
+            json!({ "name": "not-declared", "value": "x" })
+        ),
+        Err(-32000)
+    );
+
+    world
+        .call(&one, "secrets.delete", json!({ "name": "github-token" }))
+        .unwrap();
+    assert_eq!(get(&one, "github-token"), Ok(json!({ "value": null })));
+    // The list of names goes with the last name.
+    assert!(
+        world.store.accounts().is_empty(),
+        "{:?}",
+        world.store.accounts()
+    );
+}
+
+#[test]
+fn fr_40_a_name_cannot_reach_another_entry() {
+    let world = World::new();
+    let id = world.sprout("one", r#"permissions = { secrets = ["a/b", "x"] }"#);
+    for name in ["a/b", "../x", "x\ny"] {
+        assert_eq!(
+            world.call(&id, "secrets.set", json!({ "name": name, "value": "x" })),
+            Err(-32602),
+            "{name:?}"
+        );
+    }
+    assert!(world.store.accounts().is_empty());
+}
+
+#[test]
+fn nfr_5_no_secret_is_in_the_audit_log_or_an_error() {
+    let world = World::new();
+    let id = world.sprout("one", SECRETS);
+    world
+        .call(
+            &id,
+            "secrets.set",
+            json!({ "name": "github-token", "value": "hunter2-VALUE" }),
+        )
+        .unwrap();
+    world
+        .call(&id, "secrets.get", json!({ "name": "github-token" }))
+        .unwrap();
+    let denied = world
+        .api
+        .call(
+            &Origin {
+                field: &world.field,
+                sprout: &id,
+                endpoint: Endpoint::View,
+                project: Some(&world.project),
+                open: &[],
+            },
+            "secrets.set",
+            &json!({ "name": "not-declared", "value": "hunter2-VALUE" }),
+        )
+        .unwrap_err();
+    assert!(!denied.message.contains("hunter2"), "{}", denied.message);
+    let log =
+        fs::read_to_string(world.root.path().join("croft/logs/audit.log")).unwrap_or_default();
+    assert!(!log.contains("hunter2"), "{log}");
+}
+
+#[test]
+fn fr_40_removing_a_sprout_removes_its_secrets() {
+    let world = World::new();
+    let one = world.sprout("one", SECRETS);
+    let two = world.sprout("two", SECRETS);
+    for sprout in [&one, &two] {
+        for name in ["github-token", "other"] {
+            world
+                .call(sprout, "secrets.set", json!({ "name": name, "value": "v" }))
+                .unwrap();
+        }
+    }
+    assert_eq!(world.api.delete_secrets(&world.field, &one), 0);
+    let left = world.store.accounts();
+    assert!(left.iter().all(|a| a.contains(&two)), "{left:?}");
+    assert!(!left.is_empty());
+    assert_eq!(world.api.delete_secrets(&world.field, &two), 0);
+    assert!(world.store.accounts().is_empty());
+}
+
+fn cargo_output(world: &World) -> String {
+    let out = world.collect("process.output", |seen| !seen.is_empty());
+    out.iter()
+        .filter_map(|p| p["data"].as_str())
+        .filter_map(|d| {
+            use base64::Engine;
+            base64::engine::general_purpose::STANDARD.decode(d).ok()
+        })
+        .map(|b| String::from_utf8_lossy(&b).into_owned())
+        .collect()
+}
+
+// `hostname` and `whoami` are on the path of every OS CI runs on and answer at once.
+const CARGO: &str = r#"permissions = { process = ["hostname"] }"#;
+
+#[test]
+fn fr_40_a_declared_program_runs_and_its_output_and_exit_come_back() {
+    let world = World::new();
+    let id = world.sprout("runner", CARGO);
+    let spawn = world
+        .call_as(
+            &id,
+            Endpoint::Sidecar,
+            "process.spawn",
+            json!({ "command": "hostname" }),
+        )
+        .unwrap();
+    let pid = spawn["processId"].as_str().unwrap().to_owned();
+    let text = cargo_output(&world);
+    assert!(!text.trim().is_empty(), "{text}");
+    let exit = world.collect("process.exit", |seen| !seen.is_empty());
+    assert_eq!(exit[0]["processId"], pid);
+    assert_eq!(exit[0]["code"], 0);
+    // It is forgotten once it has ended.
+    assert_eq!(
+        world.call_as(
+            &id,
+            Endpoint::Sidecar,
+            "process.kill",
+            json!({ "processId": pid })
+        ),
+        Err(-32002)
+    );
+}
+
+#[test]
+fn nfr_5_a_program_needs_its_name_declared_and_a_trusted_project() {
+    let world = World::new();
+    let runner = world.sprout("runner", CARGO);
+    let none = world.sprout("none", "");
+    let spawn = |sprout: &str, command: &str| {
+        world.call(sprout, "process.spawn", json!({ "command": command }))
+    };
+    assert_eq!(spawn(&none, "hostname"), Err(-32000));
+    // A shell or an interpreter can't be added by a prompt.
+    assert_eq!(spawn(&runner, "bash"), Err(-32000));
+    assert_eq!(spawn(&runner, "sh"), Err(-32000));
+    // A name, never a path.
+    assert_eq!(spawn(&runner, "/usr/bin/hostname"), Err(-32602));
+    assert_eq!(spawn(&runner, "../hostname"), Err(-32602));
+    // A folder outside the project.
+    let outside = json!({ "command": "hostname", "cwd": "croft://local/p1/../.." });
+    assert_eq!(world.call(&runner, "process.spawn", outside), Err(-32000));
+    let other = json!({ "command": "hostname", "cwd": "croft://local/p2/sub" });
+    assert_eq!(world.call(&runner, "process.spawn", other), Err(-32000));
+    // An untrusted project runs nothing.
+    world.broker.set_trusted("p1", false).unwrap();
+    assert_eq!(spawn(&runner, "hostname"), Err(-32000));
+}
+
+#[test]
+fn fr_42_a_program_the_sprout_didnt_name_asks_the_user() {
+    let world = World::new();
+    let id = world.sprout("runner", CARGO);
+    let run = || world.call(&id, "process.spawn", json!({ "command": "whoami" }));
+    // Nobody to ask: no.
+    assert_eq!(run(), Err(-32000));
+    world
+        .api
+        .set_asker(Arc::new(Answers(world.broker.clone(), Answer::No)));
+    assert_eq!(run(), Err(-32000));
+    world
+        .api
+        .set_asker(Arc::new(Answers(world.broker.clone(), Answer::Once)));
+    assert!(run().is_ok());
+}
+
+#[cfg(unix)]
+#[test]
+fn fr_40_kill_ends_a_program_and_the_exit_says_how() {
+    let world = World::new();
+    let id = world.sprout("runner", r#"permissions = { process = ["sleep"] }"#);
+    let pid = world
+        .call(
+            &id,
+            "process.spawn",
+            json!({ "command": "sleep", "args": ["30"] }),
+        )
+        .unwrap()["processId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    world
+        .call(
+            &id,
+            "process.kill",
+            json!({ "processId": pid, "signal": "kill" }),
+        )
+        .unwrap();
+    let exit = world.collect("process.exit", |seen| !seen.is_empty());
+    assert_eq!(exit[0]["signal"], "SIGKILL");
+    assert!(exit[0].get("code").is_none());
+}
+
+#[cfg(unix)]
+#[test]
+fn fr_40_a_program_gets_a_clean_environment_and_what_it_is_given() {
+    let world = World::new();
+    let id = world.sprout("runner", r#"permissions = { process = ["env"] }"#);
+    // Cargo sets this for every test, so the host has it and the program must not.
+    assert!(std::env::var_os("CARGO_MANIFEST_DIR").is_some());
+    world
+        .call(
+            &id,
+            "process.spawn",
+            json!({ "command": "env", "env": { "ASKED_FOR": "yes" } }),
+        )
+        .unwrap();
+    let text = cargo_output(&world);
+    world.collect("process.exit", |seen| !seen.is_empty());
+    assert!(text.contains("ASKED_FOR=yes"), "{text}");
+    assert!(!text.contains("CARGO_MANIFEST_DIR"), "{text}");
+}
+
+#[cfg(unix)]
+#[test]
+fn fr_40_input_reaches_a_program_and_only_its_own_sprout_may_write() {
+    let world = World::new();
+    let id = world.sprout("runner", r#"permissions = { process = ["cat"] }"#);
+    let other = world.sprout("other", r#"permissions = { process = ["cat"] }"#);
+    let pid = world
+        .call(&id, "process.spawn", json!({ "command": "cat" }))
+        .unwrap()["processId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let write = json!({ "processId": pid, "data": "hello\n", "encoding": "utf8" });
+    assert_eq!(
+        world.call(&other, "process.write", write.clone()),
+        Err(-32002)
+    );
+    world.call(&id, "process.write", write).unwrap();
+    assert_eq!(cargo_output(&world), "hello\n");
+    world
+        .call(
+            &id,
+            "process.kill",
+            json!({ "processId": pid, "signal": "kill" }),
+        )
+        .unwrap();
+}
+
+#[test]
+fn fr_40_forgetting_a_sprout_stops_what_it_started() {
+    let world = World::new();
+    if !cfg!(unix) {
+        return;
+    }
+    let id = world.sprout("runner", r#"permissions = { process = ["sleep"] }"#);
+    world
+        .call(
+            &id,
+            "process.spawn",
+            json!({ "command": "sleep", "args": ["30"] }),
+        )
+        .unwrap();
+    world.api.forget(&world.field, &id);
+    let exit = world.collect("process.exit", |seen| !seen.is_empty());
+    assert_eq!(exit[0]["signal"], "SIGKILL");
+}
+
+#[cfg(unix)]
+#[test]
+fn fr_40_a_terminal_runs_a_shell_in_the_project_and_closes() {
+    let world = World::new();
+    let id = world.sprout("term", "permissions = { terminal = true }");
+    let none = world.sprout("none", "");
+    assert_eq!(
+        world.call(
+            &none,
+            "terminal.open",
+            json!({ "cwd": "croft://local/p1/" })
+        ),
+        Err(-32000)
+    );
+    let opened = world
+        .call(
+            &id,
+            "terminal.open",
+            json!({ "cwd": "croft://local/p1/sub", "shell": "sh" }),
+        )
+        .unwrap();
+    let tid = opened["terminalId"].as_str().unwrap().to_owned();
+    world
+        .call(
+            &id,
+            "terminal.resize",
+            json!({ "terminalId": tid, "cols": 100, "rows": 30 }),
+        )
+        .unwrap();
+    world
+        .call(
+            &id,
+            "terminal.write",
+            json!({ "terminalId": tid, "data": "pwd; echo done-$((6*7))\n" }),
+        )
+        .unwrap();
+    let data = world.collect("terminal.data", |seen| {
+        seen.iter()
+            .filter_map(|p| p["data"].as_str())
+            .collect::<String>()
+            .contains("done-42")
+    });
+    let text: String = data.iter().filter_map(|p| p["data"].as_str()).collect();
+    assert!(text.contains("done-42"), "{text}");
+    assert!(text.contains("/project/sub"), "{text}");
+    world
+        .call(&id, "terminal.close", json!({ "terminalId": tid }))
+        .unwrap();
+    let exit = world.collect("terminal.exit", |seen| !seen.is_empty());
+    assert_eq!(exit[0]["terminalId"], tid);
+    // Another sprout can't touch it, and a closed one is gone.
+    assert_eq!(
+        world.call(
+            &id,
+            "terminal.write",
+            json!({ "terminalId": tid, "data": "x" })
+        ),
+        Err(-32002)
+    );
+}
+
+/// One answer on a port of this machine; returns the port and the request text it got.
+fn serve_once(reply: &'static str) -> (u16, std::thread::JoinHandle<String>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let handle = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut got = Vec::new();
+        let mut chunk = [0u8; 1024];
+        stream
+            .set_read_timeout(Some(Duration::from_millis(300)))
+            .unwrap();
+        while let Ok(n) = stream.read(&mut chunk) {
+            if n == 0 {
+                break;
+            }
+            got.extend_from_slice(&chunk[..n]);
+        }
+        stream.write_all(reply.as_bytes()).unwrap();
+        String::from_utf8_lossy(&got).into_owned()
+    });
+    (port, handle)
+}
+
+const OK: &str = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nX-Twice: a\r\nX-Twice: b\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello";
+const NET: &str = r#"permissions = { network = ["user-approved"] }"#;
+
+#[test]
+fn fr_40_http_request_goes_through_the_host_to_a_loopback_server() {
+    let world = World::new();
+    let id = world.sprout("web", NET);
+    let (port, server) = serve_once(OK);
+    let reply = world
+        .api
+        .call(
+            &Origin {
+                field: &world.field,
+                sprout: &id,
+                endpoint: Endpoint::Sidecar,
+                project: Some(&world.project),
+                open: &[],
+            },
+            "http.request",
+            &json!({
+                "method": "post",
+                "url": format!("http://127.0.0.1:{port}/path?q=1"),
+                "headers": { "X-Test": "yes" },
+                "body": { "data": "payload", "encoding": "utf8" }
+            }),
+        )
+        .unwrap();
+    assert_eq!(reply["status"], 200);
+    assert_eq!(
+        reply["body"],
+        json!({ "data": "hello", "encoding": "utf8" })
+    );
+    assert_eq!(reply["headers"]["x-twice"], "a, b");
+    let seen = server.join().unwrap().to_ascii_lowercase();
+    assert!(seen.starts_with("post /path?q=1 "), "{seen}");
+    assert!(
+        seen.contains("x-test: yes") && seen.ends_with("payload"),
+        "{seen}"
+    );
+}
+
+#[test]
+fn nfr_5_http_needs_the_host_declared_or_approved() {
+    let world = World::new();
+    let none = world.sprout("none", "");
+    let named = world.sprout(
+        "named",
+        r#"permissions = { network = ["api.example.test"] }"#,
+    );
+    let ask = |sprout: &str, url: &str| {
+        world.call(
+            sprout,
+            "http.request",
+            json!({ "method": "GET", "url": url }),
+        )
+    };
+    assert_eq!(ask(&none, "http://127.0.0.1:1/"), Err(-32000));
+    // A named host is not another host; `user-approved` with nobody to ask is no.
+    assert_eq!(ask(&named, "http://other.example.test/"), Err(-32000));
+    let web = world.sprout("web", NET);
+    assert_eq!(ask(&web, "https://other.example.test/"), Err(-32000));
+    // Not a URL, or not http(s).
+    assert_eq!(ask(&web, "not a url"), Err(-32602));
+    assert_eq!(ask(&web, "file:///etc/hosts"), Err(-32602));
+    assert_eq!(
+        world.call(
+            &web,
+            "http.request",
+            json!({ "method": "no way", "url": "http://127.0.0.1:1/" })
+        ),
+        Err(-32602)
+    );
+}
+
+#[test]
+fn fr_40_http_does_not_follow_a_redirect_to_another_host_and_cancel_ends_a_request() {
+    let world = World::new();
+    let id = world.sprout("web", NET);
+    let (port, server) = serve_once(
+        "HTTP/1.1 302 Found\r\nLocation: http://other.example.test/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+    );
+    let reply = world
+        .call(
+            &id,
+            "http.request",
+            json!({ "method": "GET", "url": format!("http://127.0.0.1:{port}/"), "followRedirects": true }),
+        )
+        .unwrap();
+    server.join().unwrap();
+    assert_eq!(reply["status"], 302);
+    assert_eq!(reply["headers"]["location"], "http://other.example.test/x");
+
+    // A server that never answers; the cancel arrives from another call.
+    let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = silent.local_addr().unwrap().port();
+    let world = Arc::new(world);
+    let waiting = {
+        let (world, id) = (world.clone(), id.clone());
+        std::thread::spawn(move || {
+            world.call_id(
+                &id,
+                Endpoint::View,
+                "http.request",
+                json!({ "method": "GET", "url": format!("http://127.0.0.1:{port}/"), "timeoutMs": 20000 }),
+                Some("req-1"),
+            )
+        })
+    };
+    std::thread::sleep(Duration::from_millis(300));
+    let started = Instant::now();
+    world
+        .call(&id, "http.cancel", json!({ "id": "req-1" }))
+        .unwrap();
+    assert_eq!(waiting.join().unwrap(), Err(-32800));
+    assert!(started.elapsed() < Duration::from_secs(5));
+    drop(silent);
+}
+
+#[test]
+fn fr_40_http_gives_up_after_its_timeout() {
+    let world = World::new();
+    let id = world.sprout("web", NET);
+    let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = silent.local_addr().unwrap().port();
+    let result = world.call(
+        &id,
+        "http.request",
+        json!({ "method": "GET", "url": format!("http://127.0.0.1:{port}/"), "timeoutMs": 300 }),
+    );
+    assert_eq!(result, Err(-32004));
+}

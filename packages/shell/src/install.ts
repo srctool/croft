@@ -64,6 +64,8 @@ export interface Installer {
   install(field: string, review: Review, choice: Choice): Promise<void>;
   /** "Browse…": paths of the chosen files, empty if cancelled. */
   pick(): Promise<string[]>;
+  /** "Dev folder…": the path of a sprout folder to run in dev mode, empty if cancelled. */
+  pickFolder(): Promise<string[]>;
   inField(field: string): Promise<InstalledSprout[]>;
   readField(path: string): Promise<FieldFile>;
 }
@@ -77,6 +79,7 @@ export const appInstaller: Installer = {
     await (await commands()).installCommit(field, review.path, review.digest, choice);
   },
   pick: async () => (await commands()).installPick(),
+  pickFolder: async () => (await commands()).installPickFolder(),
   inField: async (field) => (await commands()).sproutsInField(field),
   readField: async (path) => {
     const file = await (await commands()).fieldFileRead(path);

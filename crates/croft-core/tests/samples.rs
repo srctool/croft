@@ -27,7 +27,7 @@ fn folder(name: &str) -> PathBuf {
 }
 
 /// Every file a package of the sprout holds. The sidecar and its `[sidecar]` table are left out:
-/// Croft runs sidecars from L2-2 (plan L1, R-3).
+/// building one isn't part of these tests (the Clock's own tests run its sidecar).
 fn pack(name: &str) -> Vec<u8> {
     let source = folder(name);
     let manifest = fs::read_to_string(source.join("sprout.toml")).unwrap();

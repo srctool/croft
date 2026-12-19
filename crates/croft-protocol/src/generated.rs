@@ -1004,7 +1004,7 @@ pub struct FsStat {
 ///`FsStreamUrlResult`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct FsStreamUrlResult {
-    ///A URL on the sprout's own origin (sprout://<id>/.croft/stream/<token>) for a media element or fetch; supports Range requests. The token is unguessable, tied to the sprout and expires.
+    ///A URL on the sprout's own origin (sprout://<id>/.croft/stream/<token>) for a media element; supports Range requests. The token is unguessable, tied to the sprout and to this one file, and expires.
     pub url: ::std::string::String,
 }
 ///`FsUnwatchParams`
@@ -3041,6 +3041,12 @@ impl<'de> ::serde::Deserialize<'de> for StreamsIdParamsStreamId {
 pub struct StreamsOpenParams {
     ///What the stream carries, for example thumbnail or video.
     pub kind: StreamsOpenParamsKind,
+    ///With uri: the first byte to read. To seek, close the stream and open another at the new offset.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub offset: ::std::option::Option<u64>,
+    ///Opens the stream on a file instead: the host fills it from the file, which needs fs.read covering the URI. A sidecar writes to a stream it opened without a uri only.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub uri: ::std::option::Option<Uri>,
 }
 ///What the stream carries, for example thumbnail or video.
 #[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -3158,11 +3164,77 @@ impl<'de> ::serde::Deserialize<'de> for StreamsOpenResultStreamId {
             })
     }
 }
-///`StreamsUrlResult`
+///`StreamsReadParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-pub struct StreamsUrlResult {
-    ///A URL on the sprout's own origin (sprout://<id>/.croft/stream/<token>) whose body is the stream's bytes as they arrive. The token is unguessable, tied to the sprout and expires.
-    pub url: ::std::string::String,
+pub struct StreamsReadParams {
+    ///At most this many bytes; 65536 when left out, and never more than 1 MiB.
+    #[serde(rename = "maxBytes", skip_serializing_if = "::std::option::Option::is_none")]
+    pub max_bytes: ::std::option::Option<::std::num::NonZeroU64>,
+    #[serde(rename = "streamId")]
+    pub stream_id: StreamsReadParamsStreamId,
+}
+///`StreamsReadParamsStreamId`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct StreamsReadParamsStreamId(::std::string::String);
+impl ::std::ops::Deref for StreamsReadParamsStreamId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<StreamsReadParamsStreamId> for ::std::string::String {
+    fn from(value: StreamsReadParamsStreamId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for StreamsReadParamsStreamId {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for StreamsReadParamsStreamId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for StreamsReadParamsStreamId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for StreamsReadParamsStreamId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///`StreamsReadResult`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct StreamsReadResult {
+    ///The next bytes, base64. Empty only when done, or when the wait ran out with the stream still open.
+    pub data: ::std::string::String,
+    ///The stream is closed (or the file ended) and nothing is left to read.
+    pub done: bool,
 }
 ///`StreamsWriteParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
@@ -4427,6 +4499,30 @@ impl<'de> ::serde::Deserialize<'de> for WorkbenchSetLayoutParamsLayoutId {
             })
     }
 }
+///`WorkbenchSetSideParams`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct WorkbenchSetSideParams {
+    pub open: bool,
+}
+///`WorkbenchSetSideResult`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct WorkbenchSetSideResult {
+    pub open: bool,
+}
+///`WorkbenchSideChangedParams`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct WorkbenchSideChangedParams {
+    pub open: bool,
+    ///The width the side area has, or has when open, in CSS px.
+    pub width: u64,
+}
+///`WorkbenchSideResult`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct WorkbenchSideResult {
+    pub open: bool,
+    ///The width the side area has, or has when open, in CSS px.
+    pub width: u64,
+}
 /// Error types.
 pub mod error {
     /// Error from a `TryFrom` or `FromStr` implementation.
@@ -4976,11 +5072,11 @@ pub const METHODS: &[MethodInfo] = &[
         result: Some("StreamsOpenResult"),
     },
     MethodInfo {
-        name: "streams.url",
+        name: "streams.read",
         kind: MethodKind::Request,
         direction: Direction::SproutToHost,
-        params: Some("StreamsIdParams"),
-        result: Some("StreamsUrlResult"),
+        params: Some("StreamsReadParams"),
+        result: Some("StreamsReadResult"),
     },
     MethodInfo {
         name: "streams.write",
@@ -5149,6 +5245,27 @@ pub const METHODS: &[MethodInfo] = &[
         direction: Direction::SproutToHost,
         params: Some("WorkbenchSetLayoutParams"),
         result: Some("Null"),
+    },
+    MethodInfo {
+        name: "workbench.setSide",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("WorkbenchSetSideParams"),
+        result: Some("WorkbenchSetSideResult"),
+    },
+    MethodInfo {
+        name: "workbench.side",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: None,
+        result: Some("WorkbenchSideResult"),
+    },
+    MethodInfo {
+        name: "workbench.sideChanged",
+        kind: MethodKind::Notification,
+        direction: Direction::HostToSprout,
+        params: Some("WorkbenchSideChangedParams"),
+        result: None,
     },
 ];
 /// The host's own event topics and their payload types.

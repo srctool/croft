@@ -20,6 +20,10 @@ export const HOST_COMMANDS: readonly (readonly [id: string, title: string])[] = 
   ["croft.notifications.show", "Show Notifications"],
   ["croft.settings.open", "Open Settings"],
   ["croft.settings.memory", "Open Settings › Memory"],
+  ["croft.settings.keymap", "Open Settings › Keymap"],
+  ["croft.palette.open", "Command Palette…"],
+  ["croft.app.quit", "Quit Croft"],
+  ["croft.window.close", "Close Window"],
 ];
 
 export const fakeCommands: Commands = {

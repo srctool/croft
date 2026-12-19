@@ -20,7 +20,7 @@ export interface FakeManifest {
   api?: string;
   /** Flat permission names: `fs.read`, `fs.write`, `process`, `network`, `secrets`, `terminal`, `clipboard.read`, `clipboard.write`. */
   permissions: string[];
-  views: Array<{ id: string; entry: string }>;
+  views: Array<{ id: string; entry: string; area?: "side" | "main" | "bottom" }>;
   /** `[[contributes.commands]]`: registered for the sprout, as the `commands` schema says. */
   commands?: Array<{ id: string; title: string }>;
   /** Whether the manifest declares a sidecar. */
@@ -73,6 +73,11 @@ export interface FakeHostOptions {
     /** Answers for `ui.resourceMenu`: the chosen item id, or null for a dismissed menu. */
     resourceMenu?: Array<string | null>;
   };
+  /**
+   * Whether `fs.streamUrl` serves a URL (the default, as on macOS and Windows) or answers `-32004`
+   * as the real host does on Linux (ADR-70), so a sprout can try the pull path in `sprout dev`.
+   */
+  streamUrls?: boolean;
   now?: () => number;
 }
 
@@ -111,6 +116,16 @@ function optStr(params: Record<string, unknown>, key: string): string | undefine
   return value;
 }
 
+/** A path on the sprout's device goes to its sidecar, never to a view (ADR-58). */
+function sidecarOnly(context: CallContext, method: string): void {
+  if (context.endpoint !== "sidecar") {
+    throw new RpcError(ErrorCode.PermissionDenied, "Permission denied", {
+      code: "croft-fake-host-call-view",
+      detail: `${method} gives a path, which only a sprout's sidecar gets`,
+    });
+  }
+}
+
 function unavailable(what: string): RpcError {
   return new RpcError(ErrorCode.NotAvailable, `The fake host has no ${what}.`, {
     code: "croft-fake-host-notAvailable",
@@ -137,7 +152,10 @@ export class FakeHost {
     { title: string; fraction?: number; message?: string; done: boolean; error?: string }
   >();
   readonly progress = new Map<string, Record<string, unknown>>();
-  readonly streams = new Map<string, { kind: string; chunks: Uint8Array[]; closed: boolean }>();
+  readonly streams = new Map<
+    string,
+    { kind: string; chunks: Uint8Array[]; closed: boolean; read: number; file?: boolean }
+  >();
   readonly switchers = new Map<string, { items: unknown[]; current?: string }>();
   readonly companions = new Set<string>();
   /** Files `fs.reveal` was asked to show. */
@@ -147,6 +165,8 @@ export class FakeHost {
   /** Resources `openers.open` handed to the OS (`target: "system"`). */
   readonly openedBySystem: string[] = [];
   /** The layout ids `workbench.setLayout` switched to, in order, with their params. */
+  /** The `open` values `workbench.setSide` was given, in order. */
+  readonly sideChanges: boolean[] = [];
   readonly layoutChanges: Array<{ layoutId: string; params?: unknown }> = [];
   /** The text clipboard (`text/plain`). */
   clipboardText: string | undefined;
@@ -157,6 +177,8 @@ export class FakeHost {
   readonly #options: FakeHostOptions;
   readonly #permissions: Set<string>;
   readonly #endpoints = new Map<string, Endpoint>();
+  #selection: string[] = [];
+  readonly #kinds = new Set<string>();
   readonly #subscriptions = new Map<string, Set<string>>();
   readonly #watches = new Map<string, { endpoint: string; key: string }>();
   readonly #settings: Map<string, unknown>;
@@ -168,6 +190,8 @@ export class FakeHost {
     resourceMenu: Array<string | null>;
   };
   #layout: string | undefined;
+  #sideOpen = true;
+  #sideWidth = 240;
   readonly #handlers: Record<string, Handler>;
   #nextId = 1;
 
@@ -290,6 +314,24 @@ export class FakeHost {
     this.#endpoint(name).notify(method, params);
   }
 
+  /** The user dragged the side area to `width` px: tells every view (`workbench.sideChanged`). */
+  resizeSide(width: number): void {
+    this.#sideWidth = Math.max(0, Math.round(width));
+    this.#tellSide();
+  }
+
+  #requireSideView(): void {
+    if (!this.manifest.views.some((view) => view.area === "side")) {
+      throw unavailable("side area (the manifest declares no view in it)");
+    }
+  }
+
+  #tellSide(): void {
+    for (const endpoint of this.#endpoints.values()) {
+      endpoint.notify("workbench.sideChanged", { open: this.#sideOpen, width: this.#sideWidth });
+    }
+  }
+
   /** Delivers a host event (`project.activated`, `theme.changed`, ...) to its subscribers. */
   emit(topic: string, payload: unknown): void {
     for (const [name, topics] of this.#subscriptions) {
@@ -332,6 +374,23 @@ export class FakeHost {
   /** Reads a file of the project as text, for tests and the shell. */
   readText(path: string): string {
     return textDecoder.decode(this.fs.read(`${this.project.id}/${path}`));
+  }
+
+  /** A running job of this sprout, by the token in the params. */
+  #job(params: Record<string, unknown>): {
+    done: boolean;
+    fraction?: number;
+    message?: string;
+    error?: string;
+    title: string;
+  } {
+    const job = this.jobs.get(str(params, "token"));
+    if (!job || job.done) {
+      throw new RpcError(ErrorCode.NotFound, "No such job.", {
+        code: "croft-fake-host-jobs-notFound",
+      });
+    }
+    return job;
   }
 
   #endpoint(name: string): Endpoint {
@@ -387,6 +446,10 @@ export class FakeHost {
   #buildHandlers(): Record<string, Handler> {
     const handlers: Record<string, Handler> = {
       "commands.register": (context, params) => {
+        // As the real host: `owner.area.verb`, two or more dotted names (the manifest's pattern).
+        if (!/^[a-z][A-Za-z0-9-]*(\.[A-Za-z][A-Za-z0-9-]*)+$/.test(str(params, "id"))) {
+          throw invalid(`\`${str(params, "id")}\` isn't a command id (\`owner.area.verb\`)`);
+        }
         this.commands.set(str(params, "id"), {
           title: str(params, "title"),
           endpoint: context.endpoint,
@@ -403,8 +466,8 @@ export class FakeHost {
         return await this.#endpoint(command.endpoint).request("commands.execute", params);
       },
 
-      "projects.list": () => ({ projects: [{ ...this.project, kinds: [] }] }),
-      "projects.active": () => ({ project: { ...this.project } }),
+      "projects.list": () => ({ projects: [{ ...this.project, kinds: [...this.#kinds] }] }),
+      "projects.active": () => ({ project: { ...this.project, kinds: [...this.#kinds] } }),
       "projects.roots": (_context, params) => {
         if (str(params, "projectId") !== this.project.id) {
           throw new RpcError(ErrorCode.NotFound, "No such project.", {
@@ -413,12 +476,39 @@ export class FakeHost {
         }
         return { roots: [makeUri(this.project.id, "")] };
       },
-      "projects.selection": () => ({ selection: { projectId: this.project.id, uris: [] } }),
+      "projects.selection": () => ({
+        selection: { projectId: this.project.id, uris: [...this.#selection] },
+      }),
       "projects.setSelection": (_context, params) => {
-        this.emit("selection.changed", params.selection);
+        const selection = params.selection as { projectId?: string; uris: string[] };
+        if (selection.projectId !== undefined && selection.projectId !== this.project.id) {
+          throw new RpcError(ErrorCode.NotFound, "That project isn't open here.", {
+            code: "croft-fake-host-projects-notFound",
+          });
+        }
+        for (const uri of selection.uris) {
+          let inside = false;
+          try {
+            const parsed = parseUri(uri);
+            inside = parsed.device === "local" && parsed.project === this.project.id;
+          } catch {
+            // Not an address at all.
+          }
+          if (!inside) throw invalid("A selected address must be in that project");
+        }
+        this.#selection = [...selection.uris];
+        this.emit("selection.changed", { projectId: this.project.id, uris: this.#selection });
         return null;
       },
-      "projects.addKind": () => null,
+      "projects.addKind": (_context, params) => {
+        if (str(params, "projectId") !== this.project.id) {
+          throw new RpcError(ErrorCode.NotFound, "That project isn't open here.", {
+            code: "croft-fake-host-projects-notFound",
+          });
+        }
+        this.#kinds.add(str(params, "kind"));
+        return null;
+      },
 
       "events.subscribe": (context, params) => {
         const topics = this.#subscriptions.get(context.endpoint) ?? new Set<string>();
@@ -504,6 +594,7 @@ export class FakeHost {
         return null;
       },
       "fs.streamUrl": (_context, params) => {
+        if (this.#options.streamUrls === false) throw unavailable("stream URLs (as on Linux)");
         const bytes = this.fs.read(this.#key(str(params, "uri")));
         return { url: URL.createObjectURL(new Blob([bytes.slice().buffer])) };
       },
@@ -592,16 +683,22 @@ export class FakeHost {
         return null;
       },
 
-      "settings.get": (_context, params) => ({
-        value: this.#settings.get(str(params, "key")) ?? null,
-      }),
+      "settings.get": (_context, params) => {
+        if (!/^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$/.test(str(params, "key"))) {
+          throw invalid("That isn't a setting name");
+        }
+        return { value: this.#settings.get(str(params, "key")) ?? null };
+      },
 
-      "storage.path": () => ({
-        path: this.#options.storagePath ?? `/fake-host/storage/${this.manifest.id}`,
-      }),
-      "storage.cachePath": () => ({
-        path: this.#options.cachePath ?? `/fake-host/cache/${this.manifest.id}`,
-      }),
+      // The path is the sidecar's; a view reads files by address (ADR-58).
+      "storage.path": (context) => {
+        sidecarOnly(context, "storage.path");
+        return { path: this.#options.storagePath ?? `/fake-host/storage/${this.manifest.id}` };
+      },
+      "storage.cachePath": (context) => {
+        sidecarOnly(context, "storage.cachePath");
+        return { path: this.#options.cachePath ?? `/fake-host/cache/${this.manifest.id}` };
+      },
       "storage.usage": () => ({ dataBytes: 0, cacheBytes: 0 }),
 
       "tools.ensure": () => {
@@ -614,21 +711,21 @@ export class FakeHost {
         return { token };
       },
       "jobs.update": (_context, params) => {
-        const job = this.jobs.get(str(params, "token"));
-        if (job) {
-          if (typeof params.fraction === "number") job.fraction = params.fraction;
-          const message = optStr(params, "message");
-          if (message !== undefined) job.message = message;
+        const job = this.#job(params);
+        if (typeof params.fraction === "number") {
+          if (params.fraction < 0 || params.fraction > 1)
+            throw invalid("`fraction` is between 0 and 1");
+          job.fraction = params.fraction;
         }
+        const message = optStr(params, "message");
+        if (message !== undefined) job.message = message;
         return null;
       },
       "jobs.finish": (_context, params) => {
-        const job = this.jobs.get(str(params, "token"));
-        if (job) {
-          job.done = true;
-          const error = optStr(params, "error");
-          if (error !== undefined) job.error = error;
-        }
+        const job = this.#job(params);
+        job.done = true;
+        const error = optStr(params, "error");
+        if (error !== undefined) job.error = error;
         return null;
       },
 
@@ -636,7 +733,26 @@ export class FakeHost {
       // host only keeps the bytes; tests read them through `streams` and `streamBytes`.
       "streams.open": (_context, params) => {
         const streamId = `st${this.#nextId++}`;
-        this.streams.set(streamId, { kind: str(params, "kind"), chunks: [], closed: false });
+        const uri = optStr(params, "uri");
+        if (uri === undefined) {
+          this.streams.set(streamId, {
+            kind: str(params, "kind"),
+            chunks: [],
+            closed: false,
+            read: 0,
+          });
+          return { streamId };
+        }
+        // A stream on a file is filled at once, from the offset, and is closed with its bytes.
+        const offset = typeof params.offset === "number" ? params.offset : 0;
+        const bytes = this.fs.read(this.#key(uri)).slice(offset);
+        this.streams.set(streamId, {
+          kind: str(params, "kind"),
+          chunks: [bytes],
+          closed: true,
+          read: 0,
+          file: true,
+        });
         return { streamId };
       },
       "streams.write": (_context, params) => {
@@ -651,6 +767,11 @@ export class FakeHost {
         return null;
       },
       "streams.close": (_context, params) => {
+        const stream = this.streams.get(str(params, "streamId"));
+        if (stream?.file) {
+          this.streams.delete(str(params, "streamId"));
+          return null;
+        }
         this.#openStream(params).closed = true;
         return null;
       },
@@ -672,21 +793,17 @@ export class FakeHost {
         return { opened: false };
       },
 
-      "streams.url": (_context, params) => {
+      // The fake host never waits: it returns what is there, empty while the sidecar is slow.
+      "streams.read": (_context, params) => {
         const id = str(params, "streamId");
         const stream = this.streams.get(id);
         if (!stream) throw invalid("`streamId` is not a stream");
-        if (!stream.closed) {
-          // A real URL streams the body as it arrives (ADR-65); a blob can't, so the fake host
-          // answers once the sidecar has closed the stream.
-          throw new RpcError(
-            ErrorCode.Conflict,
-            "The fake host serves a stream's URL after the sidecar closes it.",
-            { code: "croft-fake-host-streams-notClosed" },
-          );
-        }
-        const bytes = this.streamBytes(id) ?? new Uint8Array();
-        return { url: URL.createObjectURL(new Blob([bytes.slice().buffer])) };
+        const max =
+          typeof params.maxBytes === "number" ? Math.min(params.maxBytes, 1 << 20) : 65536;
+        const all = this.streamBytes(id) ?? new Uint8Array();
+        const next = all.slice(stream.read, stream.read + max);
+        stream.read += next.length;
+        return { data: toBase64(next), done: stream.closed && stream.read >= all.length };
       },
 
       "sidecar.call": async (context, params) => {
@@ -787,6 +904,18 @@ export class FakeHost {
           });
         }
         return null;
+      },
+      "workbench.setSide": (_context, params) => {
+        if (typeof params.open !== "boolean") throw invalid("`open` must be a boolean");
+        this.#requireSideView();
+        this.sideChanges.push(params.open);
+        this.#sideOpen = params.open;
+        this.#tellSide();
+        return { open: params.open };
+      },
+      "workbench.side": () => {
+        this.#requireSideView();
+        return { open: this.#sideOpen, width: this.#sideWidth };
       },
       "workbench.current": () => {
         if (!this.#layout) throw unavailable("layout (the manifest declares none)");

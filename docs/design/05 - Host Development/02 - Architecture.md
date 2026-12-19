@@ -56,7 +56,7 @@ flowchart TB
 | `projects` | open projects per window, active project, roots and kinds, selection, per-project state store | L1 |
 | `sprouts` | installed sprouts, manifests, versions side by side, enable per field, dev mode, uninstall | L1 |
 | `package` | `.sprout` reading, minisign verification, key pinning, unpacking only the current target | L1 |
-| `serve` | the `sprout://` protocol: files, CSP headers, theme token injection; from L2 the stream route `/.croft/stream/<token>` with Range requests (ADR-65) | L1 |
+| `serve` | the `sprout://` protocol: files, CSP headers, theme token injection; from L2 the stream route `/.croft/stream/<token>` with Range requests, for files (ADR-70) | L1 |
 | `lifecycle` | activation, hidden and shown, freeze and restore, the live memory budget, crash and backoff | L1 |
 | `sidecars` | spawn with a cleaned environment, framing, request routing, idle stop, `keepAlive` | L2 |
 | `broker` | permission checks for every call, grants, prompts, project trust, audit log | L2 |
@@ -69,7 +69,7 @@ flowchart TB
 | `http` | requests for sprouts (`reqwest`), per-host approval, cookie jars | L2 |
 | `secrets` | OS keychain (`keyring`), names namespaced per sprout and field | L2 |
 | `jobs` | background work with progress and cancel, shown in the status bar | L2 |
-| `streams` | binary streams from sidecars to views: stream tokens, a bounded buffer per stream, `write` waits when it's full (ADR-65) | L2 |
+| `streams` | binary streams from sidecars to views, pulled with `streams.read`: a bounded buffer per stream, `write` waits when it's full (ADR-70) | L2 |
 | `mcp` | the MCP router: tool registry from manifests, allowed agents per field, activity log, socket server for `croft mcp` | L2 |
 | `keymap`, `menus` | bindings per field, switchers, menu model rebuilt on focus | L2 |
 | `companions`, `integrations` | companion rail state, integration availability | L2 |

@@ -23,6 +23,10 @@ export interface Opening {
   readonly version: string;
   readonly file_tree: "show" | "hide" | "replace";
   readonly views: readonly ViewInfo[];
+  /** The layouts the manifest declares (ADR-68); none for a fixed workbench. */
+  readonly layouts: readonly { id: string; title: string; views: readonly string[] }[];
+  /** The one to show first. */
+  readonly layout: string | null;
   readonly was: "new" | "live" | "frozen";
   /** What `saveState` returned last time, as JSON. */
   readonly state: string | null;

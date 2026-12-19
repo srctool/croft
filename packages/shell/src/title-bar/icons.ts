@@ -12,6 +12,8 @@ import edit_note from "@material-symbols/svg-400/outlined/edit_note.svg?raw";
 import folder from "@material-symbols/svg-400/outlined/folder.svg?raw";
 import home from "@material-symbols/svg-400/outlined/home.svg?raw";
 import keyboard_arrow_down from "@material-symbols/svg-400/outlined/keyboard_arrow_down.svg?raw";
+import left_panel_close from "@material-symbols/svg-400/outlined/left_panel_close.svg?raw";
+import left_panel_open from "@material-symbols/svg-400/outlined/left_panel_open.svg?raw";
 import minimize from "@material-symbols/svg-400/outlined/minimize.svg?raw";
 import movie from "@material-symbols/svg-400/outlined/movie.svg?raw";
 import music_note from "@material-symbols/svg-400/outlined/music_note.svg?raw";
@@ -22,6 +24,7 @@ import podcasts from "@material-symbols/svg-400/outlined/podcasts.svg?raw";
 import rocket_launch from "@material-symbols/svg-400/outlined/rocket_launch.svg?raw";
 import school from "@material-symbols/svg-400/outlined/school.svg?raw";
 import science from "@material-symbols/svg-400/outlined/science.svg?raw";
+import spa from "@material-symbols/svg-400/outlined/spa.svg?raw";
 import sports_esports from "@material-symbols/svg-400/outlined/sports_esports.svg?raw";
 import terminal from "@material-symbols/svg-400/outlined/terminal.svg?raw";
 import work from "@material-symbols/svg-400/outlined/work.svg?raw";
@@ -66,6 +69,9 @@ const sources: Record<string, string> = {
   rocket_launch,
   add,
   keyboard_arrow_down,
+  left_panel_close,
+  left_panel_open,
+  spa,
   minimize,
   crop_square,
   close,

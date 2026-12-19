@@ -1,8 +1,28 @@
 # Changelog: the plugin API
 
-Every change to the plugin API lands here, with a version bump, **before** the host or any sprout uses it (ADR-44). Until 1.0 a minor version may break; from 1.0 changes within a major are additive, and deprecations are announced one major ahead. The version is `croft_protocol::API_VERSION` and `@srctool/sprout`'s `API_VERSION`; sprouts declare the range they need as `api = "^0.2"` in `sprout.toml`.
+Every change to the plugin API lands here, with a version bump, **before** the host or any sprout uses it (ADR-44). Until 1.0 a minor version may break; from 1.0 changes within a major are additive, and deprecations are announced one major ahead. The version is `croft_protocol::API_VERSION` and `@srctool/sprout`'s `API_VERSION`; sprouts declare the range they need as `api = "^0.3"` in `sprout.toml`.
 
 A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION` has no entry below.
+
+## [Unreleased]
+
+## [0.3.0], 2026-12-19
+
+The L2 additions below, in one minor bump so a sprout changes its `api` range once. **Under 1.0 a minor may break: `api = "^0.2"` no longer matches, declare `"^0.3"`.** The version is `0.3.0` for `croft-protocol`, `srctool-sprout`, `@srctool/sprout` and `@srctool/fake-host`.
+
+### Added
+- **`workbench.setSide({ open })` → `{ open }`** (srctool/croft#145): a sprout opens or closes the side area of its own workbench. A closed side area takes no space, and neither does its divider; the views in it keep running. `-32004` when the sprout has no view in `side`. No permission; it changes only the caller's own workbench. The file tree is the sprout's own, drawn in that area (ADR pending).
+- **`workbench.side()` → `{ open, width }` and the `workbench.sideChanged` notification `{ open, width }`** (srctool/croft#146): a sprout view learns how wide the side area of its own workbench is, and is told when that changes (a drag, the arrow keys, `workbench.setSide`). `width` is in CSS px and stays what the area has when open while it is closed, so a view can lay itself out for the width it will get back. No permission; `-32004` when the sprout has no view in `side`.
+
+- **`streams.read({ streamId, maxBytes? })` → `{ data, done }`** (ADR-70, srctool/croft#29): a view pulls a stream's bytes, base64, on every OS. The reply waits until there is data (or a short time passes, then `data` is empty and `done` false); `done` is true once the stream is closed and drained. `maxBytes` defaults to 65536 and is capped at 1 MiB.
+- **`streams.open` takes `uri` and `offset`**: a stream the host fills from a file (needs `fs.read` covering the URI), read from the offset with `streams.read`. To seek, close it and open another. A sidecar writes only to a stream it opened without a `uri`.
+
+- **`providers.call` is served** (FR-44, srctool/croft#31): the description now says how it works. The caller lists the interface under `[interfaces]` `requires` or `recommends` (else `-32000`), the provider under `provides`; a name without `@version` takes the highest version, the first provider that can be reached answers, and the host sends it the request `providers.call` with the same params on its sidecar. No new method and no new field.
+
+- **Manifest keys `kind` and `extends`** (ADR-35, FR-28, srctool/croft#36): `kind = "extension"` marks an add-on to one sprout and `extends = "<interface>@<version>"` names the interface it extends. An extension without `extends`, or `extends` on a sprout, is an error. No API method changes. The host refuses to install an extension when no installed sprout provides the interface, and an extension of a version no sprout provides installs but doesn't start (the installer names the version it needs).
+
+### Removed
+- **`streams.url`** (ADR-65, added in 0.2.0, superseded by ADR-70): no host ever served it. Pull with `streams.read`. `fs.streamUrl` stays, with Range support, where the webview plays it (macOS and Windows); on Linux it answers `-32004` and the SDK's media helper pulls the file instead.
 
 ## [0.2.0], 2026-12-10
 

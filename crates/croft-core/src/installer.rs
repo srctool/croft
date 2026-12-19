@@ -30,6 +30,8 @@ pub enum InstallerError {
     Sprouts(#[from] SproutsError),
     #[error("couldn't read {0}: {1}")]
     Io(PathBuf, io::Error),
+    #[error("{0}")]
+    NoProvider(String),
 }
 
 impl InstallerError {
@@ -41,6 +43,7 @@ impl InstallerError {
             Self::Package(e) => e.code(),
             Self::Sprouts(e) => e.code(),
             Self::Io(..) => "croft-installer-inspect-io",
+            Self::NoProvider(_) => "croft-installer-install-noProvider",
         }
     }
 }
@@ -270,6 +273,24 @@ fn change(sprouts: &Sprouts, id: &str, version: &str) -> Result<Change, Installe
     })
 }
 
+/// What an extension needs from the sprouts installed (FR-28); `None` for a sprout.
+fn extension(
+    sprouts: &Sprouts,
+    manifest_toml: &str,
+) -> Result<Option<crate::providers::Extends>, InstallerError> {
+    let (_, parsed) = croft_protocol::manifest::validate_toml(manifest_toml);
+    let Some(manifest) = parsed else {
+        return Ok(None);
+    };
+    if manifest.get("kind").and_then(Value::as_str) != Some("extension") {
+        return Ok(None);
+    }
+    let Some(extends) = manifest.get("extends").and_then(Value::as_str) else {
+        return Ok(None);
+    };
+    Ok(Some(crate::providers::extension_status(sprouts, extends)?))
+}
+
 /// Reads a `.sprout` file or a dev folder and says what installing it would mean. Nothing is
 /// written.
 ///
@@ -284,12 +305,17 @@ pub fn inspect(paths: &Paths, path: &Path) -> Result<Review, InstallerError> {
             let digest = digest(&bytes);
             let package = Package::from_bytes(bytes, &Limits::default())?;
             let store = TrustStore::load(&paths.trust_file())?;
+            let mut warnings: Vec<String> =
+                package.warnings.iter().map(ToString::to_string).collect();
+            warnings.extend(
+                extension(&sprouts, &package.manifest_toml)?.and_then(|needs| needs.message()),
+            );
             Ok(Review {
                 change: change(&sprouts, &package.id, &package.version)?,
                 trust: Some(package.trust(&store)),
                 size: package.download_size() as u64,
                 parts: package.parts.iter().cloned().map(review_part).collect(),
-                warnings: package.warnings.iter().map(ToString::to_string).collect(),
+                warnings,
                 icon: package.icon(),
                 digest,
                 dev: false,
@@ -301,6 +327,10 @@ pub fn inspect(paths: &Paths, path: &Path) -> Result<Review, InstallerError> {
         Dropped::DevFolder => {
             let manifest = read_file(&path.join("sprout.toml"))?;
             let found = sprouts.read_dev(path)?;
+            let warnings = extension(&sprouts, &String::from_utf8_lossy(&manifest))?
+                .and_then(|needs| needs.message())
+                .into_iter()
+                .collect();
             let icon = sprouts
                 .manifest(&found)
                 .ok()
@@ -310,7 +340,7 @@ pub fn inspect(paths: &Paths, path: &Path) -> Result<Review, InstallerError> {
                 trust: None,
                 size: 0,
                 parts: found.parts.into_iter().map(review_part).collect(),
-                warnings: Vec::new(),
+                warnings,
                 icon,
                 digest: digest(&manifest),
                 dev: true,
@@ -320,6 +350,17 @@ pub fn inspect(paths: &Paths, path: &Path) -> Result<Review, InstallerError> {
             })
         }
         _ => Err(InstallerError::NotASprout),
+    }
+}
+
+/// FR-28: an extension with nothing to extend isn't installed. A version mismatch is, but it
+/// doesn't start (see `sidecars::spec_for`).
+fn refuse_without_provider(sprouts: &Sprouts, manifest_toml: &str) -> Result<(), InstallerError> {
+    match extension(sprouts, manifest_toml)? {
+        Some(needs @ crate::providers::Extends::NoProvider { .. }) => Err(
+            InstallerError::NoProvider(needs.message().unwrap_or_default()),
+        ),
+        _ => Ok(()),
     }
 }
 
@@ -354,6 +395,7 @@ pub fn install(
                 return Err(InstallerError::Changed);
             }
             let package = Package::from_bytes(bytes, &Limits::default())?;
+            refuse_without_provider(&sprouts, &package.manifest_toml)?;
             if change(&sprouts, &package.id, &package.version)? != Change::Same {
                 let mut store = TrustStore::load(&paths.trust_file())?;
                 sprouts.install(
@@ -367,9 +409,11 @@ pub fn install(
             package.id
         }
         Dropped::DevFolder => {
-            if digest(&read_file(&path.join("sprout.toml"))?) != reviewed {
+            let manifest = read_file(&path.join("sprout.toml"))?;
+            if digest(&manifest) != reviewed {
                 return Err(InstallerError::Changed);
             }
+            refuse_without_provider(&sprouts, &String::from_utf8_lossy(&manifest))?;
             sprouts.add_dev(path)?.id
         }
         _ => return Err(InstallerError::NotASprout),

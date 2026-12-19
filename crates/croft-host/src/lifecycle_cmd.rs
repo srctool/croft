@@ -110,6 +110,14 @@ pub struct ViewDto {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct LayoutDto {
+    pub id: String,
+    pub title: String,
+    /// `area:view` entries, such as `side:folders`.
+    pub views: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct OpeningDto {
     pub instance: InstanceDto,
     pub name: String,
@@ -117,6 +125,10 @@ pub struct OpeningDto {
     /// `show`, `hide` or `replace`.
     pub file_tree: String,
     pub views: Vec<ViewDto>,
+    /// The layouts the manifest declares (ADR-68); none for a sprout with a fixed workbench.
+    pub layouts: Vec<LayoutDto>,
+    /// The layout to show first: the one chosen in this project, else the first declared.
+    pub layout: Option<String>,
     /// `new`, `live` or `frozen`.
     pub was: String,
     /// What `saveState` returned last time, as JSON.
@@ -171,6 +183,31 @@ fn open(
         )
         .map_err(state_error)?
         .map(|value| value.to_string());
+    let chosen = project
+        .and_then(|project| store.load(field, project).ok())
+        .and_then(|saved| saved.layouts.get(sprout).cloned())
+        .filter(|id| bench.layouts.iter().any(|l| l.id == *id))
+        .or_else(|| bench.layouts.first().map(|l| l.id.clone()));
+    let layouts = bench
+        .layouts
+        .iter()
+        .map(|layout| LayoutDto {
+            id: layout.id.clone(),
+            title: layout.title.clone(),
+            views: layout
+                .views
+                .iter()
+                .map(|(area, view)| {
+                    let area = match area {
+                        Area::Side => "side",
+                        Area::Main => "main",
+                        Area::Bottom => "bottom",
+                    };
+                    format!("{area}:{view}")
+                })
+                .collect(),
+        })
+        .collect();
     Ok(OpeningDto {
         instance: InstanceDto::of(instance),
         name: bench.name,
@@ -195,6 +232,8 @@ fn open(
                 .into(),
             })
             .collect(),
+        layouts,
+        layout: chosen,
         was: match was {
             Was::New => "new",
             Was::Live => "live",
@@ -211,10 +250,18 @@ fn open(
 pub fn lifecycle_focus(
     window: Window,
     state: State<'_, LifecycleState>,
+    projects: State<'_, crate::projects_cmd::ProjectsState>,
     field: String,
     project: Option<String>,
     sprout: String,
 ) -> Result<OpeningDto, CommandError> {
+    // The sprout wakes to references that are current, whether files moved while it was frozen
+    // through Croft (already followed) or outside it (found again by content here, ADR-63).
+    if let Some(id) = project.as_deref()
+        && let Ok(Some(found)) = projects.open_project(window.label(), id)
+    {
+        crate::assets_cmd::reconcile(&found.root);
+    }
     open(&state, &window, &field, project.as_deref(), &sprout)
 }
 

@@ -29,11 +29,29 @@
       const hooks = query.get("hooks") !== "0";
       const note = document.getElementById("note");
       document.getElementById("who").textContent = query.get("sprout");
+      // A request to the host, for the tests: `ask("workbench.setSide", { open: false })`.
+      let next = 0;
+      const waiting = new Map();
+      window.ask = (method, params) =>
+        new Promise((resolve) => {
+          const id = `ask-${next++}`;
+          waiting.set(id, resolve);
+          parent.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
+        });
+      // What `workbench.sideChanged` told this view, for the tests.
+      window.sideEvents = [];
       const answer = (id, body) => parent.postMessage({ jsonrpc: "2.0", id, ...body }, "*");
       window.addEventListener("message", (event) => {
         if (event.source !== parent) return;
         const { id, method, params } = event.data;
-        if (method === "initialize") {
+        if (waiting.has(id) && method === undefined) {
+          waiting.get(id)(event.data);
+          waiting.delete(id);
+          return;
+        }
+        if (method === "workbench.sideChanged") {
+          window.sideEvents.push(params);
+        } else if (method === "initialize") {
           document.getElementById("started").textContent = "yes";
           answer(id, { result: { capabilities: {} } });
         } else if (method === "lifecycle.shown") {

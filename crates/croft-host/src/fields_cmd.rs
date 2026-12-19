@@ -221,9 +221,15 @@ pub fn fields_duplicate(
 
 #[tauri::command]
 #[specta::specta]
-pub fn fields_delete(state: State<'_, AppState>, id: String) -> Result<(), CommandError> {
+pub fn fields_delete(
+    state: State<'_, AppState>,
+    sidecars: State<'_, crate::sidecar_cmd::SidecarState>,
+    id: String,
+) -> Result<(), CommandError> {
     let w = lock(&state)?;
-    Ok(w.delete(&id)?)
+    w.delete(&id)?;
+    sidecars.stop_field(&id);
+    Ok(())
 }
 
 /// The field this window shows, or `None` before onboarding has made one.

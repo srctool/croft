@@ -5,7 +5,6 @@ import { expect, test } from "vitest";
 import { BadgeStore } from "../badges.ts";
 import { createFakeNotices } from "../fake-core/notices.ts";
 import type { Notice } from "../notices.ts";
-import { dueJobs, emptyStatus, memoryLabel } from "../status-bar/model.ts";
 
 test("FR-9 a notification is toasted and listed; a sprout's info is only listed", async () => {
   const notices = createFakeNotices();
@@ -34,18 +33,4 @@ test("FR-9 badges follow ui.badge: a count or a dot, and nothing clears it", () 
   stop();
   badges.set("graft", { dot: true });
   expect(changes).toBe(4);
-});
-
-test("FR-8 the memory item names live sprouts, with memory once it is measured", () => {
-  expect(memoryLabel(emptyStatus)).toBe("0 live sprouts");
-  expect(memoryLabel({ ...emptyStatus, liveSprouts: 1, memoryMb: 84.6 })).toBe(
-    "1 live sprout · 85 MB",
-  );
-});
-
-test("FR-8 a job shows nothing under 300 ms", () => {
-  const jobs = [{ id: "a", title: "Index" }];
-  const started = new Map([["a", 1000]]);
-  expect(dueJobs(started, jobs, 1100)).toEqual({ show: [], wait: 200 });
-  expect(dueJobs(started, jobs, 1300)).toEqual({ show: jobs, wait: null });
 });

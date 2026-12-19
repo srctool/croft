@@ -15,9 +15,10 @@ const title = (name: string): string => `${name.charAt(0).toUpperCase()}${name.s
  */
 export function createFakeInstaller(
   installed: Record<string, InstalledSprout[]> = {},
-): Installer & { nextPick: string[] } {
-  const fake: Installer & { nextPick: string[] } = {
+): Installer & { nextPick: string[]; nextFolder: string[] } {
+  const fake: Installer & { nextPick: string[]; nextFolder: string[] } = {
     nextPick: ["/downloads/notes.sprout"],
+    nextFolder: [],
     classify: async (path) => {
       if (path.endsWith(".sprout")) return "sprout";
       if (path.endsWith(".croft-field")) return "field";
@@ -73,6 +74,7 @@ export function createFakeInstaller(
       ];
     },
     pick: async () => [...fake.nextPick],
+    pickFolder: async () => [...fake.nextFolder],
     inField: async (field) => [...(installed[field] ?? [])],
     readField: async () => ({
       spec: {

@@ -172,6 +172,7 @@ pub async fn install_inspect(
 pub async fn install_commit(
     app: AppHandle,
     state: State<'_, InstallState>,
+    sidecars: State<'_, crate::sidecar_cmd::SidecarState>,
     field: String,
     path: String,
     digest: String,
@@ -186,7 +187,9 @@ pub async fn install_commit(
         },
         allow_downgrade: choice.downgrade,
     };
-    installer::install(&state.0, &PathBuf::from(path), &digest, &field, &choice)?;
+    let id = installer::install(&state.0, &PathBuf::from(path), &digest, &field, &choice)?;
+    // An update's old helper stops; the next call starts the new one.
+    sidecars.sidecars.stop_sprout(&id).await;
     crate::dock_cmd::sprouts_changed(&app);
     Ok(())
 }
@@ -208,6 +211,26 @@ pub async fn install_pick(
     Ok(picked
         .into_iter()
         .filter_map(|p| p.into_path().ok())
+        .map(|p| p.display().to_string())
+        .collect())
+}
+
+/// "Dev folder…": the OS's folder picker for a sprout being written (dev mode). Empty when
+/// cancelled.
+#[tauri::command]
+#[specta::specta]
+pub async fn install_pick_folder(
+    app: AppHandle,
+    window: WebviewWindow,
+) -> Result<Vec<String>, CommandError> {
+    let picked = app
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .blocking_pick_folder()
+        .and_then(|p| p.into_path().ok());
+    Ok(picked
+        .into_iter()
         .map(|p| p.display().to_string())
         .collect())
 }
