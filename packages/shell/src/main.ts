@@ -33,6 +33,7 @@ import { createFakeSprouts } from "./fake-core/sprouts.ts";
 import type { CroftFileTree } from "./file-tree/croft-file-tree.ts";
 import type { CroftPalette, PaletteChoice } from "./palette/croft-palette.ts";
 import "./palette/croft-palette.ts";
+import { type Agents, appAgents, createFakeAgents } from "./agents.ts";
 import {
   appCompanions,
   type Companions,
@@ -294,6 +295,7 @@ export class CroftApp extends LitElement {
   private readonly layout: Layout = getLayout();
   private projects: Projects = inApp ? appProjects : noProjects;
   private readonly keymapPort: Keymap = inApp ? appKeymap : createFakeKeymap();
+  private readonly agentsPort: Agents = inApp ? appAgents : createFakeAgents();
   private readonly companionsPort: Companions = inApp ? appCompanions : createFakeCompanions();
   @state() private companions: CompanionsView = NO_COMPANIONS;
   private readonly menuPort: AppMenu = inApp ? appMenu : createFakeMenu();
@@ -1098,6 +1100,7 @@ export class CroftApp extends LitElement {
                 .usage=${this.usage}
                 .permissions=${this.permissions}
                 .keymap=${this.keymapPort}
+                .agents=${this.agentsPort}
                 .companions=${this.companionsPort}
                 @croft-integrations-changed=${() => void this.syncCompanions()}
                 .mac=${this.chrome?.mac ?? false}

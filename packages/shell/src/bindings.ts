@@ -45,6 +45,16 @@ export const commands = {
 	/**  The file tree's share of the window's width, or `None` until the user has resized it. */
 	layoutSideSize: (options?: InvokeOptions) => __TAURI_INVOKE<number | null>("layout_side_size", undefined, options),
 	layoutSetSideSize: (size: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_side_size", { size }, options),
+	/**  The agents the field knows, the tools they could use and what they did. */
+	agentsPage: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<AgentsPage>("agents_page", { field }, options),
+	/**  Allows, blocks or forgets an agent in a field. */
+	agentsSet: (field: string, agent: string, state: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("agents_set", { field, agent, state }, options),
+	/**  Lets an agent's `act` tools run without asking, or asks again. */
+	agentsSetAct: (field: string, agent: string, on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("agents_set_act", { field, agent, on }, options),
+	/**  Offers a tool to agents in the field, or stops offering it. */
+	agentsSetTool: (field: string, tool: string, on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("agents_set_tool", { field, tool, on }, options),
+	/**  Disconnects every agent. */
+	agentsStop: (options?: InvokeOptions) => __TAURI_INVOKE<void>("agents_stop", undefined, options),
 	/**  The rail and what shows beside the focused sprout. */
 	companionsView: (field: string, project: string | null, focused: string | null, options?: InvokeOptions) => __TAURI_INVOKE<CompanionsDto_Serialize>("companions_view", { field, project, focused }, options),
 	/**  Opens, closes or adjusts the companion area, and answers with what shows now. */
@@ -178,6 +188,30 @@ export const events = {
 };
 
 /* Types */
+export type ActivityDto = {
+	time: number | null,
+	agent: string,
+	tool: string,
+	result: string,
+};
+
+export type AgentDto = {
+	name: string,
+	/**  `pending`, `allowed` or `blocked`. */
+	state: string,
+	/**  Its `act` tools run without asking. */
+	act: boolean,
+};
+
+export type AgentsPage = {
+	agents: AgentDto[],
+	tools: ToolDto[],
+	/**  Newest first. */
+	activity: ActivityDto[],
+	/**  The line to give an agent to run. */
+	command: string,
+};
+
 export type AllowedDto = {
 	id: string,
 	name: string,
@@ -1079,6 +1113,16 @@ export type StorageDto_Serialize = {
 	sprouts: SproutUsageDto_Serialize[],
 	fields: FieldUsageDto[],
 	tool_cache: number | null,
+};
+
+export type ToolDto = {
+	/**  What the agent sees. */
+	name: string,
+	title: string,
+	sprout_name: string,
+	/**  `read` or `act`. */
+	kind: string,
+	on: boolean,
 };
 
 /**  The file tree's part of a project's saved state. */

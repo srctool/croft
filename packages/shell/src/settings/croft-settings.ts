@@ -8,12 +8,14 @@
 
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import type { Agents } from "../agents.ts";
 import type { Companions } from "../companions.ts";
 import type { Core, FieldDto, LookDto } from "../core.ts";
 import type { Keymap } from "../keymap.ts";
 import type { Permissions, PermissionsPage } from "../permissions.ts";
 import { ACCENTS, schemeFor } from "../theme/compact.ts";
 import type { MemoryReport, Storage, Usage } from "../usage.ts";
+import "./croft-agents.ts";
 import "./croft-integrations.ts";
 import "./croft-keymap.ts";
 import { formatBytes, GROUPS, LATER, type RunningSprout, type SettingsPage } from "./model.ts";
@@ -142,6 +144,7 @@ export class CroftSettings extends LitElement {
   @property({ type: Boolean }) statusBar = true;
   @property({ attribute: false }) permissions!: Permissions;
   @property({ attribute: false }) keymap!: Keymap;
+  @property({ attribute: false }) agents!: Agents;
   @property({ attribute: false }) companions!: Companions;
   /** Whether keys are shown the Mac way. */
   @property({ type: Boolean }) mac = false;
@@ -452,6 +455,12 @@ export class CroftSettings extends LitElement {
         .mac=${this.mac}
         field=${this.field?.id ?? ""}
       ></croft-keymap>`;
+    }
+    if (this.page === "agents") {
+      return html`<croft-agents
+        .agents=${this.agents}
+        field=${this.field?.id ?? ""}
+      ></croft-agents>`;
     }
     if (this.page === "integrations") {
       return html`<croft-integrations

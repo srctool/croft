@@ -947,7 +947,9 @@ dependencies = [
 name = "croft-cli"
 version = "0.2.0"
 dependencies = [
+ "croft-core",
  "croft-protocol",
+ "serde_json",
 ]
 
 [[package]]
