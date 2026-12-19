@@ -48,5 +48,7 @@ export const NAMESPACES: Record<string, Namespace> = {
   terminal: pending("L2-4d: needs a PTY; real host in crates/croft-core/tests/system.rs"),
   tools: { cases: tools },
   ui: pending("L2-4e"),
-  workbench: pending("L2-12"),
+  workbench: pending(
+    "L2-12: needs a manifest with layouts on both hosts; real host in crates/croft-core/tests/workbench.rs",
+  ),
 };

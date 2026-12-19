@@ -576,6 +576,8 @@ pub struct ProjectState {
     pub active_resource: Option<String>,
     /// Each sprout's own tabs and layout.
     pub sprouts: BTreeMap<String, serde_json::Value>,
+    /// The workbench layout each sprout shows in this project (ADR-68), by sprout id.
+    pub layouts: BTreeMap<String, String>,
 }
 
 /// `state/<field>/<project>.json`; the same folder in two fields has two states.
@@ -662,12 +664,13 @@ impl StateStore {
             }
             let mut state = self.load(field, name)?;
             let saved = state.sprouts.remove(sprout).is_some();
+            let laid_out = state.layouts.remove(sprout).is_some();
             let focused = state.focused_sprout.as_deref() == Some(sprout);
             if focused {
                 state.focused_sprout = None;
             }
             // Only rewrite files that held something of this sprout.
-            if saved || focused {
+            if saved || focused || laid_out {
                 self.save(field, name, &state)?;
             }
         }

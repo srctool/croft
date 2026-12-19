@@ -401,6 +401,13 @@ export type JobDto_Serialize = {
 /**  A job started, moved or ended: read `jobs_running` again. */
 export type JobsChanged = null;
 
+export type LayoutDto = {
+	id: string,
+	title: string,
+	/**  `area:view` entries, such as `side:folders`. */
+	views: string[],
+};
+
 export type LevelDto = "info" | "success" | "warning" | "error";
 
 export type LookDto = {
@@ -476,6 +483,10 @@ export type OpeningDto_Deserialize = {
 	/**  `show`, `hide` or `replace`. */
 	file_tree: string,
 	views: ViewDto[],
+	/**  The layouts the manifest declares (ADR-68); none for a sprout with a fixed workbench. */
+	layouts: LayoutDto[],
+	/**  The layout to show first: the one chosen in this project, else the first declared. */
+	layout?: string | null,
 	/**  `new`, `live` or `frozen`. */
 	was: string,
 	/**  What `saveState` returned last time, as JSON. */
@@ -489,6 +500,10 @@ export type OpeningDto_Serialize = {
 	/**  `show`, `hide` or `replace`. */
 	file_tree: string,
 	views: ViewDto[],
+	/**  The layouts the manifest declares (ADR-68); none for a sprout with a fixed workbench. */
+	layouts: LayoutDto[],
+	/**  The layout to show first: the one chosen in this project, else the first declared. */
+	layout: string | null,
 	/**  `new`, `live` or `frozen`. */
 	was: string,
 	/**  What `saveState` returned last time, as JSON. */

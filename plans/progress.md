@@ -335,3 +335,9 @@ Ruling: "tabs" means the project chips in the title bar; the active one keeps `�
 - Ruling: `notify` 9 is CC0-1.0, which is not on the AGENTS.md license list; the plan names it, and CC0 is more permissive than the listed licenses — cost if wrong: swap for polling. `trash` (MIT) and `getrandom` (MIT or Apache-2.0) are on the list.
 - Ruling: `API_VERSION` stays 0.2.0, with the changes under [Unreleased] as for L2-19 and L2-20 — cost if wrong: bump at release.
 - Not verified here: `cargo fmt` and `clippy` (not installed on this machine, CI covers them); the media helper playing and seeking on real macOS, Windows and Linux webviews (needs a person).
+
+- 2026-12-19: L2-12 (#100) on `feat/L2-12-layouts`: workbench layouts on the real host (see `plans/L2.md`). Tests: `tests/workbench.rs` 6 pass, shell `layouts.test.ts` 4 pass; checks below.
+- Ruling: a layout's current choice is kept in the project's state file (`ProjectState.layouts`, by sprout id), so it is restored after a freeze and a restart and follows the project — why: ADR-68 "remembered per project"; one file already per project — cost if wrong: move to its own file.
+- Ruling: a view in an area other than the one it was made in is moved and started again with its saved state (an iframe that moves loads again), so a layout should keep a view's area where it can — why: browsers reload a moved iframe — cost if wrong: render every area from the start and use CSS to place views.
+- Ruling: with no project open a switch is announced but not kept — why: nothing to keep it under — cost if wrong: keep it per field.
+- Not verified here: `cargo fmt` and `clippy` (not installed); a real two-layout sprout in the app (needs a person, and the switcher arrives in L2-8/L2-9).
