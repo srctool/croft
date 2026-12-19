@@ -388,3 +388,10 @@ Ruling: "tabs" means the project chips in the title bar; the active one keeps `�
 - Ruling: on macOS the native menu items carry the keymap's keys as accelerators, so a key also works while focus is inside a sprout frame — why: the OS delivers it before the web view — cost if wrong: a key pressed in the frame could run twice (menu and shell); drop the accelerator on the items the shell already handles.
 - Ruling: the new host commands `croft.settings.keymap`, `croft.palette.open`, `croft.app.quit` and `croft.window.close` join `HOST_COMMANDS` — why: the menu runs them and the palette lists them — cost if wrong: remove them from the list.
 - Not verified here: the native menu bar on macOS and the ≡ menu and `Alt` row in the running app (I did not open the app); Windows and Linux.
+
+- 2026-12-19: L2-13 (#37) on `feat/L2-13-assets`: the asset lock. Tests: `tests/assets.rs` 9 pass.
+- Ruling: hashes are `sha256:` of the content, not blake3 — why: the note says blake3 but it isn't an allowed-and-present dependency and sha2 already is; the prefix keeps the algorithm explicit — cost if wrong: re-hash when switching.
+- Ruling: no new plugin API methods for assets in this task — why: ADR-44 puts a contract change in `croft-protocol` first and the plan names only the lock and renames — cost if wrong: sprouts read the lock file themselves until the methods exist.
+- Ruling: a file moved outside Croft is found again at the next sprout focus, by content, only when exactly one file matches — why: a watcher over the whole project is a larger piece and two equal files can't be told apart — cost if wrong: a stale reference until Relink.
+- Ruling: `fs.rename` doesn't create a lock for a project that has none — why: Croft shouldn't write into projects that don't use assets — cost if wrong: none.
+- Not verified here: the running app (focus reconcile, `fs.rename` from a real sprout).

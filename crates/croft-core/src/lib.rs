@@ -8,6 +8,7 @@
 
 pub mod address;
 pub mod api;
+pub mod assets;
 pub mod atomic;
 pub mod broker;
 pub mod commands;

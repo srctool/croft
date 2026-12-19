@@ -7,6 +7,7 @@
 //! `tauri-specta` generates their TypeScript types so the two sides cannot drift.
 
 mod api_cmd;
+mod assets_cmd;
 pub mod broker_cmd;
 mod calls_cmd;
 mod commands_cmd;

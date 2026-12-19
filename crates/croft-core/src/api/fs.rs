@@ -370,6 +370,14 @@ impl Files<'_> {
             ));
         }
         fs::rename(&from, &to).map_err(|e| io_error(&e))?;
+        // Assets that moved with it keep their place in the project's lock, whether or not the
+        // sprout that made them is running (ADR-63).
+        if let Ok(root) = self.root()
+            && let (Ok((_, before)), Ok((_, after))) =
+                (self.address(params, "from"), self.address(params, "to"))
+        {
+            let _ = crate::assets::followed_rename(&root, &before, &after);
+        }
         Ok(Value::Null)
     }
 
