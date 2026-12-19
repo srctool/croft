@@ -95,7 +95,9 @@ pub async fn sprout_call(
     .map_err(|_| CommandError::state())?;
     if result.is_ok() && crate::smoke::is_watched(&watched) {
         println!("croft: view-ready {watched}");
-        app.exit(0);
+        if !crate::smoke::hold() {
+            app.exit(0);
+        }
     }
     Ok(match result {
         Ok(value) => CallReplyDto {
