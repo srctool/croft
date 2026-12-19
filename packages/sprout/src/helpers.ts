@@ -7,6 +7,7 @@
  * (a `ViewClient` is one) so they work with the fake host and the real one alike.
  */
 
+import { playFragmented } from "./media-source.js";
 import type { RequestOptions, RpcPeer } from "./rpc.js";
 
 /** The methods a sprout's sidecar serves, for typing `callSidecar`: name to params and result. */
@@ -92,15 +93,26 @@ export class MediaError extends Error {
 /** A playable URL for a media element, and what to do when the element is done with it. */
 export interface MediaSource_ {
   readonly url: string;
+  /** Points `element` at the media: `src = url`, or for Media Source the way the webview takes. */
+  attach(element: HTMLMediaElement): void;
   release(): void;
 }
+
+const byUrl = (url: string, release: () => void): MediaSource_ => ({
+  url,
+  attach(element) {
+    element.src = url;
+  },
+  release,
+});
 
 /**
  * A URL a `<video>` or `<audio>` element can play for a file (`fs.streamUrl`, ADR-70). Where the
  * webview plays Croft's Range URLs (macOS and Windows) that is the URL, and the element seeks as
  * it likes. Where it doesn't (Linux: the host answers `-32004`) the helper pulls the file with
- * `streams` into a `blob:` URL, up to `limit` bytes. A larger file can't be played with seeking
- * there, and says so rather than failing quietly.
+ * `streams` into a `blob:` URL, up to `limit` bytes. A larger fragmented MP4 plays through Media
+ * Source (`attach` the result to the element, not just `url`). Any other large file can't be played
+ * with seeking there, and says so rather than failing quietly.
  */
 export async function mediaUrl(
   peer: RpcPeer,
@@ -109,22 +121,31 @@ export async function mediaUrl(
 ): Promise<MediaSource_> {
   try {
     const { url } = await peer.request("fs.streamUrl", { uri });
-    return { url, release: () => undefined };
+    return byUrl(url, () => undefined);
   } catch (error) {
     if ((error as { code?: number }).code !== -32004) throw error;
   }
   const limit = options.limit ?? BLOB_LIMIT;
   const { size } = await peer.request("fs.stat", { uri });
   if (size > limit) {
-    throw new MediaError(
-      `This webview can't seek in a file this large (${size} bytes, the limit is ${limit}). Use a smaller file, or a fragmented one.`,
-    );
+    try {
+      return await playFragmented(
+        peer,
+        uri,
+        size,
+        options.signal ? { signal: options.signal } : {},
+      );
+    } catch (error) {
+      throw new MediaError(
+        `This webview can't seek in a file this large (${size} bytes, the limit is ${limit}), and it can't be played in pieces: ${(error as Error).message}`,
+      );
+    }
   }
   const { streamId } = await peer.request("streams.open", { kind: "media", uri });
   try {
     const bytes = await readStreamBytes(peer, streamId, options);
     const url = URL.createObjectURL(new Blob([bytes.slice().buffer]));
-    return { url, release: () => URL.revokeObjectURL(url) };
+    return byUrl(url, () => URL.revokeObjectURL(url));
   } finally {
     await peer.request("streams.close", { streamId }).catch(() => undefined);
   }
