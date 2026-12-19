@@ -149,11 +149,17 @@ jobs:
           fetch-depth: 0
       # On pull_request, HEAD is the merge commit GitHub synthesises, which has
       # no sign-off. Check the PR's own head instead, and skip merge commits
-      # (e.g. main merged into a branch), which carry no authored change.
+      # (e.g. main merged into a branch), which carry no authored change. Also skip
+      # commits GitHub itself made (a squash or merge from the web, committer
+      # noreply@github.com): they carry the author's name but no sign-off line.
       - name: Every commit is signed off
         env:
           BASE_REF: ${{ github.base_ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          missing=$(git log --no-merges --format='%H %(trailers:key=Signed-off-by)' "origin/$BASE_REF..$HEAD_SHA" | awk 'NF==1{print $1}')
+          missing=$(git log --no-merges --format='%H %ce' "origin/$BASE_REF..$HEAD_SHA" \
+            | awk '$2 != "noreply@github.com" {print $1}' \
+            | while read -r sha; do
+                git log -1 --format='%(trailers:key=Signed-off-by)' "$sha" | grep -q . || echo "$sha"
+              done)
           if [ -n "$missing" ]; then echo "Commits without Signed-off-by:"; echo "$missing"; exit 1; fi
