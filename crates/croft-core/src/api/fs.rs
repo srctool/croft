@@ -131,8 +131,23 @@ impl Files<'_> {
         }
     }
 
-    fn access(&self, access: Access) -> Result<(), CallError> {
+    fn declared(&self, access: Access) -> Result<(), CallError> {
         self.may(&Request::Fs(access, Target::Project))
+    }
+
+    /// What the manifest declares, or else a hand-off: an opener that was handed exactly these
+    /// addresses may read them, and write them when its opener edits (ADR-67).
+    fn access(&self, access: Access, params: &Value) -> Result<(), CallError> {
+        let Err(refused) = self.declared(access) else {
+            return Ok(());
+        };
+        if self
+            .api
+            .handed(self.origin, params, access == Access::Write)
+        {
+            return Ok(());
+        }
+        Err(refused)
     }
 
     /// The address a call names (under `key`), and its path relative to the project. It must be
@@ -201,7 +216,7 @@ impl Files<'_> {
     }
 
     fn list(&self, params: &Value) -> Result<Value, CallError> {
-        self.access(Access::Read)?;
+        self.access(Access::Read, params)?;
         let (address, relative) = self.address(params, "uri")?;
         let dir = self.resolve(&relative)?;
         let base = address.to_string();
@@ -230,7 +245,7 @@ impl Files<'_> {
     }
 
     fn read(&self, params: &Value) -> Result<Value, CallError> {
-        self.access(Access::Read)?;
+        self.access(Access::Read, params)?;
         let base64 = encoding(params)?;
         let path = self.resolve(&self.address(params, "uri")?.1)?;
         let mut file = File::open(&path).map_err(|e| io_error(&e))?;
@@ -261,7 +276,7 @@ impl Files<'_> {
     }
 
     fn write(&self, params: &Value) -> Result<Value, CallError> {
-        self.access(Access::Write)?;
+        self.access(Access::Write, params)?;
         let base64 = encoding(params)?;
         let (_, relative) = self.address(params, "uri")?;
         let content = params
@@ -293,7 +308,7 @@ impl Files<'_> {
     }
 
     fn stat(&self, params: &Value) -> Result<Value, CallError> {
-        self.access(Access::Read)?;
+        self.access(Access::Read, params)?;
         let (_, relative) = self.address(params, "uri")?;
         let real = self.resolve(&relative)?;
         let linked =
@@ -320,7 +335,7 @@ impl Files<'_> {
     }
 
     fn delete(&self, params: &Value) -> Result<Value, CallError> {
-        self.access(Access::Write)?;
+        self.declared(Access::Write)?;
         let (_, relative) = self.address(params, "uri")?;
         self.resolve_for_change(&relative)?;
         // The link itself goes, never what it points at.
@@ -334,7 +349,7 @@ impl Files<'_> {
     }
 
     fn rename(&self, params: &Value) -> Result<Value, CallError> {
-        self.access(Access::Write)?;
+        self.declared(Access::Write)?;
         let (_, from) = self.address(params, "from")?;
         let (_, to) = self.address(params, "to")?;
         let from = self.resolve_for_change(&from)?;
@@ -383,7 +398,7 @@ impl Files<'_> {
     }
 
     fn reveal(&self, params: &Value) -> Result<Value, CallError> {
-        self.access(Access::Read)?;
+        self.access(Access::Read, params)?;
         let path = self.resolve(&self.address(params, "uri")?.1)?;
         fs::symlink_metadata(&path).map_err(|e| io_error(&e))?;
         self.api.desktop().reveal(&path).map_err(|e| io_error(&e))?;
@@ -391,7 +406,7 @@ impl Files<'_> {
     }
 
     fn stream_url(&self, params: &Value) -> Result<Value, CallError> {
-        self.access(Access::Read)?;
+        self.access(Access::Read, params)?;
         let path = self.resolve(&self.address(params, "uri")?.1)?;
         if !fs::metadata(&path).map_err(|e| io_error(&e))?.is_file() {
             return Err(invalid("croft-fs-call-invalid", "That isn't a file."));
@@ -410,7 +425,7 @@ impl Files<'_> {
 
     /// Opens a file for `streams.open`, at an offset.
     fn open_file(&self, params: &Value) -> Result<File, CallError> {
-        self.access(Access::Read)?;
+        self.access(Access::Read, params)?;
         let path = self.resolve(&self.address(params, "uri")?.1)?;
         // Check the kind before opening: Windows refuses to open a directory
         // for reading, which would report an I/O error instead of "not a file".
@@ -425,7 +440,7 @@ impl Files<'_> {
     }
 
     fn watch(&self, params: &Value) -> Result<Value, CallError> {
-        self.access(Access::Read)?;
+        self.access(Access::Read, params)?;
         let (address, relative) = self.address(params, "uri")?;
         let path = self.resolve(&relative)?;
         fs::metadata(&path).map_err(|e| io_error(&e))?;

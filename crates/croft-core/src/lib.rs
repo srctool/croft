@@ -22,6 +22,7 @@ pub mod package;
 pub mod paths;
 pub mod projects;
 pub mod providers;
+pub mod resources;
 pub mod serve;
 pub mod settings;
 pub mod sidecars;
