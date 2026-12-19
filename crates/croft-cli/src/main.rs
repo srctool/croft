@@ -25,6 +25,7 @@ fn main() -> ExitCode {
 }
 
 /// `--field <id>` and `--agent <name>`, or `CROFT_FIELD` and `CROFT_AGENT`.
+#[cfg(unix)]
 fn option(args: &[String], name: &str, env: &str) -> Option<String> {
     args.windows(2)
         .find(|pair| pair[0] == name)
