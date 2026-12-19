@@ -34,8 +34,11 @@ fn started(dir: &Path) -> (DevWatcher, mpsc::Receiver<DevChange>) {
         let _ = tx.send(change);
     });
     watcher.sync(&[("dev.demo".to_owned(), dir.to_path_buf())]);
-    // The OS watcher needs a moment before it sees the first write.
+    // The OS watcher needs a moment before it sees the first write, and FSEvents on macOS also
+    // reports the files made just before it started, late. None of that is a save: wait until
+    // nothing more arrives, so each test sees only its own writes.
     std::thread::sleep(Duration::from_millis(300));
+    while rx.recv_timeout(Duration::from_millis(700)).is_ok() {}
     (watcher, rx)
 }
 
@@ -105,5 +108,17 @@ fn fr_23_what_isnt_the_sprouts_code_is_ignored_and_a_dropped_folder_stops_being_
     watcher.sync(&[]);
     std::thread::sleep(Duration::from_millis(200));
     fs::write(dir.join("views/index.html"), "<p>c</p>").unwrap();
+    assert_eq!(next_quiet(&rx), None);
+}
+
+#[test]
+fn fr_23_saves_gathered_before_a_folder_is_dropped_are_not_reported_after_it() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = folder(root.path());
+    let (watcher, rx) = started(&dir);
+    // A save, then the drop inside the debounce: the gathered save must not go out.
+    fs::write(dir.join("views/index.html"), "<p>d</p>").unwrap();
+    std::thread::sleep(Duration::from_millis(30));
+    watcher.sync(&[]);
     assert_eq!(next_quiet(&rx), None);
 }

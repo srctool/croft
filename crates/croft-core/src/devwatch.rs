@@ -6,10 +6,10 @@
 //! the saves stop for a moment, says which sprout changed and whether its sidecar's code was one
 //! of the files: the shell then makes the sprout's views again, and the host restarts the sidecar.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
-use std::sync::Mutex;
 use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use notify::{EventKind, RecursiveMode, Watcher};
@@ -30,6 +30,10 @@ type Raised = (String, PathBuf, PathBuf);
 /// Watches the dev folders it is given and calls back once per sprout per burst of saves.
 pub struct DevWatcher {
     raised: mpsc::Sender<Raised>,
+    /// The sprouts watched now. Saves gathered before a folder was dropped are still on their
+    /// way when it is (FSEvents delivers late), so the thread checks this before every call and
+    /// a sprout that is no longer watched gets nothing.
+    active: Arc<Mutex<HashSet<String>>>,
     watchers: Mutex<HashMap<String, (PathBuf, notify::RecommendedWatcher)>>,
 }
 
@@ -38,18 +42,27 @@ impl DevWatcher {
     #[must_use]
     pub fn new(debounce: Duration, on_change: impl Fn(DevChange) + Send + 'static) -> Self {
         let (raised, saved) = mpsc::channel::<Raised>();
+        let active = Arc::new(Mutex::new(HashSet::new()));
+        let live = Arc::clone(&active);
+        let watching = move |sprout: &str| live.lock().is_ok_and(|set| set.contains(sprout));
         std::thread::spawn(move || {
             // Per sprout: whether any gathered file was the sidecar's.
             let mut pending: HashMap<String, bool> = HashMap::new();
             loop {
                 match saved.recv_timeout(debounce) {
                     Ok((sprout, folder, path)) => {
+                        if !watching(&sprout) {
+                            continue;
+                        }
                         let entry = pending.entry(sprout).or_insert(false);
                         *entry |= is_sidecar_file(&folder, &path);
                     }
                     Err(RecvTimeoutError::Timeout) => {
                         for (sprout, sidecar) in pending.drain() {
-                            on_change(DevChange { sprout, sidecar });
+                            // Dropped while its saves were being gathered: nothing to reload.
+                            if watching(&sprout) {
+                                on_change(DevChange { sprout, sidecar });
+                            }
                         }
                     }
                     Err(RecvTimeoutError::Disconnected) => return,
@@ -58,6 +71,7 @@ impl DevWatcher {
         });
         Self {
             raised,
+            active,
             watchers: Mutex::new(HashMap::new()),
         }
     }
@@ -69,6 +83,9 @@ impl DevWatcher {
             return;
         };
         watchers.retain(|id, (folder, _)| folders.iter().any(|(i, f)| i == id && f == folder));
+        if let Ok(mut active) = self.active.lock() {
+            *active = watchers.keys().cloned().collect();
+        }
         for (id, folder) in folders {
             if watchers.contains_key(id) {
                 continue;
@@ -87,6 +104,9 @@ impl DevWatcher {
             let Ok(mut watcher) = watcher else { continue };
             if watcher.watch(folder, RecursiveMode::Recursive).is_ok() {
                 watchers.insert(id.clone(), (folder.clone(), watcher));
+                if let Ok(mut active) = self.active.lock() {
+                    active.insert(id.clone());
+                }
             }
         }
     }
