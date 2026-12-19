@@ -78,6 +78,8 @@ export function createFakeLifecycle(
         name: name.charAt(0).toUpperCase() + name.slice(1),
         version: "0.2.0",
         file_tree: like.fileTree ?? "show",
+        layouts: [],
+        layout: null,
         views: like.folder
           ? samples(like.folder, partsOn(field, sprout))
           : [
