@@ -6,9 +6,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
-const chip = (page: Page, name: string) => page.locator(`camo-chip[label="${name}"]`);
+const chip = (page: Page, name: string) =>
+  page.locator(`croft-project-chips .tab[data-name="${name}"]`);
 const item = (page: Page, text: string) => page.locator(`camo-menu-item[text="${text}"]`);
-const fieldButton = (page: Page) => page.locator("croft-field-menu camo-button");
+const fieldButton = (page: Page) => page.locator("croft-field-menu camo-icon-button");
 // Camouflage sets roles through ElementInternals, which `getByRole` doesn't read.
 const iconButton = (page: Page, label: string) =>
   page.locator(`camo-icon-button[label="${label}"]`);
@@ -19,13 +20,24 @@ const open = async (page: Page, query = "?platform=mac") => {
   await expect(chip(page, "croft")).toBeVisible();
 };
 
-test("FR-2 the bar is 36 px with 24 px chips, the active one highlighted", async ({ page }) => {
+test("FR-2 the bar is 36 px with 28 px tabs, the active one joined to the content", async ({
+  page,
+}) => {
   await open(page);
   expect((await page.locator("croft-title-bar header").boundingBox())?.height).toBe(36);
-  await expect(chip(page, "croft")).toHaveAttribute("selected", "");
+  await expect(chip(page, "croft")).toHaveAttribute("aria-pressed", "true");
+  expect((await chip(page, "croft").boundingBox())?.height).toBe(28);
+  const color = (selector: string, pseudo?: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((el, p) => getComputedStyle(el, p).backgroundColor, pseudo);
+  expect(await color("croft-project-chips .chip[data-active]")).toBe(
+    await color("croft-title-bar header", "::after"),
+  );
   await chip(page, "graft").click();
-  await expect(chip(page, "graft")).toHaveAttribute("selected", "");
-  await expect(chip(page, "croft")).not.toHaveAttribute("selected", "");
+  await expect(chip(page, "graft")).toHaveAttribute("aria-pressed", "true");
+  await expect(chip(page, "croft")).toHaveAttribute("aria-pressed", "false");
   await expect(chip(page, "camouflage").locator(".dot")).toHaveAttribute("data-status", "error");
 });
 
@@ -46,9 +58,9 @@ test("FR-2 mod+P switches projects, ctrl+tab goes to the next", async ({ page })
   await page.keyboard.press("Meta+KeyP");
   await page.keyboard.type("graf");
   await page.keyboard.press("Enter");
-  await expect(chip(page, "graft")).toHaveAttribute("selected", "");
+  await expect(chip(page, "graft")).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Control+Tab");
-  await expect(chip(page, "camouflage")).toHaveAttribute("selected", "");
+  await expect(chip(page, "camouflage")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("FR-7 the field menu lists every action and marks fields open elsewhere", async ({ page }) => {
@@ -69,7 +81,7 @@ test("FR-7 the field menu lists every action and marks fields open elsewhere", a
   }
   await expect(item(page, "Streaming")).toHaveAttribute("trailing-text", "Open in another window");
   await item(page, "Streaming").click();
-  await expect(fieldButton(page)).toHaveAttribute("text", "Streaming");
+  await expect(fieldButton(page)).toHaveAttribute("label", "Field: Streaming");
 });
 
 test("FR-7 create a field, then delete it", async ({ page }) => {
@@ -81,11 +93,11 @@ test("FR-7 create a field, then delete it", async ({ page }) => {
   await page.keyboard.type("Music");
   await button(page, "Next").click();
   await button(page, "Skip, add sprouts later").click();
-  await expect(fieldButton(page)).toHaveAttribute("text", "Music");
+  await expect(fieldButton(page)).toHaveAttribute("label", "Field: Music");
   await fieldButton(page).click();
   await item(page, "Delete…").click();
   await button(page, "Delete").click();
-  await expect(fieldButton(page)).not.toHaveAttribute("text", "Music");
+  await expect(fieldButton(page)).not.toHaveAttribute("label", "Field: Music");
 });
 
 test("FR-7 the field menu still opens after a dialog", async ({ page }) => {
@@ -115,7 +127,8 @@ test("FR-2 Windows and Linux get window buttons, macOS doesn't", async ({ page }
 test("FR-2 in full screen macOS keeps its own buttons, and the bar takes their space", async ({
   page,
 }) => {
-  const left = async () => (await fieldButton(page).boundingBox())?.x ?? 0;
+  const left = async () =>
+    (await page.locator("croft-project-chips .chip").first().boundingBox())?.x ?? 0;
   await open(page);
   expect(await left()).toBeGreaterThanOrEqual(80);
   await open(page, "?platform=mac&fullscreen");
@@ -127,8 +140,6 @@ test("NFR-8 F6 moves between the title bar and the next region", async ({ page }
   await open(page);
   await page.keyboard.press("F6");
   await expect(fieldButton(page)).toBeFocused();
-  await page.keyboard.press("F6");
-  await expect(page.locator('croft-dock button[aria-label="Graft"]')).toBeFocused();
   await page.keyboard.press("F6");
   await expect(page.locator("croft-file-tree")).toBeFocused();
 });
@@ -160,7 +171,7 @@ test("NFR-8 screen readers get the roles, names and states", async ({ page, brow
     });
   for (const line of [
     "navigation Projects",
-    "button Software hasPopup=menu",
+    "button Field: Software hasPopup=menu",
     "button croft pressed=true",
     "button graft, has changes pressed=false",
     "menuitemcheckbox Software",
@@ -188,3 +199,29 @@ for (const [name, steps] of [
     expect(found).toEqual([]);
   });
 }
+
+test("FR-2 the field switcher is an icon, and its menu carries the names", async ({ page }) => {
+  await open(page);
+  await expect(fieldButton(page)).toHaveAttribute("label", "Field: Software");
+  await expect(page.locator("croft-field-menu [slot=anchor]")).toHaveText("");
+  const box = await fieldButton(page).boundingBox();
+  expect(box?.width).toBe(box?.height);
+  // Software is blue: a filled circle in One Dark's blue.
+  const avatar = page.locator("croft-field-menu .avatar");
+  await expect(avatar).toHaveCSS("background-color", "rgb(97, 175, 239)");
+  await expect(avatar).toHaveCSS("border-radius", "50%");
+  // The icon is cut out of the circle in the surface color, not the button's grey.
+  await expect(avatar.locator("camo-icon")).toHaveAttribute("tint", "var(--camo-color-surface)");
+  await fieldButton(page).click();
+  await expect(item(page, "Streaming")).toBeVisible();
+});
+
+test("FR-2 the field switcher sits at the right, beside notifications", async ({ page }) => {
+  await open(page);
+  const bell = await page.locator("croft-notification-center").boundingBox();
+  const field = await fieldButton(page).boundingBox();
+  expect(field?.x).toBeGreaterThanOrEqual((bell?.x ?? 0) + (bell?.width ?? 0));
+  await fieldButton(page).click();
+  const menu = await item(page, "Edit…").boundingBox();
+  expect((menu?.x ?? 0) + (menu?.width ?? 0)).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+});

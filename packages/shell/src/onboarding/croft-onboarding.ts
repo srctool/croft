@@ -223,6 +223,11 @@ export class CroftOnboarding extends LitElement {
     await this.add(await this.installer.pick());
   }
 
+  /** A sprout being written: its folder is run where it is, and reloads when saved. */
+  private async browseFolder(): Promise<void> {
+    await this.add(await this.installer.pickFolder());
+  }
+
   private async makeField(spec: FieldSpecDto): Promise<string> {
     if (this.mode === "install") return this.field?.id ?? "";
     if (this.fieldId) return this.fieldId;
@@ -376,6 +381,7 @@ export class CroftOnboarding extends LitElement {
       <div class="drop">
         <p>Drop .sprout files here</p>
         ${this.button("Browse…", () => void this.browse())}
+        ${this.button("Dev folder…", () => void this.browseFolder())}
         <camo-button appearance="ghost" text="Find sprouts on the website (not yet)" disabled></camo-button>
       </div>
       <ul aria-label="Added sprouts">

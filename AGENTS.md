@@ -78,12 +78,12 @@ Before reporting a task done, all checks pass; report real output, failures incl
 - Every source file starts with `SPDX-License-Identifier: Apache-2.0` and `Copyright (C) <year> Croft contributors`.
 - Rust: edition 2024, rustfmt defaults, clippy clean, `thiserror` for errors, no `unwrap` outside tests, `tokio` for async.
 - TypeScript: strict, Biome; Lit components named `croft-<thing>`; views follow Event → Action → State + Effect.
-- Dependencies: Apache-2.0, MIT, BSD, ISC, MPL-2.0 only; say why in the PR.
+- Dependencies: Apache-2.0, MIT, BSD, ISC, MPL-2.0 and CC0-1.0 only; say why in the PR.
 - Comments explain *why*. No secrets in logs.
 
 ## 7. Current state
 
 | | |
 |---|---|
-| Milestone | **L1 Container** is complete on `milestone/l1`, waiting for the merge into `develop` (plan in `plans/L1.md`) |
-| Next | the L2 plan (`plans/L2.md`, not started, needs review before any code) |
+| Milestone | **L1 Container** is complete and merged into `develop` (plan in `plans/L1.md`); v0.2.0 is released |
+| Next | the L2 plan (`plans/L2.md`, needs review before any code) |

@@ -12,6 +12,7 @@ use tauri::{AppHandle, State};
 use crate::dock_cmd::sprouts_changed;
 use crate::fields_cmd::CommandError;
 use crate::install_cmd::{InstallState, ReviewPartDto};
+use crate::sidecar_cmd::SidecarState;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct SproutRowDto {
@@ -93,11 +94,14 @@ pub fn sprouts_parts(
 pub fn sprouts_set_parts(
     app: AppHandle,
     state: State<'_, InstallState>,
+    sidecars: State<'_, SidecarState>,
     field: String,
     id: String,
     parts: Vec<String>,
 ) -> Result<(), CommandError> {
     manage::set_parts(&state.0, &field, &id, &parts)?;
+    // A part that is off must not keep its helper running (FR-23).
+    sidecars.stop_in_field(&field, &id);
     sprouts_changed(&app);
     Ok(())
 }

@@ -8,9 +8,16 @@
 
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import type { Agents } from "../agents.ts";
+import type { Companions } from "../companions.ts";
 import type { Core, FieldDto, LookDto } from "../core.ts";
+import type { Keymap } from "../keymap.ts";
+import type { Permissions, PermissionsPage } from "../permissions.ts";
 import { ACCENTS, schemeFor } from "../theme/compact.ts";
 import type { MemoryReport, Storage, Usage } from "../usage.ts";
+import "./croft-agents.ts";
+import "./croft-integrations.ts";
+import "./croft-keymap.ts";
 import { formatBytes, GROUPS, LATER, type RunningSprout, type SettingsPage } from "./model.ts";
 
 @customElement("croft-settings")
@@ -18,6 +25,7 @@ export class CroftSettings extends LitElement {
   static override styles = css`
     :host {
       display: flex;
+      gap: var(--croft-panel-gap, 6px);
       min-height: 0;
       height: 100%;
     }
@@ -26,7 +34,8 @@ export class CroftSettings extends LitElement {
       width: 180px;
       overflow: auto;
       padding: 8px;
-      border-right: 1px solid var(--camo-color-outline-variant);
+      border-radius: var(--croft-panel-radius, 10px);
+      background: var(--camo-color-surface-container-low);
     }
     h2 {
       margin: 12px 8px 4px;
@@ -56,6 +65,8 @@ export class CroftSettings extends LitElement {
       min-width: 0;
       overflow: auto;
       padding: 16px 24px 32px;
+      border-radius: var(--croft-panel-radius, 10px);
+      background: var(--camo-color-surface);
     }
     header {
       display: flex;
@@ -127,6 +138,19 @@ export class CroftSettings extends LitElement {
   @property({ attribute: false }) core!: Core;
   @property({ attribute: false }) usage!: Usage;
   @property({ attribute: false }) field: FieldDto | null = null;
+  /** Sprouts with a live view; shown on the About page. */
+  @property({ type: Number }) liveSprouts = 0;
+  /** Whether the status bar is shown. */
+  @property({ type: Boolean }) statusBar = true;
+  @property({ attribute: false }) permissions!: Permissions;
+  @property({ attribute: false }) keymap!: Keymap;
+  @property({ attribute: false }) agents!: Agents;
+  @property({ attribute: false }) companions!: Companions;
+  /** Whether keys are shown the Mac way. */
+  @property({ type: Boolean }) mac = false;
+  /** The project on screen, whose trust and grants Permissions shows. */
+  @property({ attribute: false }) project: { id: string; name: string } | null = null;
+  @state() private allowed: PermissionsPage | null = null;
   @property() page: SettingsPage = "look";
   @property({ attribute: false }) running: readonly RunningSprout[] = [];
   @property() version = "";
@@ -136,7 +160,8 @@ export class CroftSettings extends LitElement {
   @state() private error = "";
 
   override updated(changed: PropertyValues): void {
-    if (changed.has("page")) void this.load();
+    const moved = this.page === "permissions" && (changed.has("field") || changed.has("project"));
+    if (changed.has("page") || moved) void this.load();
   }
 
   private async load(): Promise<void> {
@@ -146,6 +171,9 @@ export class CroftSettings extends LitElement {
         this.fieldNames = new Map((await this.core.fieldsList()).map((f) => [f.id, f.spec.name]));
         this.storage = await this.usage.storage();
       } else if (this.page === "memory") this.memory = await this.usage.memory();
+      else if (this.page === "permissions" && this.field) {
+        this.allowed = await this.permissions.page(this.field.id, this.project?.id ?? null);
+      }
     } catch (error) {
       this.error = (error as { message?: string }).message ?? String(error);
     }
@@ -374,11 +402,89 @@ export class CroftSettings extends LitElement {
       }`;
   }
 
+  private permissionsPage() {
+    if (!this.field) return html`<p>Make or pick a field first; sprouts are turned on in it.</p>`;
+    const page = this.allowed;
+    if (!page) return html`<p>Reading…</p>`;
+    const project = this.project;
+    return html`${
+      project && page.trusted !== null
+        ? html`<p>
+              “${project.name}” is ${page.trusted ? "trusted" : "not trusted"}. Sprouts can run
+              programs only in a folder you trust.
+            </p>
+            <camo-button
+              appearance="ghost"
+              text=${page.trusted ? "Stop trusting this folder" : "Trust this folder"}
+              @click=${() => void this.act(() => this.permissions.trust(project.id, !page.trusted))}
+            ></camo-button>`
+        : html`<p>Open a project to choose whether to trust its folder.</p>`
+    }
+    ${
+      page.sprouts.length
+        ? page.sprouts.map(
+            (sprout) => html`<h2>${sprout.name}</h2>
+              ${
+                sprout.permissions.length
+                  ? html`<ul aria-label=${`${sprout.name} may`}>
+                      ${sprout.permissions.map((line) => html`<li>${line}</li>`)}
+                    </ul>`
+                  : html`<p>Nothing outside its own window.</p>`
+              }
+              ${sprout.grants.map(
+                (grant) => html`<p>
+                  You always allow: ${grant.words}${grant.here ? "" : " (in another project)"}
+                  <camo-button
+                    appearance="ghost"
+                    text="Revoke"
+                    aria-label=${`Revoke ${grant.words} for ${sprout.name}`}
+                    @click=${() => void this.act(() => this.permissions.revoke(grant))}
+                  ></camo-button>
+                </p>`,
+              )}`,
+          )
+        : html`<p>No sprouts are on in this field.</p>`
+    }`;
+  }
+
   private body() {
     if (this.page === "look") return this.look();
+    if (this.page === "keymap") {
+      return html`<croft-keymap
+        .keymap=${this.keymap}
+        .mac=${this.mac}
+        field=${this.field?.id ?? ""}
+      ></croft-keymap>`;
+    }
+    if (this.page === "agents") {
+      return html`<croft-agents
+        .agents=${this.agents}
+        field=${this.field?.id ?? ""}
+      ></croft-agents>`;
+    }
+    if (this.page === "integrations") {
+      return html`<croft-integrations
+        .companions=${this.companions}
+        field=${this.field?.id ?? ""}
+      ></croft-integrations>`;
+    }
+    if (this.page === "permissions") return this.permissionsPage();
     if (this.page === "storage") return this.storagePage();
     if (this.page === "memory") return this.memoryPage();
-    if (this.page === "about") return html`<p>Croft ${this.version}. Apache-2.0.</p>`;
+    if (this.page === "general") {
+      return html`<label>
+        <input
+          type="checkbox"
+          .checked=${this.statusBar}
+          @change=${(e: Event) =>
+            this.emit("croft-status-bar-changed", (e.target as HTMLInputElement).checked)}
+        />
+        Show the status bar
+      </label>`;
+    }
+    if (this.page === "about")
+      return html`<p>Croft ${this.version}. Apache-2.0.</p>
+        <p>${this.liveSprouts} live ${this.liveSprouts === 1 ? "sprout" : "sprouts"}.</p>`;
     // The app puts the Sprouts page here: it has its own data and actions.
     if (this.page === "sprouts") return html`<slot name="sprouts"></slot>`;
     return html`<p>${LATER[this.page]}</p>`;

@@ -4,8 +4,9 @@
 //! Serving a sprout's views (FR-25, NFR-5, ADR-18).
 //!
 //! A view is a web page loaded from `sprout://<id>/<path>` into a sandboxed frame. Windows' WebView2
-//! can't give every custom scheme its own origin, so there the same request is
-//! `http://sprout.localhost/<id>/<path>` (R-2): [`parse_url`] reads both forms.
+//! can't give every custom scheme its own origin, so there the frame asks for
+//! `http://sprout.localhost/<id>/<path>` (R-2), and wry hands that to the app as
+//! `sprout://localhost/<id>/<path>`: [`parse_url`] reads all three forms.
 //!
 //! [`serve`] answers one request from one sprout's folder and nothing else:
 //!
@@ -49,13 +50,22 @@ pub struct Target {
     pub path: String,
 }
 
-/// Reads `sprout://<id>/<path>` and `http(s)://sprout.localhost/<id>/<path>`; anything else is
-/// not a sprout request. Query and fragment are dropped.
+/// Reads `sprout://<id>/<path>`, `sprout://localhost/<id>/<path>` (what the protocol handler
+/// receives on Windows) and `http(s)://sprout.localhost/<id>/<path>` (what a `Referer` says
+/// there); anything else is not a sprout request. Query and fragment are dropped. A sprout id
+/// always has a dot, so `localhost` is never one.
 pub fn parse_url(uri: &str) -> Option<Target> {
     let (scheme, rest) = uri.split_once("://")?;
     let rest = rest.split(['?', '#']).next().unwrap_or("");
     let (id, path) = match scheme {
-        "sprout" => rest.split_once('/').unwrap_or((rest, "")),
+        "sprout" => {
+            let (host, tail) = rest.split_once('/').unwrap_or((rest, ""));
+            if host.eq_ignore_ascii_case("localhost") {
+                tail.split_once('/').unwrap_or((tail, ""))
+            } else {
+                (host, tail)
+            }
+        }
         "http" | "https" => {
             let (host, tail) = rest.split_once('/').unwrap_or((rest, ""));
             if !host.eq_ignore_ascii_case(WINDOWS_HOST) {
@@ -146,6 +156,92 @@ impl Served {
     /// A request from another sprout's page.
     pub fn forbidden() -> Self {
         Self::with(403, "text/plain; charset=utf-8", b"Forbidden".to_vec())
+    }
+}
+
+/// Where stream URLs live in a sprout's origin (`fs.streamUrl`, ADR-70).
+pub const STREAM_PREFIX: &str = ".croft/stream/";
+
+/// The most one response carries; a player asks for the rest with the next Range.
+const STREAM_CHUNK: u64 = 8 * 1024 * 1024;
+
+/// The token of a stream URL's path, if it is one.
+#[must_use]
+pub fn stream_token(path: &str) -> Option<&str> {
+    path.strip_prefix(STREAM_PREFIX)
+        .filter(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_alphanumeric()))
+}
+
+/// Answers a stream URL: `file` with 206 and `Content-Range` for what `range` asks (a request
+/// with none gets the first chunk), 416 for a range past the end. A refusal is the same 404 as
+/// anywhere else. A short answer is fine: the player asks again for the rest.
+pub fn stream(id: &str, file: &Path, range: Option<&str>) -> Served {
+    use std::io::{Read, Seek, SeekFrom};
+    let Ok(mut open) = fs::File::open(file) else {
+        return Served::not_found();
+    };
+    let Ok(size) = open.metadata().map(|m| m.len()) else {
+        return Served::not_found();
+    };
+    let wanted = match range.map(parse_range) {
+        None => Some((0, size.saturating_sub(1))),
+        Some(Some((first, last))) => resolve_range(first, last, size),
+        Some(None) => None,
+    };
+    let Some((start, end)) = wanted
+        .filter(|_| size > 0)
+        .map(|(a, b)| (a, b.min(a + STREAM_CHUNK - 1)))
+    else {
+        let mut response = Served::with(416, "text/plain; charset=utf-8", Vec::new());
+        response
+            .headers
+            .push(("Content-Range", format!("bytes */{size}")));
+        return response;
+    };
+    let mut body = Vec::new();
+    if open.seek(SeekFrom::Start(start)).is_err()
+        || open.take(end - start + 1).read_to_end(&mut body).is_err()
+    {
+        return Served::not_found();
+    }
+    let mut response = Served::with(206, mime(file), body);
+    response.headers.push(("Accept-Ranges", "bytes".to_owned()));
+    response
+        .headers
+        .push(("Content-Range", format!("bytes {start}-{end}/{size}")));
+    for (name, value) in &mut response.headers {
+        if *name == "Content-Security-Policy" {
+            *value = policy(id);
+        }
+    }
+    response
+}
+
+/// `bytes=a-b`, `bytes=a-` or `bytes=-n` as (first, last); `None` for anything else, including
+/// several ranges.
+fn parse_range(header: &str) -> Option<(Option<u64>, Option<u64>)> {
+    let spec = header.trim().strip_prefix("bytes=")?;
+    if spec.contains(',') {
+        return None;
+    }
+    let (a, b) = spec.split_once('-')?;
+    let number = |t: &str| {
+        if t.is_empty() {
+            Some(None)
+        } else {
+            t.parse().ok().map(Some)
+        }
+    };
+    let (first, last) = (number(a.trim())?, number(b.trim())?);
+    (first.is_some() || last.is_some()).then_some((first, last))
+}
+
+fn resolve_range(first: Option<u64>, last: Option<u64>, size: u64) -> Option<(u64, u64)> {
+    match (first, last) {
+        (Some(a), Some(b)) if a <= b && a < size => Some((a, b.min(size - 1))),
+        (Some(a), None) if a < size => Some((a, size - 1)),
+        (None, Some(n)) if n > 0 && size > 0 => Some((size.saturating_sub(n), size - 1)),
+        _ => None,
     }
 }
 
@@ -249,6 +345,14 @@ fn mime(path: &Path) -> &'static str {
         Some("woff") => "font/woff",
         Some("wasm") => "application/wasm",
         Some("txt" | "md") => "text/plain; charset=utf-8",
+        Some("mp4" | "m4v") => "video/mp4",
+        Some("webm") => "video/webm",
+        Some("mp3") => "audio/mpeg",
+        Some("m4a") => "audio/mp4",
+        Some("ogg" | "oga") => "audio/ogg",
+        Some("wav") => "audio/wav",
+        Some("flac") => "audio/flac",
+        Some("mov") => "video/quicktime",
         _ => "application/octet-stream",
     }
 }
@@ -303,6 +407,24 @@ mod tests {
             parse_url("sprout://a.b/my%20file.txt"),
             want("a.b", "my file.txt")
         );
+    }
+
+    // wry turns `http://sprout.localhost/<id>/<path>` back into this before the app sees it.
+    #[test]
+    fn fr25_the_windows_request_form_names_the_sprout_after_localhost() {
+        let want = |id: &str, path: &str| {
+            Some(Target {
+                id: id.to_owned(),
+                path: path.to_owned(),
+            })
+        };
+        assert_eq!(
+            parse_url("sprout://localhost/srctool.tend/views/a.js?x=1"),
+            want("srctool.tend", "views/a.js")
+        );
+        assert_eq!(parse_url("sprout://LOCALHOST/a.b"), want("a.b", ""));
+        assert_eq!(parse_url("sprout://localhost/"), None);
+        assert_eq!(parse_url("sprout://localhost"), None);
     }
 
     #[test]
@@ -511,5 +633,60 @@ mod tests {
         assert!(csp.contains("default-src 'none'") && csp.contains("connect-src 'none'"));
         // Never the whole scheme, which would let a view load every sprout's files.
         assert!(!csp.contains("sprout: ") && !csp.contains("sprout:;"));
+    }
+
+    #[test]
+    fn adr_70_a_stream_url_answers_ranges() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let file = dir.path().join("clip.mp4");
+        fs::write(&file, (0u8..100).collect::<Vec<_>>()).expect("write clip");
+        let ask = |range: Option<&str>| stream("a.b", &file, range);
+
+        let first = ask(Some("bytes=10-19"));
+        assert_eq!(first.status, 206);
+        assert_eq!(first.body, (10u8..20).collect::<Vec<_>>());
+        assert_eq!(first.header("content-range"), Some("bytes 10-19/100"));
+        assert_eq!(first.header("content-type"), Some("video/mp4"));
+        assert_eq!(first.header("accept-ranges"), Some("bytes"));
+        assert!(
+            first
+                .header("content-security-policy")
+                .expect("csp header")
+                .contains("sprout://a.b")
+        );
+
+        assert_eq!(ask(Some("bytes=95-")).body, (95u8..100).collect::<Vec<_>>());
+        assert_eq!(ask(Some("bytes=-4")).body, (96u8..100).collect::<Vec<_>>());
+        assert_eq!(
+            ask(Some("bytes=90-999")).header("content-range"),
+            Some("bytes 90-99/100")
+        );
+        assert_eq!(ask(None).header("content-range"), Some("bytes 0-99/100"));
+        for bad in [
+            "bytes=100-",
+            "bytes=5-2",
+            "bytes=0-1,4-5",
+            "items=1-2",
+            "bytes=-",
+        ] {
+            let refused = ask(Some(bad));
+            assert_eq!(refused.status, 416, "{bad}");
+            assert_eq!(refused.header("content-range"), Some("bytes */100"));
+        }
+        assert_eq!(stream("a.b", &dir.path().join("gone"), None).status, 404);
+    }
+
+    #[test]
+    fn adr_70_only_a_plain_token_is_a_stream_path() {
+        assert_eq!(stream_token(".croft/stream/ab12"), Some("ab12"));
+        for path in [
+            ".croft/stream/",
+            ".croft/stream/a/b",
+            ".croft/stream/../x",
+            "views/a",
+            ".croft/other/ab",
+        ] {
+            assert_eq!(stream_token(path), None, "{path}");
+        }
     }
 }

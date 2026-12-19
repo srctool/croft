@@ -6,17 +6,30 @@
 //! The shell talks to the core only through the commands and events collected here (ADR-58), and
 //! `tauri-specta` generates their TypeScript types so the two sides cannot drift.
 
+mod api_cmd;
+mod assets_cmd;
+pub mod broker_cmd;
 mod calls_cmd;
 mod commands_cmd;
+mod companions_cmd;
+mod devwatch_cmd;
 mod dock_cmd;
 mod fields_cmd;
 mod install_cmd;
+mod keymap_cmd;
 mod layout_cmd;
 mod lifecycle_cmd;
 mod manage_cmd;
+mod mcp_cmd;
+mod menu_cmd;
 mod notifications_cmd;
+pub mod openers_cmd;
 mod projects_cmd;
 pub mod protocol;
+mod providers_cmd;
+mod sidecar_cmd;
+pub mod smoke;
+pub mod ui_cmd;
 mod usage_cmd;
 
 use std::sync::Mutex;
@@ -57,7 +70,8 @@ fn app_info(app: AppHandle) -> AppInfo {
 fn shell_ready(app: AppHandle) {
     tracing::info!("shell ready");
     println!("croft: shell-ready");
-    if smoke_requested() {
+    // A view check goes on until the sprout's view calls the host (`smoke`).
+    if smoke_requested() && smoke::requested().is_none() {
         app.exit(0);
     }
 }
@@ -103,6 +117,19 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             projects_cmd::projects_save_tree_state,
             layout_cmd::layout_side_size,
             layout_cmd::layout_set_side_size,
+            mcp_cmd::agents_page,
+            mcp_cmd::agents_set,
+            mcp_cmd::agents_set_act,
+            mcp_cmd::agents_set_tool,
+            mcp_cmd::agents_stop,
+            companions_cmd::companions_view,
+            companions_cmd::companions_change,
+            companions_cmd::integrations_list,
+            companions_cmd::integrations_set,
+            layout_cmd::layout_status_bar,
+            layout_cmd::layout_set_status_bar,
+            layout_cmd::layout_stage_sizes,
+            layout_cmd::layout_set_stage_size,
             notifications_cmd::notifications_list,
             notifications_cmd::notifications_post,
             notifications_cmd::notifications_dismiss,
@@ -110,6 +137,14 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             notifications_cmd::notifications_mark_read,
             projects_cmd::projects_files,
             commands_cmd::commands_list,
+            menu_cmd::menu_sync,
+            menu_cmd::menu_run,
+            keymap_cmd::keymap_page,
+            keymap_cmd::keymap_check,
+            keymap_cmd::keymap_bind,
+            keymap_cmd::keymap_unbind,
+            keymap_cmd::keymap_reset,
+            keymap_cmd::keymap_set_preset,
             usage_cmd::storage_report,
             usage_cmd::storage_clear_cache,
             usage_cmd::storage_clear_tools,
@@ -120,6 +155,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             install_cmd::install_inspect,
             install_cmd::install_commit,
             install_cmd::install_pick,
+            install_cmd::install_pick_folder,
             install_cmd::sprouts_in_field,
             install_cmd::field_file_read,
             dock_cmd::dock_state,
@@ -139,10 +175,35 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             manage_cmd::sprouts_parts,
             manage_cmd::sprouts_set_parts,
             calls_cmd::sprout_call,
+            api_cmd::jobs_running,
+            api_cmd::jobs_cancel,
+            sidecar_cmd::sidecars_state,
+            sidecar_cmd::sidecar_restart,
+            sidecar_cmd::sidecar_turn_off,
+            sidecar_cmd::sidecar_show_log,
+            broker_cmd::permissions_answer,
+            openers_cmd::openers_handled,
+            ui_cmd::ui_answer,
+            ui_cmd::ui_exit_full_screen,
+            broker_cmd::permissions_page,
+            broker_cmd::permissions_trust,
+            broker_cmd::permissions_revoke,
         ])
         .events(collect_events![
             notifications_cmd::NotificationsChanged,
-            dock_cmd::SproutsChanged
+            dock_cmd::SproutsChanged,
+            broker_cmd::PermissionAsked,
+            sidecar_cmd::SidecarChanged,
+            sidecar_cmd::SidecarEvent,
+            api_cmd::ApiNotice,
+            devwatch_cmd::SproutDevChanged,
+            api_cmd::JobsChanged,
+            keymap_cmd::KeymapChanged,
+            menu_cmd::MenuAction,
+            openers_cmd::HandoffAsked,
+            ui_cmd::UiAsked,
+            ui_cmd::UiShown,
+            ui_cmd::FullScreenChanged
         ])
 }
 
@@ -157,8 +218,15 @@ pub fn run() {
     let sprout_paths = data_paths().expect("Croft's data folder");
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .register_uri_scheme_protocol("sprout", move |_ctx, request| {
-            protocol::handle(&sprout_paths, &request)
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .register_uri_scheme_protocol("sprout", move |ctx, request| {
+            // The API state is managed during setup, which is before any view asks for a page.
+            let api = ctx.app_handle().try_state::<api_cmd::ApiState>();
+            protocol::handle(
+                &sprout_paths,
+                api.as_ref().map(|state| state.api.as_ref()),
+                &request,
+            )
         })
         .invoke_handler(builder.invoke_handler())
         .on_window_event(|window, event| {
@@ -166,19 +234,52 @@ pub fn run() {
                 fields_cmd::window_closed(window.app_handle(), window.label());
                 projects_cmd::window_closed(window.app_handle(), window.label());
                 lifecycle_cmd::window_closed(window.app_handle(), window.label());
+                broker_cmd::window_closed(window.app_handle(), window.label());
+                openers_cmd::window_closed(window.app_handle(), window.label());
+                ui_cmd::window_closed(window.app_handle(), window.label());
             }
         })
         .setup(move |app| {
             builder.mount_events(app);
             let mut workspace = Workspace::new(data_paths()?);
             // A later start shows the field the main window had (Container › Startup).
+            if let Some(folder) = smoke::requested() {
+                smoke::seed(&data_paths()?, &folder)?;
+            }
             fields_cmd::restore_main(&mut workspace, &data_paths()?);
             app.manage(fields_cmd::AppState {
                 workspace: Mutex::new(workspace),
                 paths: data_paths()?,
             });
             app.manage(install_cmd::InstallState(data_paths()?));
+            let broker = broker_cmd::BrokerState::new(data_paths()?);
+            let api = api_cmd::ApiState::new(data_paths()?, std::sync::Arc::clone(&broker.broker));
+            app.manage(sidecar_cmd::SidecarState::new(
+                data_paths()?,
+                std::sync::Arc::clone(&api.api),
+            ));
+            api.api.set_asker(std::sync::Arc::new(broker_cmd::HostAsker(
+                app.handle().clone(),
+            )));
+            app.manage(openers_cmd::HandoffState::default());
+            api.api
+                .set_handoff(std::sync::Arc::new(openers_cmd::HostHandoff(
+                    app.handle().clone(),
+                )));
+            app.manage(ui_cmd::UiState::default());
+            ui_cmd::install(app.handle(), &api);
+            menu_cmd::install(app.handle());
+            api.api
+                .set_provider(std::sync::Arc::new(providers_cmd::HostProvider(
+                    app.handle().clone(),
+                )));
+            app.manage(api);
+            app.manage(broker);
+            api_cmd::forward(app.handle());
+            sidecar_cmd::forward(app.handle());
             app.manage(projects_cmd::ProjectsState::new(data_paths()?));
+            mcp_cmd::start(app.handle(), &data_paths()?);
+            devwatch_cmd::start(app.handle(), data_paths()?);
             app.manage(layout_cmd::LayoutState::new(data_paths()?));
             app.manage(usage_cmd::UsageState::new(data_paths()?));
             app.manage(lifecycle_cmd::LifecycleState::new(data_paths()?));
@@ -203,8 +304,14 @@ pub fn run() {
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Croft");
+        .build(tauri::generate_context!())
+        .expect("error while building Croft")
+        .run(|app, event| {
+            // No sidecar outlives the app (FR-26).
+            if matches!(event, tauri::RunEvent::Exit) {
+                sidecar_cmd::stop_all(app);
+            }
+        });
 }
 
 #[cfg(test)]
@@ -234,6 +341,46 @@ mod tests {
         assert_eq!(
             current, fresh_text,
             "packages/shell/src/bindings.ts is stale: run `CROFT_UPDATE_BINDINGS=1 cargo test -p croft-host`"
+        );
+    }
+
+    fn sources(dir: &std::path::Path, found: &mut Vec<PathBuf>) {
+        for entry in std::fs::read_dir(dir).expect("read a source folder") {
+            let path = entry.expect("read a source entry").path();
+            if path.is_dir() {
+                sources(&path, found);
+            } else if path.extension().is_some_and(|e| e == "ts") {
+                found.push(path);
+            }
+        }
+    }
+
+    /// FR-80 (ADR-58): the shell reaches the core only through the generated, typed commands
+    /// and events, so a shell could talk to a core on another device.
+    #[test]
+    fn fr_80_the_shell_reaches_the_core_only_through_the_bindings() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut files = Vec::new();
+        sources(&root.join("packages/shell/src"), &mut files);
+        assert!(files.len() > 10, "the shell's sources moved: {files:?}");
+        for file in files {
+            if file.file_name().is_some_and(|n| n == "bindings.ts") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&file).expect("read a shell source");
+            for raw in [
+                "@tauri-apps/api/core",
+                "@tauri-apps/api/event",
+                "__TAURI_INTERNALS__.invoke",
+            ] {
+                assert!(!text.contains(raw), "{}: uses `{raw}`", file.display());
+            }
+        }
+        let core = std::fs::read_to_string(root.join("crates/croft-core/Cargo.toml"))
+            .expect("read croft-core's manifest");
+        assert!(
+            !core.contains("tauri"),
+            "croft-core must not depend on Tauri"
         );
     }
 

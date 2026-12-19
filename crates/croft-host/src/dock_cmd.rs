@@ -6,21 +6,25 @@
 
 use croft_core::dock::{Dock, DockPrefs};
 use croft_core::installer::InstallerError;
-use croft_core::sprouts::{NoSecrets, Sprouts};
+use croft_core::sprouts::Sprouts;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, State};
 use tauri_specta::Event as _;
 
+use crate::broker_cmd::BrokerState;
 use crate::fields_cmd::CommandError;
 use crate::install_cmd::InstallState;
 use crate::lifecycle_cmd;
+use crate::sidecar_cmd::SidecarState;
 
 /// A sprout was installed, turned off or removed: every window reads its dock again.
 #[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
 pub struct SproutsChanged;
 
 pub fn sprouts_changed(app: &AppHandle) {
+    // A dev folder may have come or gone.
+    crate::devwatch_cmd::resync(app);
     if let Err(e) = SproutsChanged.emit(app) {
         tracing::warn!("couldn't tell the shell the sprouts changed: {e}");
     }
@@ -28,10 +32,8 @@ pub fn sprouts_changed(app: &AppHandle) {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct DockPrefsDto {
-    pub floating: bool,
-    pub auto_hide: bool,
     pub order: Vec<String>,
-    /// The floating bar's place as fractions of the window; `null` until it was moved.
+    /// The button's place as fractions of the window; `null` until it was moved.
     pub x: Option<f64>,
     pub y: Option<f64>,
 }
@@ -63,8 +65,6 @@ pub fn dock_state(state: State<'_, InstallState>, field: String) -> Result<DockD
     let items = dock.items(&field).map_err(fail)?;
     Ok(DockDto {
         prefs: DockPrefsDto {
-            floating: prefs.floating,
-            auto_hide: prefs.auto_hide,
             order: prefs.order,
             x: prefs.position.map(|(x, _)| x),
             y: prefs.position.map(|(_, y)| y),
@@ -89,8 +89,6 @@ pub fn dock_save(
     prefs: DockPrefsDto,
 ) -> Result<(), CommandError> {
     let prefs = DockPrefs {
-        floating: prefs.floating,
-        auto_hide: prefs.auto_hide,
         order: prefs.order,
         position: prefs.x.zip(prefs.y),
     };
@@ -105,12 +103,14 @@ pub fn dock_save(
 pub fn sprouts_disable(
     app: AppHandle,
     state: State<'_, InstallState>,
+    sidecars: State<'_, SidecarState>,
     field: String,
     id: String,
 ) -> Result<(), CommandError> {
     Sprouts::new(state.0.clone())
         .disable(&field, &id)
         .map_err(fail)?;
+    sidecars.stop_in_field(&field, &id);
     sprouts_changed(&app);
     Ok(())
 }
@@ -121,12 +121,18 @@ pub fn sprouts_disable(
 pub async fn sprouts_uninstall(
     app: AppHandle,
     state: State<'_, InstallState>,
+    broker: State<'_, BrokerState>,
+    sidecars: State<'_, SidecarState>,
+    api: State<'_, crate::api_cmd::ApiState>,
     id: String,
 ) -> Result<(), CommandError> {
-    // Nothing stores secrets yet; the keychain store replaces this with the `secrets` API (L2).
+    // First, and waited for: Windows can't delete a program that is running.
+    sidecars.sidecars.stop_sprout(&id).await;
+    // Its secrets go from the keychain with it.
     Sprouts::new(state.0.clone())
-        .uninstall(&id, &NoSecrets)
+        .uninstall(&id, api.api.as_ref())
         .map_err(fail)?;
+    broker.broker.forget_sprout(&id)?;
     lifecycle_cmd::forget(&app, &id);
     sprouts_changed(&app);
     Ok(())

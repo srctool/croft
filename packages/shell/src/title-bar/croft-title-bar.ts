@@ -2,14 +2,15 @@
 // Copyright (C) 2026 Croft contributors
 
 /**
- * The 36 px title bar (H10, H11, H13): field menu, project chips and, on Windows and Linux, the
- * window buttons. On macOS it sits under the overlay title bar, beside the traffic lights; in full
+ * The 36 px title bar (H10, H11, H13): project tabs, then at the right notifications, the field
+ * menu and, on Windows and Linux, the window buttons. On macOS it sits under the overlay title bar, beside the traffic lights; in full
  * screen macOS hides those (they return with the pointer at the top), so the bar takes their space.
  */
 
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import type { CommandError, Core, FieldDto } from "../core.ts";
+import type { Menu } from "../menu.ts";
 import type { Notices } from "../notices.ts";
 import { noProjects, type Projects, type ProjectsState } from "../projects.ts";
 import type { WindowChrome } from "../window-chrome.ts";
@@ -17,6 +18,7 @@ import type { CroftFieldDialog, FieldDialogMode, FieldDialogResult } from "./cro
 import type { CroftFieldMenu, FieldAction } from "./croft-field-menu.ts";
 import type { CroftProjectMenu, ProjectAction } from "./croft-project-menu.ts";
 import { nextProject, type Shortcut, shortcutFor } from "./model.ts";
+import "./croft-app-menu.ts";
 import "./croft-field-dialog.ts";
 import "./croft-field-menu.ts";
 import "./croft-project-chips.ts";
@@ -29,26 +31,32 @@ export class CroftTitleBar extends LitElement {
     :host {
       display: block;
     }
+    /* The bar is the window's frame; the strip along its foot is the content the tab grows from. */
     header {
+      position: relative;
       display: flex;
       align-items: center;
       gap: 10px;
       height: 36px;
-      padding: 0 8px;
+      padding: 0 8px 4px 0; /* the first tab brings its own space */
       box-sizing: border-box;
-      background: var(--camo-color-surface-container-low);
+      background: var(--camo-color-outline-variant);
       color: var(--camo-color-on-surface);
-      border-bottom: 1px solid var(--camo-color-outline-variant);
       user-select: none;
       -webkit-user-select: none;
     }
-    header[data-mac]:not([data-fullscreen]) {
-      padding-left: 80px; /* the traffic lights */
+    header::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      height: 4px;
+      background: var(--camo-color-surface-container-high);
     }
-    .separator {
-      width: 1px;
-      height: 16px;
-      background: var(--camo-color-outline);
+    croft-project-chips {
+      align-self: flex-end;
+    }
+    header[data-mac]:not([data-fullscreen]) {
+      padding-left: 72px; /* the traffic lights */
     }
     .end {
       display: flex;
@@ -64,6 +72,8 @@ export class CroftTitleBar extends LitElement {
   @property({ attribute: false }) projects: Projects = noProjects;
   @property({ attribute: false }) chrome!: WindowChrome;
   @property({ attribute: false }) notices!: Notices;
+  /** The app menu, drawn here on Windows and Linux; the host draws it on macOS. */
+  @property({ attribute: false }) menus: readonly Menu[] = [];
   /** During first start the bar holds nothing but the window's own buttons (ADR-36). */
   @property({ type: Boolean }) bare = false;
   /** The project switcher exists to serve sprouts: it appears once the field has one. */
@@ -125,6 +135,11 @@ export class CroftTitleBar extends LitElement {
       if (path.endsWith(".sprout")) continue;
       await this.project({ kind: "open", path });
     }
+  }
+
+  /** A menu item that is one of the bar's own shortcuts (Projects…, Fields…). */
+  trigger(shortcut: Shortcut): boolean {
+    return this.run(shortcut);
   }
 
   /** Region shortcuts belong to the app; everything else the bar handles is its own. */
@@ -289,36 +304,40 @@ export class CroftTitleBar extends LitElement {
         @drop=${this.dropFolder}
       >
         ${
-          this.bare
+          this.chrome.mac || this.bare
             ? nothing
-            : html`<croft-field-menu
-          data-tauri-drag-region="false"
-          .fields=${this.fields}
-          .current=${this.field}
-          .windowLabel=${this.chrome.label}
-          @croft-field-action=${(e: CustomEvent<FieldAction>) => void this.fieldAction(e.detail)}
-        ></croft-field-menu>
-              ${
-                this.showProjects
-                  ? html`<span class="separator"></span>
-                      <croft-project-chips
-          .projects=${open}
-          .active=${active}
-          .available=${this.projects.available && this.field !== null}
-          @croft-project-activate=${(e: CustomEvent<string>) =>
-            void this.project({ kind: "activate", id: e.detail })}
-          @croft-project-menu=${() => void this.projectMenu.show()}
-          @croft-project-open=${() => void this.project({ kind: "open" })}
-          @croft-project-move=${async (e: CustomEvent<{ id: string; index: number }>) => {
-            await this.projects.move(e.detail.id, e.detail.index);
-            await this.refreshProjects();
-          }}
-        ></croft-project-chips>`
-                  : nothing
-              }`
+            : html`<croft-app-menu .menus=${this.menus}></croft-app-menu>`
+        }
+        ${
+          this.bare || !this.showProjects
+            ? nothing
+            : html`<croft-project-chips
+                .projects=${open}
+                .active=${active}
+                .available=${this.projects.available && this.field !== null}
+                @croft-project-activate=${(e: CustomEvent<string>) =>
+                  void this.project({ kind: "activate", id: e.detail })}
+                @croft-project-menu=${() => void this.projectMenu.show()}
+                @croft-project-open=${() => void this.project({ kind: "open" })}
+                @croft-project-move=${async (e: CustomEvent<{ id: string; index: number }>) => {
+                  await this.projects.move(e.detail.id, e.detail.index);
+                  await this.refreshProjects();
+                }}
+              ></croft-project-chips>`
         }
         <div class="end" data-tauri-drag-region="false">
           <croft-notification-center .notices=${this.notices}></croft-notification-center>
+          ${
+            this.bare
+              ? nothing
+              : html`<croft-field-menu
+                  data-tauri-drag-region="false"
+                  .fields=${this.fields}
+                  .current=${this.field}
+                  .windowLabel=${this.chrome.label}
+                  @croft-field-action=${(e: CustomEvent<FieldAction>) => void this.fieldAction(e.detail)}
+                ></croft-field-menu>`
+          }
           ${this.windowButtons()}
         </div>
       </header>

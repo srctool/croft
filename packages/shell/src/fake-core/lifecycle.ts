@@ -39,7 +39,7 @@ function samples(folder: string, parts: readonly string[]): ViewInfo[] {
 export function createFakeLifecycle(
   sprouts: Record<string, FakeSprout> = {},
   budget = 600,
-  /** The parts a field has on; the part `sync` adds a view at the bottom. */
+  /** The parts a field has on; the part `sync` adds a view at the bottom, `history` one at the side. */
   partsOn: (field: string, sprout: string) => readonly string[] = () => [],
 ): FakeLifecycle {
   interface Entry {
@@ -78,6 +78,8 @@ export function createFakeLifecycle(
         name: name.charAt(0).toUpperCase() + name.slice(1),
         version: "0.2.0",
         file_tree: like.fileTree ?? "show",
+        layouts: [],
+        layout: null,
         views: like.folder
           ? samples(like.folder, partsOn(field, sprout))
           : [
@@ -87,6 +89,16 @@ export function createFakeLifecycle(
                 area: "main",
                 src: `/e2e/fixtures/view.html?sprout=${sprout}${like.hooks === false ? "&hooks=0" : ""}`,
               },
+              ...(partsOn(field, sprout).includes("history")
+                ? [
+                    {
+                      id: "history",
+                      entry: "view.html",
+                      area: "side" as const,
+                      src: "/e2e/fixtures/view.html?sprout=history",
+                    },
+                  ]
+                : []),
               ...(partsOn(field, sprout).includes("sync")
                 ? [
                     {

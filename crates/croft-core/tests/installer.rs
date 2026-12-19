@@ -126,7 +126,7 @@ fn fr1_a_folder_with_a_manifest_installs_in_dev_mode() {
     fs::create_dir_all(folder.join("views")).unwrap();
     fs::write(
         folder.join("sprout.toml"),
-        manifest("acme.mine", "0.1.0", "^0.2", false),
+        manifest("acme.mine", "0.1.0", "^0.3", false),
     )
     .unwrap();
     fs::write(folder.join("views/index.html"), "<!doctype html>").unwrap();
@@ -188,4 +188,139 @@ fn fr21_permissions_are_written_in_plain_words() {
             "Open a terminal, which can run anything you can",
         ]
     );
+}
+
+/// An extension of `extends`. The keys go before the first table. `spec_for` checks the
+/// extension before it looks for a sidecar, so none is needed here.
+fn extension_manifest(id: &str, extends: &str) -> String {
+    manifest(id, "1.0.0", "^0.3", false).replacen(
+        "license = \"MIT\"\n",
+        &format!("license = \"MIT\"\nkind = \"extension\"\nextends = \"{extends}\"\n"),
+        1,
+    )
+}
+
+#[test]
+fn fr_28_an_extension_is_refused_when_no_sprout_provides_its_interface() {
+    let f = fixture();
+    let path = f.file(
+        "flutter.sprout",
+        &Builder::new("acme.flutter", "1.0.0")
+            .manifest(&extension_manifest("acme.flutter", "acme.tend/language@1"))
+            .build(),
+    );
+    let review = inspect(&f.paths, &path).unwrap();
+    assert!(
+        review
+            .warnings
+            .iter()
+            .any(|w| w.contains("`acme.tend/language@1`") && w.contains("Install one first")),
+        "{:?}",
+        review.warnings
+    );
+    let yes = Confirmed {
+        unsigned: true,
+        ..Confirmed::default()
+    };
+    let refused = install(&f.paths, &path, &review.digest, "software", &choice(yes)).unwrap_err();
+    assert!(matches!(refused, InstallerError::NoProvider(_)));
+    assert_eq!(refused.code(), "croft-installer-install-noProvider");
+    assert!(Sprouts::new(f.paths.clone()).list().unwrap().is_empty());
+}
+
+fn install_unsigned(f: &Fixture, name: &str, manifest: &str) -> Result<String, InstallerError> {
+    let path = f.file(
+        name,
+        &Builder::new("acme.x", "1.0.0").manifest(manifest).build(),
+    );
+    let review = inspect(&f.paths, &path).unwrap();
+    let yes = Confirmed {
+        unsigned: true,
+        ..Confirmed::default()
+    };
+    install(&f.paths, &path, &review.digest, "software", &choice(yes))
+}
+
+fn provider_manifest(id: &str, provides: &str) -> String {
+    format!(
+        "{}[interfaces]\nprovides = [\"{provides}\"]\n",
+        manifest(id, "1.0.0", "^0.3", false)
+    )
+}
+
+#[test]
+fn fr_28_a_version_mismatch_names_the_version_needed_and_the_extension_does_not_start() {
+    let f = fixture();
+    let provider = install_unsigned(
+        &f,
+        "tend.sprout",
+        &provider_manifest("acme.tend", "acme.tend/language@1"),
+    )
+    .unwrap();
+    assert_eq!(provider, "acme.tend");
+    let flutter = extension_manifest("acme.flutter", "acme.tend/language@2");
+    let path = f.file(
+        "flutter.sprout",
+        &Builder::new("acme.flutter", "1.0.0")
+            .manifest(&flutter)
+            .build(),
+    );
+    let review = inspect(&f.paths, &path).unwrap();
+    let warning = review
+        .warnings
+        .iter()
+        .find(|w| w.contains("Needs"))
+        .unwrap();
+    assert!(warning.contains("acme.tend/language@2"), "{warning}");
+    assert!(
+        warning.contains("provides acme.tend/language@1"),
+        "{warning}"
+    );
+    // It installs (ADR-48), and then refuses to start.
+    let yes = Confirmed {
+        unsigned: true,
+        ..Confirmed::default()
+    };
+    let id = install(&f.paths, &path, &review.digest, "software", &choice(yes)).unwrap();
+    assert_eq!(id, "acme.flutter");
+    let sprouts = Sprouts::new(f.paths.clone());
+    let started =
+        croft_core::sidecars::spec_for(&sprouts, &f.paths, "software", "acme.flutter", "en");
+    let error = started.unwrap_err();
+    assert!(
+        error.message.contains("acme.tend/language@2"),
+        "{}",
+        error.message
+    );
+}
+
+#[test]
+fn fr_28_an_extension_of_a_version_a_sprout_provides_installs_without_a_warning() {
+    let f = fixture();
+    install_unsigned(
+        &f,
+        "tend.sprout",
+        &provider_manifest("acme.tend", "acme.tend/language@1"),
+    )
+    .unwrap();
+    let path = f.file(
+        "flutter.sprout",
+        &Builder::new("acme.flutter", "1.0.0")
+            .manifest(&extension_manifest("acme.flutter", "acme.tend/language@1"))
+            .build(),
+    );
+    let review = inspect(&f.paths, &path).unwrap();
+    assert!(
+        review
+            .warnings
+            .iter()
+            .all(|w| !w.contains("Needs") && !w.contains("Install one")),
+        "{:?}",
+        review.warnings
+    );
+    let yes = Confirmed {
+        unsigned: true,
+        ..Confirmed::default()
+    };
+    assert!(install(&f.paths, &path, &review.digest, "software", &choice(yes)).is_ok());
 }

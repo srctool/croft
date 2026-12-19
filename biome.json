@@ -4,6 +4,7 @@
     "includes": [
       "packages/**",
       "sprouts/**",
+      "tests/contract/**",
       "*.json",
       "!**/dist",
       "!**/node_modules",

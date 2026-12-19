@@ -44,7 +44,7 @@ impl World {
         fs::write(
             folder.join("sprout.toml"),
             format!(
-                "id = \"{id}\"\nname = \"{name}\"\nversion = \"1.0.0\"\napi = \"^0.2\"\n\
+                "id = \"{id}\"\nname = \"{name}\"\nversion = \"1.0.0\"\napi = \"^0.3\"\n\
                  license = \"Apache-2.0\"\n{extra}"
             ),
         )
@@ -122,7 +122,7 @@ fn fr3_reorder_persists_per_field_and_new_sprouts_go_last() {
 }
 
 #[test]
-fn fr3_mode_auto_hide_and_position_are_kept_with_the_sprouts() {
+fn fr3_order_and_button_position_are_kept_with_the_sprouts() {
     let world = World::new();
     let id = world.sprout("Clock", "", &[]);
     assert_eq!(
@@ -131,8 +131,6 @@ fn fr3_mode_auto_hide_and_position_are_kept_with_the_sprouts() {
     );
 
     let prefs = DockPrefs {
-        floating: true,
-        auto_hide: true,
         order: vec![id.clone()],
         position: Some((0.25, 0.5)),
     };
@@ -150,7 +148,6 @@ fn fr3_mode_auto_hide_and_position_are_kept_with_the_sprouts() {
 fn fr3_a_position_off_the_window_is_brought_back() {
     let world = World::new();
     let prefs = DockPrefs {
-        floating: true,
         position: Some((4.0, -1.0)),
         ..DockPrefs::default()
     };

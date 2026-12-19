@@ -351,7 +351,7 @@ impl Sprouts {
     }
 
     /// The parsed `sprout.toml` of an installed or dev-mode sprout.
-    pub(crate) fn manifest(&self, sprout: &InstalledSprout) -> Result<Value, SproutsError> {
+    pub fn manifest(&self, sprout: &InstalledSprout) -> Result<Value, SproutsError> {
         let path = sprout.dir.join("sprout.toml");
         let text = fs::read_to_string(&path).map_err(io_at(&path))?;
         let (_, parsed) = manifest::validate_toml(&text);
@@ -608,7 +608,12 @@ impl Sprouts {
         self.paths.data().join("dev-sprouts.toml")
     }
 
-    fn dev_folders(&self) -> Result<Vec<(String, PathBuf)>, SproutsError> {
+    /// The dev folders being loaded, by sprout id.
+    ///
+    /// # Errors
+    ///
+    /// When `dev-sprouts.toml` can't be read.
+    pub fn dev_folders(&self) -> Result<Vec<(String, PathBuf)>, SproutsError> {
         let doc = read_doc(&self.dev_file())?;
         Ok(doc
             .get("dev")

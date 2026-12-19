@@ -36,6 +36,15 @@ impl ProjectsState {
         self.projects.lock().map_err(|_| CommandError::state())
     }
 
+    /// Every project open in this window under `field`.
+    pub fn open_in(&self, window: &str, field: &str) -> Result<Vec<Project>, CommandError> {
+        Ok(self
+            .lock()?
+            .view(window, field)
+            .map(|view| view.open)
+            .unwrap_or_default())
+    }
+
     /// A project open in this window, or `None`.
     pub fn open_project(&self, window: &str, id: &str) -> Result<Option<Project>, CommandError> {
         Ok(self.lock()?.get(window, id).ok().cloned())

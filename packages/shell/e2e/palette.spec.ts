@@ -8,8 +8,9 @@ import { expect, type Page, test } from "@playwright/test";
 const palette = (page: Page) => page.locator("camo-command-palette");
 const rows = (page: Page) => palette(page).getByRole("option");
 const input = (page: Page) => palette(page).locator("input");
-const chip = (page: Page, name: string) => page.locator(`camo-chip[label="${name}"]`);
-const fieldButton = (page: Page) => page.locator("croft-field-menu camo-button");
+const chip = (page: Page, name: string) =>
+  page.locator(`croft-project-chips .tab[data-name="${name}"]`);
+const fieldButton = (page: Page) => page.locator("croft-field-menu camo-icon-button");
 
 const open = async (page: Page, typed = "") => {
   await page.goto("/?platform=mac");
@@ -42,12 +43,14 @@ test("FR-10 @ switches project and # switches field", async ({ page }) => {
   await open(page, "@graf");
   await expect(rows(page)).toHaveCount(1);
   await page.keyboard.press("Enter");
-  await expect(chip(page, "graft")).toHaveAttribute("selected", "");
+  await expect(chip(page, "graft")).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Meta+Shift+KeyP");
+  // The palette loads its lists before it opens: typing earlier loses the keys.
+  await expect(input(page)).toBeFocused();
   await page.keyboard.type("#stream");
   await expect(rows(page).first()).toContainText("Streaming");
   await page.keyboard.press("Enter");
-  await expect(fieldButton(page)).toHaveAttribute("text", "Streaming");
+  await expect(fieldButton(page)).toHaveAttribute("label", "Field: Streaming");
 });
 
 test("FR-10 Install and Configure Sprouts opens the Sprouts page", async ({ page }) => {

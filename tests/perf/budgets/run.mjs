@@ -22,6 +22,8 @@ const { values: args } = parseArgs({
     bundle: { type: "string" },
     out: { type: "string", default: "perf-results.jsonl" },
     runs: { type: "string", default: "7" },
+    // A sprout with a view and a Rust sidecar, built for this computer (`build:helper`).
+    sample: { type: "string", default: "sprouts/sample-clock" },
   },
 });
 if (!args.app) {
@@ -39,7 +41,7 @@ const emit = (result) => {
 };
 
 /** Starts the app with a throwaway home; resolves once the shell says it is ready. */
-function launch(extraEnv = {}) {
+function launch(extraEnv = {}, marker = "croft: shell-ready") {
   const home = mkdtempSync(join(tmpdir(), "croft-perf-"));
   const started = performance.now();
   const child = spawn(app, [], {
@@ -50,7 +52,7 @@ function launch(extraEnv = {}) {
     let text = "";
     child.stdout.on("data", (chunk) => {
       text += chunk;
-      if (text.includes("croft: shell-ready")) ok(performance.now() - started);
+      if (text.includes(marker)) ok(performance.now() - started);
     });
     child.on("exit", (code) => fail(new Error(`croft exited early (${code})`)));
     setTimeout(() => fail(new Error("croft didn't become ready in 60 s")), 60_000);
@@ -125,6 +127,7 @@ if (args.bundle) {
 
 // ---- NFR-4: memory with no sprouts ---------------------------------------------------------
 
+let baselineMb;
 {
   const before = webkitPids();
   const run = launch();
@@ -133,6 +136,7 @@ if (args.bundle) {
     // Let the webview finish what it does after the first paint.
     await new Promise((ok) => setTimeout(ok, 5000));
     const { totalMb, processes } = privateMemory(run.child.pid, before);
+    baselineMb = totalMb;
     emit({
       name: "NFR-4 memory with no sprouts",
       unit: "MB",
@@ -147,10 +151,53 @@ if (args.bundle) {
   }
 }
 
-// What this harness can't measure yet, written into the results so a reader sees the gap.
-for (const [name, reason] of [
-  ["NFR-4 each extra live view", "needs a sprout view open in the real webview; no driver in L1"],
-  ["NFR-4 idle Rust sidecar", "Croft runs no sidecar until L2-2"],
-]) {
-  emit({ name, unit: "MB", budget: name.includes("view") ? 50 : 20, notMeasured: reason });
+// ---- NFR-4: an extra live view and an idle sidecar -----------------------------------------
+// The app starts with the sample sprout enabled and focused (`CROFT_SMOKE_SPROUT`, L2-14b) and
+// stays up (`CROFT_SMOKE_HOLD`) once the view's first call has reached the host. The view is the
+// total less the empty app and less the sidecar; the sidecar is its own process, idle between
+// the view's calls.
+
+{
+  const before = webkitPids();
+  const run = launch(
+    {
+      CROFT_SMOKE: "1",
+      CROFT_SMOKE_SPROUT: resolve(args.sample),
+      CROFT_SMOKE_HOLD: "1",
+    },
+    "croft: view-ready",
+  );
+  try {
+    await run.ready;
+    await new Promise((ok) => setTimeout(ok, 5000));
+    const { totalMb, processes } = privateMemory(run.child.pid, before);
+    const sidecar = processes.find((p) => /sample-clock-sidecar/.test(p.name));
+    if (sidecar) {
+      emit({
+        name: "NFR-4 idle Rust sidecar",
+        unit: "MB",
+        budget: 20,
+        value: round(sidecar.mb),
+      });
+    } else {
+      emit({
+        name: "NFR-4 idle Rust sidecar",
+        unit: "MB",
+        budget: 20,
+        notMeasured: "the sample's sidecar wasn't running (run `pnpm --filter ./sprouts/sample-clock build:helper`)",
+        processes,
+      });
+    }
+    emit({
+      name: "NFR-4 each extra live view",
+      unit: "MB",
+      budget: 50,
+      value: round(totalMb - baselineMb - (sidecar?.mb ?? 0)),
+      withView: round(totalMb),
+      baseline: baselineMb,
+      processes,
+    });
+  } finally {
+    run.stop();
+  }
 }

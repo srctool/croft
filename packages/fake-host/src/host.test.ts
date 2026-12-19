@@ -138,7 +138,7 @@ test("FR-40 fs is scoped to the project and refuses traversal", async () => {
   );
   assert.equal(
     await code(host.call(view, "fs.read", { uri: `${root}../x` })),
-    ErrorCode.InvalidParams,
+    ErrorCode.PermissionDenied,
   );
   assert.equal(
     await code(host.call(view, "fs.read", { uri: "/etc/passwd" })),
@@ -207,7 +207,7 @@ test("US-7 the host sends initialize then initialized to each half, as it would 
   assert.deepEqual(await host.start("sidecar"), { capabilities: { notes: true } });
   assert.equal(side.requested[0]?.method, "initialize");
   assert.deepEqual(side.requested[0]?.params, {
-    apiVersion: "0.2.0",
+    apiVersion: "0.3.0",
     sprout: { id: "srctool.sample", version: "0.1.0" },
     field: { id: "software" },
     device: { id: "local" },
@@ -295,6 +295,18 @@ test("FR-40 binary seed files read back byte for byte, and fs.streamUrl serves t
     url: string;
   };
   assert.match(url, /^blob:/);
+});
+
+test("FR-49 streamUrls: false makes fs.streamUrl answer -32004 as the real host does on Linux", async () => {
+  const host = new FakeHost({
+    manifest: manifest(["fs.read"]),
+    binaryFiles: { "img/pixel.png": "iVBORwD/" },
+    streamUrls: false,
+  });
+  await assert.rejects(
+    host.call(view, "fs.streamUrl", { uri: `${root}img/pixel.png` }),
+    (error: { code?: number }) => error.code === -32004,
+  );
 });
 
 test("FR-40 streams: open, write base64 chunks, close, and the host keeps the bytes", async () => {
@@ -449,23 +461,44 @@ test("FR-40 fs.reveal needs fs.read and records the file", async () => {
   );
 });
 
-test("FR-40 streams.url serves a closed stream and refuses an open one", async () => {
+test("FR-49 streams.read pulls a sidecar's bytes in pieces and says when it is done", async () => {
   const host = withManifest([]);
   const { streamId } = (await host.call(sidecar, "streams.open", { kind: "thumbnail" })) as {
     streamId: string;
   };
   await host.call(sidecar, "streams.write", { streamId, data: "AAEC" });
-  assert.equal(await code(host.call(view, "streams.url", { streamId })), ErrorCode.Conflict);
+  assert.deepEqual(await host.call(view, "streams.read", { streamId, maxBytes: 2 }), {
+    data: "AAE=",
+    done: false,
+  });
+  // Still open: the rest is there, but the sidecar may write more.
+  assert.deepEqual(await host.call(view, "streams.read", { streamId }), {
+    data: "Ag==",
+    done: false,
+  });
   await host.call(sidecar, "streams.close", { streamId });
-  const { url } = (await host.call(view, "streams.url", { streamId })) as { url: string };
-  assert.deepEqual(
-    new Uint8Array(await (await fetch(url)).arrayBuffer()),
-    new Uint8Array([0, 1, 2]),
-  );
+  assert.deepEqual(await host.call(view, "streams.read", { streamId }), { data: "", done: true });
   assert.equal(
-    await code(host.call(view, "streams.url", { streamId: "nope" })),
+    await code(host.call(view, "streams.read", { streamId: "nope" })),
     ErrorCode.InvalidParams,
   );
+});
+
+test("FR-49 a stream opened on a file is read from the offset", async () => {
+  const host = new FakeHost({
+    manifest: manifest(["fs.read"]),
+    binaryFiles: { "clip.bin": "AAECAwQF" },
+  });
+  const { streamId } = (await host.call(view, "streams.open", {
+    kind: "video",
+    uri: `${root}clip.bin`,
+    offset: 2,
+  })) as { streamId: string };
+  assert.deepEqual(await host.call(view, "streams.read", { streamId }), {
+    data: "AgMEBQ==",
+    done: true,
+  });
+  assert.equal(await host.call(view, "streams.close", { streamId }), null);
 });
 
 test("FR-40 ui.setFullScreen records the state and tells the view, for views only", async () => {
@@ -604,6 +637,51 @@ test("FR-46 workbench layouts: setLayout switches among the manifest's, current 
   );
   assert.equal(
     await code(withManifest([]).call(view, "workbench.current", {})),
+    ErrorCode.NotAvailable,
+  );
+});
+
+test("FR-4 workbench.setSide opens and closes the sprout's own side area", async () => {
+  const host = withManifest([], {
+    views: [
+      { id: "main", entry: "views/index.html" },
+      { id: "folders", entry: "views/folders.html", area: "side" },
+    ],
+  });
+  assert.deepEqual(await host.call(view, "workbench.setSide", { open: false }), { open: false });
+  assert.deepEqual(await host.call(view, "workbench.setSide", { open: true }), { open: true });
+  assert.deepEqual(host.sideChanges, [false, true]);
+  assert.equal(
+    await code(host.call(view, "workbench.setSide", { open: "no" })),
+    ErrorCode.InvalidParams,
+  );
+  // A sprout with no view in the side area has nothing to open.
+  assert.equal(
+    await code(withManifest([]).call(view, "workbench.setSide", { open: true })),
+    ErrorCode.NotAvailable,
+  );
+});
+
+test("FR-4 workbench.side reports the side area's width and every change reaches the views", async () => {
+  const host = withManifest([], {
+    views: [
+      { id: "main", entry: "views/index.html" },
+      { id: "folders", entry: "views/folders.html", area: "side" },
+    ],
+  });
+  const { endpoint, notified } = recorder();
+  host.attach("view", endpoint);
+  assert.deepEqual(await host.call(view, "workbench.side", {}), { open: true, width: 240 });
+  host.resizeSide(320);
+  await host.call(view, "workbench.setSide", { open: false });
+  // A closed area keeps the width it gets back.
+  assert.deepEqual(await host.call(view, "workbench.side", {}), { open: false, width: 320 });
+  assert.deepEqual(notified, [
+    { method: "workbench.sideChanged", params: { open: true, width: 320 } },
+    { method: "workbench.sideChanged", params: { open: false, width: 320 } },
+  ]);
+  assert.equal(
+    await code(withManifest([]).call(view, "workbench.side", {})),
     ErrorCode.NotAvailable,
   );
 });

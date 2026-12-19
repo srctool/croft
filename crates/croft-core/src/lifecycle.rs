@@ -44,6 +44,15 @@ pub struct View {
     pub area: Area,
 }
 
+/// A named arrangement of a sprout's views (ADR-68): which view is in which area.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Layout {
+    pub id: String,
+    pub title: String,
+    /// The views the layout shows and where; a view that isn't listed is hidden.
+    pub views: Vec<(Area, String)>,
+}
+
 /// What to show when a sprout is focused, from its manifest and the parts that are on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Workbench {
@@ -56,6 +65,8 @@ pub struct Workbench {
     pub expected_mb: u32,
     pub file_tree: FileTree,
     pub views: Vec<View>,
+    /// `contributes.workbench.layouts` of the parts that are on; the first is the default.
+    pub layouts: Vec<Layout>,
 }
 
 /// `"80MB"`, `"1.5 GB"` or `"500KB"` in whole megabytes, rounded up.
@@ -173,7 +184,35 @@ pub fn workbench(sprouts: &Sprouts, field: &str, id: &str) -> Result<Workbench, 
             _ => FileTree::Show,
         },
         views,
+        layouts: layouts(&manifest, &on),
     })
+}
+
+/// The layouts of the parts that are on, in the order the manifest lists them. An entry that
+/// doesn't read as `area:view` is skipped.
+fn layouts(manifest: &Value, on: &[String]) -> Vec<Layout> {
+    manifest
+        .pointer("/contributes/workbench/layouts")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|layout| text(layout, "part").is_some_and(|part| on.iter().any(|p| p == part)))
+        .filter_map(|layout| {
+            Some(Layout {
+                id: text(layout, "id")?.to_owned(),
+                title: text(layout, "title")?.to_owned(),
+                views: layout
+                    .get("views")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .filter_map(|entry| entry.split_once(':'))
+                    .filter_map(|(area, view)| Some((area_named(area)?, view.to_owned())))
+                    .collect(),
+            })
+        })
+        .collect()
 }
 
 /// One sprout's views in one window. A sprout whose state follows the project has one per

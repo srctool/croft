@@ -82,7 +82,7 @@ Croft can't restyle what's inside a sprout's iframe, so **a sprout's look is its
 | **A third-party sprout on another stack** | only if it chooses: it can read the same `--camo-*` variables, or load `@srctool/sprout/base.css` (body, text, inputs, buttons, scrollbars mapped to the variables) |
 | **A sprout with its own brand** | it doesn't; that's allowed |
 
-**What always looks like Croft**, whatever the sprout: the title bar, field menu, project chips, dock (with the sprout's own icon), file tree, installer, permission prompts, notifications and dialogs the sprout asks the host to show (`ui` API). So the window stays one product even when a sprout's content area has its own style.
+**What always looks like Croft**, whatever the sprout: the title bar, field menu, project tabs, dock (with the sprout's own icon), file tree, installer, permission prompts, notifications and dialogs the sprout asks the host to show (`ui` API). So the window stays one product even when a sprout's content area has its own style.
 
 ### Extensions
 

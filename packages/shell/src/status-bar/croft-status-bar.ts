@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Croft contributors
 
-/** The 22 px status bar (FR-8). */
+/** The status bar (FR-8): a flat strip in the tab row's colour under the panels, shown or hidden in Settings › General. */
 
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { dueJobs, emptyStatus, type Job, memoryLabel, type StatusData } from "./model.ts";
+import { dueJobs, emptyStatus, type Job, type StatusData } from "./model.ts";
 
 @customElement("croft-status-bar")
 export class CroftStatusBar extends LitElement {
@@ -13,19 +13,19 @@ export class CroftStatusBar extends LitElement {
     :host {
       display: block;
     }
+    /* The window's frame again, like the strip the project tabs sit on: no panel of its own. */
     footer {
       display: flex;
       align-items: center;
       gap: 16px;
-      height: 22px;
+      height: 24px;
       padding: 0 12px;
       box-sizing: border-box;
       font-size: 11px;
       white-space: nowrap;
       overflow: hidden;
-      background: var(--camo-color-surface-container-low);
-      color: var(--camo-color-on-surface-variant);
-      border-top: 1px solid var(--camo-color-outline-variant);
+      background: var(--camo-color-outline-variant);
+      color: var(--camo-color-on-surface);
     }
     .host {
       display: flex;
@@ -42,15 +42,24 @@ export class CroftStatusBar extends LitElement {
       width: 80px;
     }
     button {
+      display: inline-grid;
+      place-items: center;
       border: 0;
       padding: 0 4px;
       font: inherit;
       color: inherit;
       background: transparent;
+      border-radius: 4px;
       cursor: pointer;
+    }
+    button:hover {
+      background: color-mix(in srgb, var(--camo-color-on-surface) 8%, transparent);
     }
     button:focus-visible {
       outline: 2px solid var(--camo-color-primary);
+    }
+    button camo-icon {
+      --camo-icon-size: 14px;
     }
   `;
 
@@ -80,16 +89,6 @@ export class CroftStatusBar extends LitElement {
     if (wait !== null) this.timer = setTimeout(() => this.refresh(), wait);
   }
 
-  private openMemory(): void {
-    this.dispatchEvent(
-      new CustomEvent("croft-open-settings", {
-        detail: "memory",
-        bubbles: true,
-        composed: true,
-      }),
-    );
-  }
-
   override render() {
     const { items, restarting } = this.status;
     return html`<footer data-region="status-bar" tabindex="-1" aria-label="Status bar">
@@ -100,12 +99,34 @@ export class CroftStatusBar extends LitElement {
           (job) => html`<span class="job">
             ${job.title}
             <camo-progress-bar label=${job.title} .progress=${job.fraction ?? null}></camo-progress-bar>
+            ${
+              job.cancellable
+                ? html`<button
+                    type="button"
+                    aria-label=${`Cancel ${job.title}`}
+                    title="Cancel"
+                    @click=${() =>
+                      this.dispatchEvent(
+                        new CustomEvent("croft-cancel-job", {
+                          detail: job.id,
+                          bubbles: true,
+                          composed: true,
+                        }),
+                      )}
+                  >
+                    <camo-icon name="close"></camo-icon>
+                  </button>`
+                : nothing
+            }
           </span>`,
         )}
-        <button type="button" title="Open Settings › Memory" @click=${this.openMemory}>
-          ${memoryLabel(this.status)}
-        </button>
       </div>
     </footer>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "croft-status-bar": CroftStatusBar;
   }
 }

@@ -45,6 +45,29 @@ export const commands = {
 	/**  The file tree's share of the window's width, or `None` until the user has resized it. */
 	layoutSideSize: (options?: InvokeOptions) => __TAURI_INVOKE<number | null>("layout_side_size", undefined, options),
 	layoutSetSideSize: (size: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_side_size", { size }, options),
+	/**  The agents the field knows, the tools they could use and what they did. */
+	agentsPage: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<AgentsPage>("agents_page", { field }, options),
+	/**  Allows, blocks or forgets an agent in a field. */
+	agentsSet: (field: string, agent: string, state: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("agents_set", { field, agent, state }, options),
+	/**  Lets an agent's `act` tools run without asking, or asks again. */
+	agentsSetAct: (field: string, agent: string, on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("agents_set_act", { field, agent, on }, options),
+	/**  Offers a tool to agents in the field, or stops offering it. */
+	agentsSetTool: (field: string, tool: string, on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("agents_set_tool", { field, tool, on }, options),
+	/**  Disconnects every agent. */
+	agentsStop: (options?: InvokeOptions) => __TAURI_INVOKE<void>("agents_stop", undefined, options),
+	/**  The rail and what shows beside the focused sprout. */
+	companionsView: (field: string, project: string | null, focused: string | null, options?: InvokeOptions) => __TAURI_INVOKE<CompanionsDto_Serialize>("companions_view", { field, project, focused }, options),
+	/**  Opens, closes or adjusts the companion area, and answers with what shows now. */
+	companionsChange: (field: string, project: string | null, focused: string | null, change: CompanionChange, options?: InvokeOptions) => __TAURI_INVOKE<CompanionsDto_Serialize>("companions_change", { field, project, focused, change }, options),
+	/**  The integrations available in the field, for Settings › Integrations. */
+	integrationsList: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<IntegrationDto[]>("integrations_list", { field }, options),
+	/**  Turns one integration on or off in the field. */
+	integrationsSet: (field: string, provider: string, partner: string, on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("integrations_set", { field, provider, partner, on }, options),
+	/**  Whether the status bar is shown; it is until the user turns it off. */
+	layoutStatusBar: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("layout_status_bar", undefined, options),
+	layoutSetStatusBar: (shown: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_status_bar", { shown }, options),
+	layoutStageSizes: (options?: InvokeOptions) => __TAURI_INVOKE<StageSizes_Serialize>("layout_stage_sizes", undefined, options),
+	layoutSetStageSize: (area: StageArea, size: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_stage_size", { area, size }, options),
 	notificationsList: (options?: InvokeOptions) => __TAURI_INVOKE<NoticeDto_Serialize[]>("notifications_list", undefined, options),
 	/**  A notice from Croft's own shell. Sprouts post through the `ui` API, behind the broker (L2). */
 	notificationsPost: (level: LevelDto, title: string | null, message: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("notifications_post", { level, title, message }, options),
@@ -54,6 +77,23 @@ export const commands = {
 	/**  Every file of the project, for the palette. Async: walking a big folder takes a moment. */
 	projectsFiles: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("projects_files", { id }, options),
 	commandsList: (options?: InvokeOptions) => __TAURI_INVOKE<CommandDto[]>("commands_list", undefined, options),
+	/**  The menu for the field and the focused sprout. On macOS it also becomes the menu bar. */
+	menuSync: (field: string, sprout: string | null, hasProject: boolean, options?: InvokeOptions) => __TAURI_INVOKE<MenuDto_Serialize[]>("menu_sync", { field, sprout, hasProject }, options),
+	/**
+	 *  An item was chosen. A sprout's switcher item or command is delivered to the sprout; anything
+	 *  else is Croft's own, and the shell runs it.
+	 */
+	menuRun: (field: string, id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("menu_run", { field, id }, options),
+	keymapPage: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<KeymapPageDto_Serialize>("keymap_page", { field }, options),
+	keymapCheck: (field: string, command: string, key: string, scope: string | null, options?: InvokeOptions) => __TAURI_INVOKE<KeyCheckDto_Serialize>("keymap_check", { field, command, key, scope }, options),
+	keymapBind: (field: string, command: string, key: string, scope: string | null, replace: boolean, options?: InvokeOptions) => __TAURI_INVOKE<KeymapPageDto_Serialize>("keymap_bind", { field, command, key, scope, replace }, options),
+	keymapUnbind: (field: string, command: string, key: string, options?: InvokeOptions) => __TAURI_INVOKE<KeymapPageDto_Serialize>("keymap_unbind", { field, command, key }, options),
+	/**
+	 *  Back to the preset for one command (`command`), one sprout's commands (`sprout`, by the id
+	 *  prefix its commands share), or the whole field (neither).
+	 */
+	keymapReset: (field: string, command: string | null, sprout: string | null, options?: InvokeOptions) => __TAURI_INVOKE<KeymapPageDto_Serialize>("keymap_reset", { field, command, sprout }, options),
+	keymapSetPreset: (field: string, preset: string, options?: InvokeOptions) => __TAURI_INVOKE<KeymapPageDto_Serialize>("keymap_set_preset", { field, preset }, options),
 	/**  Async: walking the folders takes a moment. */
 	storageReport: (options?: InvokeOptions) => __TAURI_INVOKE<StorageDto_Serialize>("storage_report", undefined, options),
 	storageClearCache: (sprout: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("storage_clear_cache", { sprout }, options),
@@ -68,6 +108,11 @@ export const commands = {
 	installCommit: (field: string, path: string, digest: string, choice: ChoiceDto, options?: InvokeOptions) => __TAURI_INVOKE<null>("install_commit", { field, path, digest, choice }, options),
 	/**  "Browse…": the OS's file picker for `.sprout` files. Empty when cancelled. */
 	installPick: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("install_pick", undefined, options),
+	/**
+	 *  "Dev folder…": the OS's folder picker for a sprout being written (dev mode). Empty when
+	 *  cancelled.
+	 */
+	installPickFolder: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("install_pick_folder", undefined, options),
 	/**  The sprouts on in a field. */
 	sproutsInField: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<InstalledDto[]>("sprouts_in_field", { field }, options),
 	/**  Reads a `.croft-field` file for review; nothing is fetched or written. */
@@ -101,15 +146,112 @@ export const commands = {
 	sproutsSetParts: (field: string, id: string, parts: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("sprouts_set_parts", { field, id, parts }, options),
 	/**  Async: it reads and writes files. */
 	sproutCall: (field: string, project: string | null, sprout: string, method: string, params: string, options?: InvokeOptions) => __TAURI_INVOKE<CallReplyDto_Serialize>("sprout_call", { field, project, sprout, method, params }, options),
+	/**  The jobs sprouts run now, for the status bar. */
+	jobsRunning: (options?: InvokeOptions) => __TAURI_INVOKE<JobDto_Serialize[]>("jobs_running", undefined, options),
+	/**  The user cancelled a job: its sprout is told and ends it. */
+	jobsCancel: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("jobs_cancel", { token }, options),
+	/**  Every sidecar that has run in this session. */
+	sidecarsState: (options?: InvokeOptions) => __TAURI_INVOKE<SidecarStatusDto_Serialize[]>("sidecars_state", undefined, options),
+	/**  Restart (recovery panel): also turns a sidecar back on after Turn off. */
+	sidecarRestart: (field: string, sprout: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("sidecar_restart", { field, sprout }, options),
+	/**
+	 *  Turn off (recovery panel): the sidecar stops and its sprout's calls to it are refused until
+	 *  Restart.
+	 */
+	sidecarTurnOff: (field: string, sprout: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("sidecar_turn_off", { field, sprout }, options),
+	/**  Show log (recovery panel): reveals the sidecar's log file in the file manager. */
+	sidecarShowLog: (field: string, sprout: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("sidecar_show_log", { field, sprout }, options),
+	permissionsAnswer: (id: number, answer: AnswerDto, options?: InvokeOptions) => __TAURI_INVOKE<null>("permissions_answer", { id, answer }, options),
+	/**  The shell's answer: whether the sprout took the resource. */
+	openersHandled: (id: number, handled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("openers_handled", { id, handled }, options),
+	/**  The shell's answer to a [`UiAsked`]; `null` is a dismissal (or, for `fullScreen`, a no). */
+	uiAnswer: (id: number, answer: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("ui_answer", { id, answer }, options),
+	/**  The user left full screen with Esc: the sprout is told. */
+	uiExitFullScreen: (window: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("ui_exit_full_screen", { window }, options),
+	/**  Async: it reads every sprout of the field. */
+	permissionsPage: (field: string, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<PermissionsDto_Serialize>("permissions_page", { field, project }, options),
+	/**  The user trusts, or stops trusting, a folder that is open in this window. */
+	permissionsTrust: (project: string, trusted: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("permissions_trust", { project, trusted }, options),
+	permissionsRevoke: (sprout: string, project: string, what: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("permissions_revoke", { sprout, project, what }, options),
 };
 
 /** Events */
 export const events = {
+	apiNotice: makeEvent<ApiNotice_Serialize, ApiNotice_Deserialize>("api-notice"),
+	fullScreenChanged: makeEvent<FullScreenChanged, FullScreenChanged>("full-screen-changed"),
+	handoffAsked: makeEvent<HandoffAsked, HandoffAsked>("handoff-asked"),
+	jobsChanged: makeEvent<JobsChanged, JobsChanged>("jobs-changed"),
+	keymapChanged: makeEvent<KeymapChanged, KeymapChanged>("keymap-changed"),
+	menuAction: makeEvent<MenuAction, MenuAction>("menu-action"),
 	notificationsChanged: makeEvent<NotificationsChanged_Serialize, NotificationsChanged_Deserialize>("notifications-changed"),
+	permissionAsked: makeEvent<PermissionAsked_Serialize, PermissionAsked_Deserialize>("permission-asked"),
+	sidecarChanged: makeEvent<SidecarChanged_Serialize, SidecarChanged_Deserialize>("sidecar-changed"),
+	sidecarEvent: makeEvent<SidecarEvent, SidecarEvent>("sidecar-event"),
+	sproutDevChanged: makeEvent<SproutDevChanged, SproutDevChanged>("sprout-dev-changed"),
 	sproutsChanged: makeEvent<SproutsChanged, SproutsChanged>("sprouts-changed"),
+	uiAsked: makeEvent<UiAsked, UiAsked>("ui-asked"),
+	uiShown: makeEvent<UiShown, UiShown>("ui-shown"),
 };
 
 /* Types */
+export type ActivityDto = {
+	time: number | null,
+	agent: string,
+	tool: string,
+	result: string,
+};
+
+export type AgentDto = {
+	name: string,
+	/**  `pending`, `allowed` or `blocked`. */
+	state: string,
+	/**  Its `act` tools run without asking. */
+	act: boolean,
+};
+
+export type AgentsPage = {
+	agents: AgentDto[],
+	tools: ToolDto[],
+	/**  Newest first. */
+	activity: ActivityDto[],
+	/**  The line to give an agent to run. */
+	command: string,
+};
+
+export type AllowedDto = {
+	id: string,
+	name: string,
+	permissions: string[],
+	grants: GrantDto[],
+};
+
+export type AnswerDto = "once" | "session" | "always" | "no";
+
+/**  A notification for a sprout's views (`events.event`, `settings.changed`, `jobs.cancel`). */
+export type ApiNotice = ApiNotice_Serialize | ApiNotice_Deserialize;
+
+/**  A notification for a sprout's views (`events.event`, `settings.changed`, `jobs.cancel`). */
+export type ApiNotice_Deserialize = {
+	field: string,
+	sprout: string,
+	method: string,
+	/**  The params as JSON text. */
+	params: string,
+	/**  The sprout that published it, for an event: its own views already have it. */
+	from?: string | null,
+};
+
+/**  A notification for a sprout's views (`events.event`, `settings.changed`, `jobs.cancel`). */
+export type ApiNotice_Serialize = {
+	field: string,
+	sprout: string,
+	method: string,
+	/**  The params as JSON text. */
+	params: string,
+	/**  The sprout that published it, for an event: its own views already have it. */
+	from: string | null,
+};
+
 /**  What the shell may ask about the app itself. */
 export type AppInfo = {
 	name: string,
@@ -159,6 +301,67 @@ export type CommandError = {
 	message: string,
 };
 
+/**  What changed in the companion area, from the shell. */
+export type CompanionChange = 
+/**  The rail icon (or its key) was used. */
+{ kind: "toggle"; key: string } | { kind: "keep_open"; on: boolean } | 
+/**  `docked` or `collapsed`. */
+{ kind: "mode"; mode: string } | { kind: "width"; width: number };
+
+export type CompanionDto = {
+	/**  `sprout/id`. */
+	key: string,
+	sprout: string,
+	sprout_name: string,
+	version: string,
+	title: string,
+	entry: string,
+};
+
+export type CompanionsDto = CompanionsDto_Serialize | CompanionsDto_Deserialize;
+
+export type CompanionsDto_Deserialize = {
+	/**  One rail icon each, in the order the sprouts are listed. */
+	rail: CompanionDto[],
+	/**  The one that shows beside the focused sprout now. */
+	shown?: string | null,
+	keep_open: boolean,
+	/**  `docked` or `collapsed`. */
+	mode: string,
+	width?: number | null,
+	/**  The last one used, for the toggle key. */
+	last?: string | null,
+};
+
+export type CompanionsDto_Serialize = {
+	/**  One rail icon each, in the order the sprouts are listed. */
+	rail: CompanionDto[],
+	/**  The one that shows beside the focused sprout now. */
+	shown: string | null,
+	keep_open: boolean,
+	/**  `docked` or `collapsed`. */
+	mode: string,
+	width: number | null,
+	/**  The last one used, for the toggle key. */
+	last: string | null,
+};
+
+export type ConflictDto = ConflictDto_Serialize | ConflictDto_Deserialize;
+
+export type ConflictDto_Deserialize = {
+	command: string,
+	title: string,
+	source: string,
+	when?: string | null,
+};
+
+export type ConflictDto_Serialize = {
+	command: string,
+	title: string,
+	source: string,
+	when: string | null,
+};
+
 export type DockDto = DockDto_Serialize | DockDto_Deserialize;
 
 export type DockDto_Deserialize = {
@@ -192,19 +395,15 @@ export type DockItemDto_Serialize = {
 export type DockPrefsDto = DockPrefsDto_Serialize | DockPrefsDto_Deserialize;
 
 export type DockPrefsDto_Deserialize = {
-	floating: boolean,
-	auto_hide: boolean,
 	order: string[],
-	/**  The floating bar's place as fractions of the window; `null` until it was moved. */
+	/**  The button's place as fractions of the window; `null` until it was moved. */
 	x?: number | null,
 	y?: number | null,
 };
 
 export type DockPrefsDto_Serialize = {
-	floating: boolean,
-	auto_hide: boolean,
 	order: string[],
-	/**  The floating bar's place as fractions of the window; `null` until it was moved. */
+	/**  The button's place as fractions of the window; `null` until it was moved. */
 	x: number | null,
 	y: number | null,
 };
@@ -281,6 +480,32 @@ export type FieldUsageDto = {
 	bytes: number | null,
 };
 
+/**  Full screen began or ended for a window; the shell shows or hides the hint. */
+export type FullScreenChanged = {
+	window: string,
+	on: boolean,
+};
+
+export type GrantDto = {
+	sprout: string,
+	project: string,
+	/**  What `permissions_revoke` takes back. */
+	what: string,
+	words: string,
+	/**  Given in the project on screen. */
+	here: boolean,
+};
+
+/**  The shell of `window` shows `sprout` and hands it the resource (`openers.handle`). */
+export type HandoffAsked = {
+	window: string,
+	id: number,
+	field: string,
+	sprout: string,
+	/**  The `openers.handle` params as JSON text. */
+	params: string,
+};
+
 export type InstalledDto = {
 	id: string,
 	name: string,
@@ -307,6 +532,133 @@ export type InstanceDto_Serialize = {
 	project: string | null,
 };
 
+export type IntegrationDto = {
+	provider: string,
+	provider_name: string,
+	partner: string,
+	partner_name: string,
+	interface: string,
+	on: boolean,
+};
+
+export type JobDto = JobDto_Serialize | JobDto_Deserialize;
+
+export type JobDto_Deserialize = {
+	token: string,
+	sprout: string,
+	title: string,
+	cancellable: boolean,
+	/**  0 to 1; `null` when the length is unknown. */
+	fraction?: number | null,
+};
+
+export type JobDto_Serialize = {
+	token: string,
+	sprout: string,
+	title: string,
+	cancellable: boolean,
+	/**  0 to 1; `null` when the length is unknown. */
+	fraction: number | null,
+};
+
+/**  A job started, moved or ended: read `jobs_running` again. */
+export type JobsChanged = null;
+
+/**  What recording a key would collide with, before it is set. */
+export type KeyCheckDto = KeyCheckDto_Serialize | KeyCheckDto_Deserialize;
+
+/**  What recording a key would collide with, before it is set. */
+export type KeyCheckDto_Deserialize = {
+	/**  The key as it is kept. */
+	key: string,
+	reserved: boolean,
+	conflicts: ConflictDto_Deserialize[],
+};
+
+/**  What recording a key would collide with, before it is set. */
+export type KeyCheckDto_Serialize = {
+	/**  The key as it is kept. */
+	key: string,
+	reserved: boolean,
+	conflicts: ConflictDto_Serialize[],
+};
+
+export type KeyDto = KeyDto_Serialize | KeyDto_Deserialize;
+
+export type KeyDto_Deserialize = {
+	key: string,
+	/**  `anywhere`, `sprout` or `when`. */
+	scope: string,
+	/**  The user set it. */
+	changed: boolean,
+	conflicts: ConflictDto_Deserialize[],
+};
+
+export type KeyDto_Serialize = {
+	key: string,
+	/**  `anywhere`, `sprout` or `when`. */
+	scope: string,
+	/**  The user set it. */
+	changed: boolean,
+	conflicts: ConflictDto_Serialize[],
+};
+
+/**  A sprout reported switcher items, or the keymap changed: read the page again. */
+export type KeymapChanged = {
+	field: string,
+};
+
+export type KeymapPageDto = KeymapPageDto_Serialize | KeymapPageDto_Deserialize;
+
+export type KeymapPageDto_Deserialize = {
+	preset: string,
+	presets: string[],
+	rows: KeymapRowDto_Deserialize[],
+};
+
+export type KeymapPageDto_Serialize = {
+	preset: string,
+	presets: string[],
+	rows: KeymapRowDto_Serialize[],
+};
+
+export type KeymapRowDto = KeymapRowDto_Serialize | KeymapRowDto_Deserialize;
+
+export type KeymapRowDto_Deserialize = {
+	id: string,
+	title: string,
+	/**  `Croft` or a sprout's name. */
+	source: string,
+	sprout?: string | null,
+	when?: string | null,
+	/**  Where it works until the user widens it. */
+	scope: string,
+	keys: KeyDto_Deserialize[],
+	/**  A key is kept for something that isn't there now. */
+	missing: boolean,
+};
+
+export type KeymapRowDto_Serialize = {
+	id: string,
+	title: string,
+	/**  `Croft` or a sprout's name. */
+	source: string,
+	sprout: string | null,
+	when: string | null,
+	/**  Where it works until the user widens it. */
+	scope: string,
+	keys: KeyDto_Serialize[],
+	/**  A key is kept for something that isn't there now. */
+	missing: boolean,
+};
+
+export type LayoutDto = {
+	id: string,
+	title: string,
+	/**  `area:view` entries, such as `side:folders`. */
+	views: string[],
+};
+
 export type LevelDto = "info" | "success" | "warning" | "error";
 
 export type LookDto = {
@@ -326,6 +678,51 @@ export type MemoryDto = {
 	children_mb: number,
 	includes_webview: boolean,
 	budget_mb: number,
+};
+
+/**  The user chose a menu item that is Croft's own: the shell runs the command. */
+export type MenuAction = {
+	id: string,
+};
+
+export type MenuDto = MenuDto_Serialize | MenuDto_Deserialize;
+
+export type MenuDto_Deserialize = {
+	id: string,
+	title: string,
+	items: MenuItemDto_Deserialize[],
+};
+
+export type MenuDto_Serialize = {
+	id: string,
+	title: string,
+	items: MenuItemDto_Serialize[],
+};
+
+export type MenuItemDto = MenuItemDto_Serialize | MenuItemDto_Deserialize;
+
+export type MenuItemDto_Deserialize = {
+	/**  `command`, `separator` or `submenu`. */
+	kind: string,
+	id?: string | null,
+	title: string,
+	/**  The key as the keymap writes it (`mod+alt+p`). */
+	key?: string | null,
+	enabled: boolean,
+	checked?: boolean | null,
+	items: MenuItemDto_Deserialize[],
+};
+
+export type MenuItemDto_Serialize = {
+	/**  `command`, `separator` or `submenu`. */
+	kind: string,
+	id: string | null,
+	title: string,
+	/**  The key as the keymap writes it (`mod+alt+p`). */
+	key: string | null,
+	enabled: boolean,
+	checked: boolean | null,
+	items: MenuItemDto_Serialize[],
 };
 
 export type NoticeDto = NoticeDto_Serialize | NoticeDto_Deserialize;
@@ -382,6 +779,10 @@ export type OpeningDto_Deserialize = {
 	/**  `show`, `hide` or `replace`. */
 	file_tree: string,
 	views: ViewDto[],
+	/**  The layouts the manifest declares (ADR-68); none for a sprout with a fixed workbench. */
+	layouts: LayoutDto[],
+	/**  The layout to show first: the one chosen in this project, else the first declared. */
+	layout?: string | null,
 	/**  `new`, `live` or `frozen`. */
 	was: string,
 	/**  What `saveState` returned last time, as JSON. */
@@ -395,10 +796,53 @@ export type OpeningDto_Serialize = {
 	/**  `show`, `hide` or `replace`. */
 	file_tree: string,
 	views: ViewDto[],
+	/**  The layouts the manifest declares (ADR-68); none for a sprout with a fixed workbench. */
+	layouts: LayoutDto[],
+	/**  The layout to show first: the one chosen in this project, else the first declared. */
+	layout: string | null,
 	/**  `new`, `live` or `frozen`. */
 	was: string,
 	/**  What `saveState` returned last time, as JSON. */
 	state: string | null,
+};
+
+/**  A question for the window labelled `window` (H18). */
+export type PermissionAsked = PermissionAsked_Serialize | PermissionAsked_Deserialize;
+
+/**  A question for the window labelled `window` (H18). */
+export type PermissionAsked_Deserialize = {
+	window: string,
+	id: number,
+	/**  The sprout's name. */
+	sprout: string,
+	permission: string,
+	subject?: string | null,
+	once_only: boolean,
+};
+
+/**  A question for the window labelled `window` (H18). */
+export type PermissionAsked_Serialize = {
+	window: string,
+	id: number,
+	/**  The sprout's name. */
+	sprout: string,
+	permission: string,
+	subject: string | null,
+	once_only: boolean,
+};
+
+export type PermissionsDto = PermissionsDto_Serialize | PermissionsDto_Deserialize;
+
+export type PermissionsDto_Deserialize = {
+	/**  Whether the project on screen is trusted; `null` without one. */
+	trusted?: boolean | null,
+	sprouts: AllowedDto[],
+};
+
+export type PermissionsDto_Serialize = {
+	/**  Whether the project on screen is trusted; `null` without one. */
+	trusted: boolean | null,
+	sprouts: AllowedDto[],
 };
 
 export type ProjectDto = {
@@ -511,6 +955,61 @@ export type RunningDto_Serialize = {
 	always_live: boolean,
 };
 
+/**  A sidecar's state changed (FR-12): the shell shows or hides the recovery panel. */
+export type SidecarChanged = SidecarChanged_Serialize | SidecarChanged_Deserialize;
+
+/**  A sidecar's state changed (FR-12): the shell shows or hides the recovery panel. */
+export type SidecarChanged_Deserialize = {
+	status: SidecarStatusDto_Deserialize,
+};
+
+/**  A sidecar's state changed (FR-12): the shell shows or hides the recovery panel. */
+export type SidecarChanged_Serialize = {
+	status: SidecarStatusDto_Serialize,
+};
+
+/**  A sidecar published an event (`events.publish`): the shell hands it to the sprout's views. */
+export type SidecarEvent = {
+	field: string,
+	sprout: string,
+	topic: string,
+	/**  The payload as JSON text. */
+	payload: string,
+};
+
+/**  Where a sidecar stands, for the recovery panel and the status bar. */
+export type SidecarStatusDto = SidecarStatusDto_Serialize | SidecarStatusDto_Deserialize;
+
+/**  Where a sidecar stands, for the recovery panel and the status bar. */
+export type SidecarStatusDto_Deserialize = {
+	field: string,
+	sprout: string,
+	/**  `sleeping`, `running`, `restarting`, `crashed` or `off`. */
+	state: string,
+	/**  While `restarting`: which restart this is. */
+	attempt?: number | null,
+	/**  While `restarting`: milliseconds until it starts again. */
+	retry_in_ms?: number | null,
+};
+
+/**  Where a sidecar stands, for the recovery panel and the status bar. */
+export type SidecarStatusDto_Serialize = {
+	field: string,
+	sprout: string,
+	/**  `sleeping`, `running`, `restarting`, `crashed` or `off`. */
+	state: string,
+	/**  While `restarting`: which restart this is. */
+	attempt: number | null,
+	/**  While `restarting`: milliseconds until it starts again. */
+	retry_in_ms: number | null,
+};
+
+/**  A dev sprout was saved: reload its views (`sidecar`: its helper was restarted too). */
+export type SproutDevChanged = {
+	sprout: string,
+	sidecar: boolean,
+};
+
 export type SproutPartsDto = SproutPartsDto_Serialize | SproutPartsDto_Deserialize;
 
 export type SproutPartsDto_Deserialize = {
@@ -596,6 +1095,24 @@ export type SproutsPageDto_Serialize = {
 	others: SproutRowDto_Serialize[],
 };
 
+/**  The areas of a sprout's workbench whose size the user sets. */
+export type StageArea = "side" | "bottom";
+
+/**  The stage's sizes in px; `None` for one the user hasn't set. */
+export type StageSizes = StageSizes_Serialize | StageSizes_Deserialize;
+
+/**  The stage's sizes in px; `None` for one the user hasn't set. */
+export type StageSizes_Deserialize = {
+	side?: number | null,
+	bottom?: number | null,
+};
+
+/**  The stage's sizes in px; `None` for one the user hasn't set. */
+export type StageSizes_Serialize = {
+	side: number | null,
+	bottom: number | null,
+};
+
 export type StorageDto = StorageDto_Serialize | StorageDto_Deserialize;
 
 export type StorageDto_Deserialize = {
@@ -610,10 +1127,43 @@ export type StorageDto_Serialize = {
 	tool_cache: number | null,
 };
 
+export type ToolDto = {
+	/**  What the agent sees. */
+	name: string,
+	title: string,
+	sprout_name: string,
+	/**  `read` or `act`. */
+	kind: string,
+	on: boolean,
+};
+
 /**  The file tree's part of a project's saved state. */
 export type TreeStateDto = {
 	selection: string[],
 	expanded: string[],
+};
+
+/**
+ *  The shell draws this in `window`: a picker, an input, a confirmation, the resource menu, or
+ *  (kind `fullScreen`) a check that the view may fill the window.
+ */
+export type UiAsked = {
+	window: string,
+	id: number,
+	field: string,
+	sprout: string,
+	kind: string,
+	/**  The call's params as JSON text. */
+	params: string,
+};
+
+/**  Something that needs no answer: a toast, progress, a badge or a status item. */
+export type UiShown = {
+	field: string,
+	sprout: string,
+	kind: string,
+	/**  The call's params as JSON text. */
+	params: string,
 };
 
 export type ViewDto = {

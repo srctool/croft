@@ -1,0 +1,255 @@
+{
+  "bench": {
+    "mib": 32,
+    "mibPerSecond": 41,
+    "seconds": 0.78
+  },
+  "canPlayMp4": "probably",
+  "clipBytes": 1257768,
+  "mediaSource": true,
+  "methods": {
+    "blob": {
+      "pass": true,
+      "steps": [
+        {
+          "ms": 45,
+          "name": "pull all",
+          "reads": 5
+        },
+        {
+          "duration": 20,
+          "ms": 3,
+          "name": "metadata"
+        },
+        {
+          "asked": 17,
+          "at": 17,
+          "frameAt": 17,
+          "ms": 12,
+          "name": "seek forward"
+        },
+        {
+          "from": 17,
+          "ms": 1001,
+          "name": "play after seek",
+          "to": 18.001
+        },
+        {
+          "asked": 3,
+          "at": 3,
+          "frameAt": 3,
+          "ms": 15,
+          "name": "seek back"
+        },
+        {
+          "asked": 10.5,
+          "at": 10.5,
+          "frameAt": 10.5,
+          "ms": 15,
+          "name": "seek middle"
+        }
+      ]
+    },
+    "mse": {
+      "pass": true,
+      "steps": [
+        {
+          "attach": "blob: URL",
+          "ms": 18,
+          "name": "first chunks",
+          "reads": 4
+        },
+        {
+          "duration": 20,
+          "ms": 0,
+          "name": "metadata"
+        },
+        {
+          "from": 0,
+          "ms": 1002,
+          "name": "play while pulling",
+          "to": 1.0013
+        },
+        {
+          "ms": 59,
+          "name": "pull the rest",
+          "reads": 20
+        },
+        {
+          "asked": 17,
+          "at": 17,
+          "frameAt": 17,
+          "ms": 12,
+          "name": "seek forward"
+        },
+        {
+          "from": 17,
+          "ms": 1002,
+          "name": "play after seek",
+          "to": 18.0022
+        },
+        {
+          "asked": 3,
+          "at": 3,
+          "frameAt": 3,
+          "ms": 12,
+          "name": "seek back"
+        },
+        {
+          "asked": 10.5,
+          "at": 10.5,
+          "frameAt": 10.5,
+          "ms": 16,
+          "name": "seek middle"
+        }
+      ]
+    },
+    "mseJump": {
+      "pass": true,
+      "steps": [
+        {
+          "buffered": [
+            [
+              16,
+              19.999999
+            ]
+          ],
+          "ms": 1,
+          "name": "append seconds 16 to 20"
+        },
+        {
+          "duration": 20,
+          "ms": 0,
+          "name": "metadata"
+        },
+        {
+          "asked": 17,
+          "at": 17,
+          "frameAt": 17,
+          "ms": 5,
+          "name": "seek forward"
+        },
+        {
+          "from": 17,
+          "ms": 1001,
+          "name": "play after seek",
+          "to": 18.0006
+        },
+        {
+          "buffered": [
+            [
+              2,
+              5.999999
+            ],
+            [
+              16,
+              19.999999
+            ]
+          ],
+          "ms": 1,
+          "name": "append seconds 2 to 6"
+        },
+        {
+          "asked": 3,
+          "at": 3,
+          "frameAt": 3,
+          "ms": 13,
+          "name": "seek back"
+        },
+        {
+          "from": 3,
+          "ms": 1001,
+          "name": "play after seek back",
+          "to": 4.0008
+        }
+      ]
+    },
+    "range": {
+      "pass": true,
+      "steps": [
+        {
+          "duration": 20,
+          "ms": 99,
+          "name": "metadata"
+        },
+        {
+          "asked": 17,
+          "at": 17,
+          "frameAt": 17,
+          "ms": 65,
+          "name": "seek forward"
+        },
+        {
+          "from": 17,
+          "ms": 1002,
+          "name": "play after seek",
+          "to": 18.0011
+        },
+        {
+          "asked": 3,
+          "at": 3,
+          "frameAt": 3,
+          "ms": 13,
+          "name": "seek back"
+        },
+        {
+          "asked": 10.5,
+          "at": 10.5,
+          "frameAt": 10.5,
+          "ms": 17,
+          "name": "seek middle"
+        }
+      ]
+    }
+  },
+  "origin": "http://sprout.localhost",
+  "pass": true,
+  "requests": {
+    "first": [
+      {
+        "bytes": 262144,
+        "range": "bytes=0-",
+        "status": 206
+      },
+      {
+        "bytes": 262144,
+        "range": "bytes=262144-",
+        "status": 206
+      },
+      {
+        "bytes": 12584,
+        "range": "bytes=1245184-",
+        "status": 206
+      },
+      {
+        "bytes": 209192,
+        "range": "bytes=1048576-",
+        "status": 206
+      },
+      {
+        "bytes": 262144,
+        "range": "bytes=622592-",
+        "status": 206
+      },
+      {
+        "bytes": 262144,
+        "range": "bytes=524288-",
+        "status": 206
+      },
+      {
+        "bytes": 262144,
+        "range": "bytes=884736-",
+        "status": 206
+      }
+    ],
+    "status206": 7,
+    "total": 7
+  },
+  "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0",
+  "uris": [
+    "sprout://localhost/spike.streams/view.html",
+    "sprout://localhost/spike.streams/view.js",
+    "sprout://localhost/spike.streams/.croft/stream/spike",
+    "sprout://localhost/spike.streams/.croft/stream/spike"
+  ]
+}

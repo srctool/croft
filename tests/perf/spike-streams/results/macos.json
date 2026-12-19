@@ -1,0 +1,87 @@
+{
+  "canPlayMp4": "probably",
+  "clipBytes": 1257768,
+  "origin": "sprout://spike.streams",
+  "pass": true,
+  "requests": {
+    "first": [
+      {
+        "bytes": 2,
+        "range": "bytes=0-1",
+        "status": 206
+      },
+      {
+        "bytes": 8,
+        "range": "bytes=0-7",
+        "status": 206
+      },
+      {
+        "bytes": 8,
+        "range": "bytes=28-35",
+        "status": 206
+      },
+      {
+        "bytes": 8,
+        "range": "bytes=36-43",
+        "status": 206
+      },
+      {
+        "bytes": 8,
+        "range": "bytes=1253924-1253931",
+        "status": 206
+      },
+      {
+        "bytes": 8,
+        "range": "bytes=1253932-1253939",
+        "status": 206
+      },
+      {
+        "bytes": 8,
+        "range": "bytes=1254040-1254047",
+        "status": 206
+      },
+      {
+        "bytes": 8,
+        "range": "bytes=0-7",
+        "status": 206
+      }
+    ],
+    "status206": 148,
+    "total": 148
+  },
+  "steps": [
+    {
+      "duration": 20,
+      "ms": 73,
+      "name": "metadata"
+    },
+    {
+      "asked": 17,
+      "at": 17,
+      "frameAt": 17,
+      "ms": 25,
+      "name": "seek forward"
+    },
+    {
+      "from": 17,
+      "ms": 1001,
+      "name": "play after seek",
+      "to": 17.73199187432179
+    },
+    {
+      "asked": 3,
+      "at": 3,
+      "frameAt": 3,
+      "ms": 23,
+      "name": "seek back"
+    },
+    {
+      "asked": 10.5,
+      "at": 10.5,
+      "frameAt": 10.5,
+      "ms": 33,
+      "name": "seek middle"
+    }
+  ],
+  "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+}

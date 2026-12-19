@@ -2,10 +2,13 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://croft.srctool.dev/schema/api/v0/workbench.json",
   "title": "workbench",
-  "description": "A sprout's own workbench layouts, declared in the manifest under contributes.workbench.layouts and switched by the host (ADR-68). The host shows them as a switcher (picker, next and previous, a command each, checked menu items) and remembers the current layout per project. A sprout may only change its own layouts; no permission is needed.",
+  "description": "A sprout's own workbench layouts, declared in the manifest under contributes.workbench.layouts and switched by the host (ADR-68). The host shows them as a switcher (picker, next and previous, a command each, checked menu items) and remembers the current layout per project. A sprout may only change its own layouts; no permission is needed. A sprout also opens and closes the side area of its own workbench (the file tree is the sprout's own, drawn in that area), and learns how wide that area is: `workbench.side` answers now, and `workbench.sideChanged` follows every change (a drag, the arrow keys, opening or closing).",
   "x-methods": {
     "workbench.setLayout": { "kind": "request", "direction": "sprout-to-host", "params": "WorkbenchSetLayoutParams", "result": "Null" },
     "workbench.current": { "kind": "request", "direction": "sprout-to-host", "result": "WorkbenchCurrentResult" },
+    "workbench.setSide": { "kind": "request", "direction": "sprout-to-host", "params": "WorkbenchSetSideParams", "result": "WorkbenchSetSideResult" },
+    "workbench.side": { "kind": "request", "direction": "sprout-to-host", "result": "WorkbenchSideResult" },
+    "workbench.sideChanged": { "kind": "notification", "direction": "host-to-sprout", "params": "WorkbenchSideChangedParams" },
     "workbench.layoutChanged": { "kind": "notification", "direction": "host-to-sprout", "params": "WorkbenchLayoutChangedParams" }
   },
   "definitions": {
@@ -15,6 +18,32 @@
       "properties": {
         "layoutId": { "type": "string", "minLength": 1 },
         "params": { "$ref": "common.json#/definitions/Json" }
+      }
+    },
+    "WorkbenchSetSideParams": {
+      "type": "object",
+      "required": ["open"],
+      "properties": { "open": { "type": "boolean" } }
+    },
+    "WorkbenchSetSideResult": {
+      "type": "object",
+      "required": ["open"],
+      "properties": { "open": { "type": "boolean" } }
+    },
+    "WorkbenchSideResult": {
+      "type": "object",
+      "required": ["open", "width"],
+      "properties": {
+        "open": { "type": "boolean" },
+        "width": { "type": "integer", "minimum": 0, "description": "The width the side area has, or has when open, in CSS px." }
+      }
+    },
+    "WorkbenchSideChangedParams": {
+      "type": "object",
+      "required": ["open", "width"],
+      "properties": {
+        "open": { "type": "boolean" },
+        "width": { "type": "integer", "minimum": 0, "description": "The width the side area has, or has when open, in CSS px." }
       }
     },
     "WorkbenchCurrentResult": {

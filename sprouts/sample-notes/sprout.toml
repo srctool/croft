@@ -3,7 +3,7 @@
 id = "srctool.sample-notes"
 name = "Notes"
 version = "0.0.0"
-api = "^0.2"
+api = "^0.3"
 license = "Apache-2.0"
 icon = "icon.svg"
 
@@ -36,3 +36,10 @@ id = "preview"
 part = "preview"
 area = "bottom"
 entry = "views/preview.html"
+
+# Notes opens Markdown files from anywhere (L2-14: the other sample hands one over).
+[[contributes.openers]]
+part = "preview"
+id = "markdown"
+view = "preview"
+patterns = ["*.md"]

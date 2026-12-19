@@ -61,7 +61,7 @@ Keys are the defaults on macOS (Ctrl for ⌘ on Windows and Linux); every one ca
 | **[sprout]** | | Farmhand: New Chat; Tend: New File, Save, Save All; Pollen: New Request; Graft: Clone… |
 | ― | | |
 | *Close Tab* | `⌘W` | the tab in the main area |
-| *Close Project* | | the active project chip |
+| *Close Project* | | the active project tab |
 | ― | | |
 | Export Field… | | the export dialog |
 | Import… | | a `.croft-field` or a `.sprout` file |
@@ -112,7 +112,7 @@ macOS adds Start Dictation and Emoji & Symbols itself.
 | Last Sprout | `⌥⌘;` | the one used before |
 | ― | | |
 | Projects… | `⌘P` | quick switch with search |
-| Next Project, Previous Project | `⌃Tab`, `⌃⇧Tab` | through the chips |
+| Next Project, Previous Project | `⌃Tab`, `⌃⇧Tab` | through the tabs |
 | ― | | |
 | Fields… | `⌥⌘S` | the field switcher; fields open in another window are marked |
 
