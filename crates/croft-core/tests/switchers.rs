@@ -261,3 +261,32 @@ fn fr_46_choosing_an_item_tells_the_sprout() {
     );
     assert_eq!(params, json!({ "switcherId": "profile", "itemId": "work" }));
 }
+
+const COMMANDS: &str =
+    "[[contributes.commands]]\nid = \"farmhand.newChat\"\npart = \"main\"\ntitle = \"New Chat\"\n";
+
+#[test]
+fn fr_47_a_menu_item_runs_a_sprouts_command_in_that_sprout_and_leaves_croft_s_own_alone() {
+    let world = World::new();
+    let mut notices = world.api.subscribe();
+    let farmhand = world.sprout_with("farmhand", "", COMMANDS);
+    assert!(world.api.run_for_menu(&world.field, "farmhand.newChat"));
+    let Ok(Notice::Deliver {
+        sprout,
+        method,
+        params,
+        ..
+    }) = notices.try_recv()
+    else {
+        panic!("the sprout wasn't told");
+    };
+    assert_eq!(
+        (sprout.as_str(), method),
+        (farmhand.as_str(), "commands.execute")
+    );
+    assert_eq!(params, json!({ "id": "farmhand.newChat" }));
+    // Croft's own and unknown commands are not the sprouts' to run.
+    assert!(!world.api.run_for_menu(&world.field, "croft.settings.open"));
+    assert!(!world.api.run_for_menu(&world.field, "nobody.does.this"));
+    assert!(notices.try_recv().is_err());
+}
