@@ -33,6 +33,7 @@ mod storage;
 mod streams;
 mod terminal;
 mod tools;
+mod ui;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -50,6 +51,7 @@ pub use desktop::{Desktop, OsDesktop};
 pub use jobs::Job;
 pub use openers::{Handoff, Picker};
 pub use secrets::{Keychain, MemoryVault, StoreError, Vault};
+pub use ui::{Clipboard, MemoryClipboard, Presenter};
 
 /// What a cache may grow to before the oldest files go (`storage`, FR-40).
 pub const CACHE_CAP: u64 = 200 * 1024 * 1024;
@@ -99,6 +101,14 @@ pub enum Notice {
     JobsChanged,
     /// A sprout registered a command; read them with [`Api::commands`].
     CommandsChanged,
+    /// Something for the shell to draw that needs no answer: `notify`, `progress`, `badge` or
+    /// `statusItem`, with the call's params.
+    Ui {
+        field: String,
+        sprout: String,
+        kind: &'static str,
+        params: Value,
+    },
 }
 
 /// Runs a command that another half of the host or a sprout owns (`commands.execute`).
@@ -175,6 +185,8 @@ pub struct Api {
     asker: Mutex<Option<Arc<dyn Asker>>>,
     handoff: Mutex<Option<Arc<dyn Handoff>>>,
     picker: Mutex<Option<Arc<dyn Picker>>>,
+    presenter: Mutex<Option<Arc<dyn Presenter>>>,
+    clipboard: Mutex<Option<Arc<dyn Clipboard>>>,
     vault: Mutex<Arc<dyn Vault>>,
     /// Programs, terminals and requests in flight.
     live: Arc<Mutex<live::Live>>,
@@ -197,6 +209,8 @@ impl Api {
             asker: Mutex::new(None),
             handoff: Mutex::new(None),
             picker: Mutex::new(None),
+            presenter: Mutex::new(None),
+            clipboard: Mutex::new(None),
             vault: Mutex::new(Arc::new(Keychain)),
             live: Arc::default(),
             desktop: Mutex::new(Arc::new(OsDesktop)),
@@ -405,6 +419,8 @@ impl Api {
             "http" => self.http(origin, &permissions, method, params, request_id),
             "secrets" => self.secrets(origin, &permissions, method, params),
             "openers" => self.openers(origin, &permissions, params),
+            "ui" => self.ui(origin, &permissions, method, params),
+            "clipboard" => self.clipboard_call(origin, &permissions, method, params),
             _ => Err(not_served(method)),
         };
         if result
@@ -477,6 +493,17 @@ const SERVED: &[&str] = &[
     "jobs.update",
     "jobs.finish",
     "openers.open",
+    "ui.notify",
+    "ui.quickPick",
+    "ui.input",
+    "ui.confirm",
+    "ui.progress",
+    "ui.badge",
+    "ui.statusItem",
+    "ui.setFullScreen",
+    "ui.resourceMenu",
+    "clipboard.write",
+    "clipboard.read",
 ];
 
 /// A project as the schema's `Project` has it.

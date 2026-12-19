@@ -124,6 +124,10 @@ export const commands = {
 	permissionsAnswer: (id: number, answer: AnswerDto, options?: InvokeOptions) => __TAURI_INVOKE<null>("permissions_answer", { id, answer }, options),
 	/**  The shell's answer: whether the sprout took the resource. */
 	openersHandled: (id: number, handled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("openers_handled", { id, handled }, options),
+	/**  The shell's answer to a [`UiAsked`]; `null` is a dismissal (or, for `fullScreen`, a no). */
+	uiAnswer: (id: number, answer: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("ui_answer", { id, answer }, options),
+	/**  The user left full screen with Esc: the sprout is told. */
+	uiExitFullScreen: (window: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("ui_exit_full_screen", { window }, options),
 	/**  Async: it reads every sprout of the field. */
 	permissionsPage: (field: string, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<PermissionsDto_Serialize>("permissions_page", { field, project }, options),
 	/**  The user trusts, or stops trusting, a folder that is open in this window. */
@@ -134,6 +138,7 @@ export const commands = {
 /** Events */
 export const events = {
 	apiNotice: makeEvent<ApiNotice_Serialize, ApiNotice_Deserialize>("api-notice"),
+	fullScreenChanged: makeEvent<FullScreenChanged, FullScreenChanged>("full-screen-changed"),
 	handoffAsked: makeEvent<HandoffAsked, HandoffAsked>("handoff-asked"),
 	jobsChanged: makeEvent<JobsChanged, JobsChanged>("jobs-changed"),
 	notificationsChanged: makeEvent<NotificationsChanged_Serialize, NotificationsChanged_Deserialize>("notifications-changed"),
@@ -141,6 +146,8 @@ export const events = {
 	sidecarChanged: makeEvent<SidecarChanged_Serialize, SidecarChanged_Deserialize>("sidecar-changed"),
 	sidecarEvent: makeEvent<SidecarEvent, SidecarEvent>("sidecar-event"),
 	sproutsChanged: makeEvent<SproutsChanged, SproutsChanged>("sprouts-changed"),
+	uiAsked: makeEvent<UiAsked, UiAsked>("ui-asked"),
+	uiShown: makeEvent<UiShown, UiShown>("ui-shown"),
 };
 
 /* Types */
@@ -343,6 +350,12 @@ export type FieldSproutRefDto_Serialize = {
 export type FieldUsageDto = {
 	id: string,
 	bytes: number | null,
+};
+
+/**  Full screen began or ended for a window; the shell shows or hides the hint. */
+export type FullScreenChanged = {
+	window: string,
+	on: boolean,
 };
 
 export type GrantDto = {
@@ -827,6 +840,29 @@ export type StorageDto_Serialize = {
 export type TreeStateDto = {
 	selection: string[],
 	expanded: string[],
+};
+
+/**
+ *  The shell draws this in `window`: a picker, an input, a confirmation, the resource menu, or
+ *  (kind `fullScreen`) a check that the view may fill the window.
+ */
+export type UiAsked = {
+	window: string,
+	id: number,
+	field: string,
+	sprout: string,
+	kind: string,
+	/**  The call's params as JSON text. */
+	params: string,
+};
+
+/**  Something that needs no answer: a toast, progress, a badge or a status item. */
+export type UiShown = {
+	field: string,
+	sprout: string,
+	kind: string,
+	/**  The call's params as JSON text. */
+	params: string,
 };
 
 export type ViewDto = {

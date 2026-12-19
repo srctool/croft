@@ -62,7 +62,7 @@ impl Watch {
     }
 }
 
-fn io_error(error: &io::Error) -> CallError {
+pub(super) fn io_error(error: &io::Error) -> CallError {
     match error.kind() {
         io::ErrorKind::NotFound => missing("croft-fs-call-notFound", "No such file."),
         _ => fail(-32603, "croft-fs-call-io", error.kind().to_string()),
@@ -705,5 +705,25 @@ impl Api {
             permissions,
         }
         .open_file(params)
+    }
+}
+
+impl Api {
+    /// The real path of an address in the origin's project, for what the host does on a click.
+    pub(super) fn menu_path(
+        &self,
+        origin: &Origin<'_>,
+        permissions: &[Value],
+        uri: &str,
+    ) -> Result<PathBuf, CallError> {
+        let files = Files {
+            api: self,
+            origin,
+            permissions,
+        };
+        let params = json!({ "uri": uri });
+        let path = files.resolve(&files.address(&params, "uri")?.1)?;
+        fs::symlink_metadata(&path).map_err(|e| io_error(&e))?;
+        Ok(path)
     }
 }
