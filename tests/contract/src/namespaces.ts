@@ -57,5 +57,7 @@ export const NAMESPACES: Record<string, Namespace> = {
     pending:
       "L2-4e: pick, input, confirm, full screen and the menu need a person; real host in crates/croft-core/tests/ui.rs",
   },
-  workbench: pending("L2-12"),
+  workbench: pending(
+    "L2-12: needs a manifest with layouts on both hosts; real host in crates/croft-core/tests/workbench.rs",
+  ),
 };

@@ -22,6 +22,7 @@ import {
   STAGE_LIMITS,
   type StageArea,
 } from "./divider.ts";
+import { arrange, type Layout, placements } from "./layouts.ts";
 
 /** The plugin API the shell speaks (`croft-protocol`). */
 const API_VERSION = "0.2.0";
@@ -39,7 +40,7 @@ interface Frame {
   readonly target: FrameTarget;
   readonly element: HTMLIFrameElement;
   /** Settles `true` once the view answered `initialize`. */
-  readonly ready: Promise<boolean>;
+  ready: Promise<boolean>;
 }
 
 interface Mounted {
@@ -55,6 +56,12 @@ interface Mounted {
   readonly topics: Map<FrameTarget, Set<string>>;
   /** The state it was opened with, so a view that never started keeps it. */
   readonly state: Record<string, unknown>;
+  /** What it was opened with, to start a view again when a layout moves it to another area. */
+  readonly opening: Opening;
+  /** The layouts the manifest declares (ADR-68); none for a fixed workbench. */
+  readonly layouts: readonly Layout[];
+  /** The layout on screen. */
+  layout: string | null;
   shown: boolean;
 }
 
@@ -393,8 +400,64 @@ export class CroftStage extends LitElement implements Stage {
   notify(field: string, sprout: string, method: string, params: unknown): void {
     for (const mounted of this.mounted.values()) {
       if (mounted.field !== field || mounted.sprout !== sprout) continue;
+      if (method === "workbench.layoutChanged") {
+        const layoutId = (params as { layoutId?: unknown } | null)?.layoutId;
+        if (typeof layoutId === "string") this.setLayout(mounted, layoutId);
+      }
       for (const { target } of mounted.frames) target.post({ jsonrpc: "2.0", method, params });
     }
+  }
+
+  /**
+   * ADR-68: shows the views of the layout in its areas and hides the others. A view that was
+   * hidden and is shown again hears `lifecycle.shown`, one that is hidden hears `lifecycle.hidden`.
+   */
+  private arrange(mounted: Mounted): void {
+    const layout = mounted.layouts.find((l) => l.id === mounted.layout);
+    const { show, hide } = arrange(
+      mounted.frames.map((f) => ({ id: f.view.id, area: f.view.area })),
+      layout,
+    );
+    const areas: Record<ViewInfo["area"], Element | null> = {
+      side: mounted.box.querySelector(":scope > .side"),
+      main: mounted.box.querySelector(":scope > .main"),
+      bottom: mounted.box.querySelector(":scope > .bottom"),
+    };
+    const tell = (target: FrameTarget, method: string): void => {
+      if (mounted.shown) target.post({ jsonrpc: "2.0", method });
+    };
+    for (const { view, area } of show) {
+      const frame = mounted.frames.find((f) => f.view.id === view.id);
+      if (!frame) continue;
+      const wasHidden = frame.element.hidden;
+      const into = areas[area];
+      if (into && frame.element.parentElement !== into) {
+        // A frame that moves loads again and loses what it had, so it starts again and gets its
+        // saved state back, like a view that was frozen.
+        frame.ready = this.start(
+          frame.element,
+          frame.target,
+          mounted.opening,
+          mounted.field,
+          mounted.state[view.id],
+        );
+        into.append(frame.element);
+      }
+      frame.element.hidden = false;
+      if (wasHidden) tell(frame.target, "lifecycle.shown");
+    }
+    for (const view of hide) {
+      const frame = mounted.frames.find((f) => f.view.id === view.id);
+      if (!frame || frame.element.hidden) continue;
+      frame.element.hidden = true;
+      tell(frame.target, "lifecycle.hidden");
+    }
+  }
+
+  private setLayout(mounted: Mounted, layoutId: string): void {
+    if (mounted.layout === layoutId || !mounted.layouts.some((l) => l.id === layoutId)) return;
+    mounted.layout = layoutId;
+    this.arrange(mounted);
   }
 
   /**
@@ -518,10 +581,14 @@ export class CroftStage extends LitElement implements Stage {
       frames,
       topics: new Map(),
       state,
+      opening,
+      layouts: opening.layouts,
+      layout: opening.layout,
       shown: false,
     };
     this.mounted.set(key, mounted);
     this.paint(mounted);
+    const placed = placements(opening.layouts.find((l) => l.id === opening.layout));
     for (const view of opening.views) {
       const { frame, target } = this.frameHost.create(
         {
@@ -530,7 +597,7 @@ export class CroftStage extends LitElement implements Stage {
           entry: view.entry,
           ...(view.src && { src: view.src }),
         },
-        areas[view.area],
+        areas[placed.get(view.id) ?? view.area],
       );
       frames.push({
         view,
@@ -539,6 +606,7 @@ export class CroftStage extends LitElement implements Stage {
         ready: this.start(frame, target, opening, field, state[view.id]),
       });
     }
+    this.arrange(mounted);
     box.append(note);
     if (!frames.length) return;
     void Promise.all(frames.map((frame) => frame.ready)).then(() => {

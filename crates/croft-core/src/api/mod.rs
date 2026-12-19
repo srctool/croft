@@ -35,6 +35,7 @@ mod streams;
 mod terminal;
 mod tools;
 mod ui;
+mod workbench;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -422,6 +423,7 @@ impl Api {
             "terminal" => self.terminal(origin, &permissions, method, params),
             "http" => self.http(origin, &permissions, method, params, request_id),
             "secrets" => self.secrets(origin, &permissions, method, params),
+            "workbench" => self.workbench(origin, method, params),
             "providers" => self.providers(origin, method, params),
             "openers" => self.openers(origin, &permissions, params),
             "ui" => self.ui(origin, &permissions, method, params),
@@ -497,6 +499,8 @@ const SERVED: &[&str] = &[
     "jobs.start",
     "jobs.update",
     "jobs.finish",
+    "workbench.setLayout",
+    "workbench.current",
     "providers.call",
     "providers.available",
     "openers.open",
