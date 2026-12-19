@@ -34,12 +34,14 @@ import type { CroftFileTree } from "./file-tree/croft-file-tree.ts";
 import type { CroftPalette, PaletteChoice } from "./palette/croft-palette.ts";
 import "./palette/croft-palette.ts";
 import { createFakeInstaller } from "./fake-core/install.ts";
+import { createFakeKeymap } from "./fake-core/keymap.ts";
 import { createFakeLifecycle } from "./fake-core/lifecycle.ts";
 import { createFakePermissions } from "./fake-core/permissions.ts";
 import { createFakeSidecars } from "./fake-core/sidecars.ts";
 import { createFakeUsage } from "./fake-core/usage.ts";
 import { appInstaller, type InstalledSprout, type Installer } from "./install.ts";
 import type { SproutsAction } from "./installer/croft-sprouts-page.ts";
+import { appKeymap, type Keymap } from "./keymap.ts";
 import "./installer/croft-configure.ts";
 import "./installer/croft-sprouts-page.ts";
 import type { CroftOnboarding, FlowMode } from "./onboarding/croft-onboarding.ts";
@@ -264,6 +266,7 @@ export class CroftApp extends LitElement {
   private installer: Installer = appInstaller;
   private readonly layout: Layout = getLayout();
   private projects: Projects = inApp ? appProjects : noProjects;
+  private readonly keymapPort: Keymap = inApp ? appKeymap : createFakeKeymap();
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (event.key === "Escape" && this.fullScreen) {
@@ -945,6 +948,8 @@ export class CroftApp extends LitElement {
                 .core=${this.core}
                 .usage=${this.usage}
                 .permissions=${this.permissions}
+                .keymap=${this.keymapPort}
+                .mac=${this.chrome?.mac ?? false}
                 .project=${
                   this.projectsState.open.find((p) => p.id === this.projectsState.active) ?? null
                 }

@@ -49,7 +49,9 @@ export const NAMESPACES: Record<string, Namespace> = {
   sidecar: pending("L2-2"),
   storage: { cases: storage },
   streams: pending("L2-4c"),
-  switchers: pending("L2-8"),
+  switchers: pending(
+    "L2-8: needs a manifest with a switcher on both hosts; real host in crates/croft-core/tests/switchers.rs",
+  ),
   terminal: pending("L2-4d: needs a PTY; real host in crates/croft-core/tests/system.rs"),
   tools: { cases: tools },
   ui: {

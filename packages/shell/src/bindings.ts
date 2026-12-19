@@ -59,6 +59,16 @@ export const commands = {
 	/**  Every file of the project, for the palette. Async: walking a big folder takes a moment. */
 	projectsFiles: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("projects_files", { id }, options),
 	commandsList: (options?: InvokeOptions) => __TAURI_INVOKE<CommandDto[]>("commands_list", undefined, options),
+	keymapPage: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<KeymapPageDto_Serialize>("keymap_page", { field }, options),
+	keymapCheck: (field: string, command: string, key: string, scope: string | null, options?: InvokeOptions) => __TAURI_INVOKE<KeyCheckDto_Serialize>("keymap_check", { field, command, key, scope }, options),
+	keymapBind: (field: string, command: string, key: string, scope: string | null, replace: boolean, options?: InvokeOptions) => __TAURI_INVOKE<KeymapPageDto_Serialize>("keymap_bind", { field, command, key, scope, replace }, options),
+	keymapUnbind: (field: string, command: string, key: string, options?: InvokeOptions) => __TAURI_INVOKE<KeymapPageDto_Serialize>("keymap_unbind", { field, command, key }, options),
+	/**
+	 *  Back to the preset for one command (`command`), one sprout's commands (`sprout`, by the id
+	 *  prefix its commands share), or the whole field (neither).
+	 */
+	keymapReset: (field: string, command: string | null, sprout: string | null, options?: InvokeOptions) => __TAURI_INVOKE<KeymapPageDto_Serialize>("keymap_reset", { field, command, sprout }, options),
+	keymapSetPreset: (field: string, preset: string, options?: InvokeOptions) => __TAURI_INVOKE<KeymapPageDto_Serialize>("keymap_set_preset", { field, preset }, options),
 	/**  Async: walking the folders takes a moment. */
 	storageReport: (options?: InvokeOptions) => __TAURI_INVOKE<StorageDto_Serialize>("storage_report", undefined, options),
 	storageClearCache: (sprout: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("storage_clear_cache", { sprout }, options),
@@ -141,6 +151,7 @@ export const events = {
 	fullScreenChanged: makeEvent<FullScreenChanged, FullScreenChanged>("full-screen-changed"),
 	handoffAsked: makeEvent<HandoffAsked, HandoffAsked>("handoff-asked"),
 	jobsChanged: makeEvent<JobsChanged, JobsChanged>("jobs-changed"),
+	keymapChanged: makeEvent<KeymapChanged, KeymapChanged>("keymap-changed"),
 	notificationsChanged: makeEvent<NotificationsChanged_Serialize, NotificationsChanged_Deserialize>("notifications-changed"),
 	permissionAsked: makeEvent<PermissionAsked_Serialize, PermissionAsked_Deserialize>("permission-asked"),
 	sidecarChanged: makeEvent<SidecarChanged_Serialize, SidecarChanged_Deserialize>("sidecar-changed"),
@@ -232,6 +243,22 @@ export type CommandDto = {
 export type CommandError = {
 	code: string,
 	message: string,
+};
+
+export type ConflictDto = ConflictDto_Serialize | ConflictDto_Deserialize;
+
+export type ConflictDto_Deserialize = {
+	command: string,
+	title: string,
+	source: string,
+	when?: string | null,
+};
+
+export type ConflictDto_Serialize = {
+	command: string,
+	title: string,
+	source: string,
+	when: string | null,
 };
 
 export type DockDto = DockDto_Serialize | DockDto_Deserialize;
@@ -426,6 +453,94 @@ export type JobDto_Serialize = {
 
 /**  A job started, moved or ended: read `jobs_running` again. */
 export type JobsChanged = null;
+
+/**  What recording a key would collide with, before it is set. */
+export type KeyCheckDto = KeyCheckDto_Serialize | KeyCheckDto_Deserialize;
+
+/**  What recording a key would collide with, before it is set. */
+export type KeyCheckDto_Deserialize = {
+	/**  The key as it is kept. */
+	key: string,
+	reserved: boolean,
+	conflicts: ConflictDto_Deserialize[],
+};
+
+/**  What recording a key would collide with, before it is set. */
+export type KeyCheckDto_Serialize = {
+	/**  The key as it is kept. */
+	key: string,
+	reserved: boolean,
+	conflicts: ConflictDto_Serialize[],
+};
+
+export type KeyDto = KeyDto_Serialize | KeyDto_Deserialize;
+
+export type KeyDto_Deserialize = {
+	key: string,
+	/**  `anywhere`, `sprout` or `when`. */
+	scope: string,
+	/**  The user set it. */
+	changed: boolean,
+	conflicts: ConflictDto_Deserialize[],
+};
+
+export type KeyDto_Serialize = {
+	key: string,
+	/**  `anywhere`, `sprout` or `when`. */
+	scope: string,
+	/**  The user set it. */
+	changed: boolean,
+	conflicts: ConflictDto_Serialize[],
+};
+
+/**  A sprout reported switcher items, or the keymap changed: read the page again. */
+export type KeymapChanged = {
+	field: string,
+};
+
+export type KeymapPageDto = KeymapPageDto_Serialize | KeymapPageDto_Deserialize;
+
+export type KeymapPageDto_Deserialize = {
+	preset: string,
+	presets: string[],
+	rows: KeymapRowDto_Deserialize[],
+};
+
+export type KeymapPageDto_Serialize = {
+	preset: string,
+	presets: string[],
+	rows: KeymapRowDto_Serialize[],
+};
+
+export type KeymapRowDto = KeymapRowDto_Serialize | KeymapRowDto_Deserialize;
+
+export type KeymapRowDto_Deserialize = {
+	id: string,
+	title: string,
+	/**  `Croft` or a sprout's name. */
+	source: string,
+	sprout?: string | null,
+	when?: string | null,
+	/**  Where it works until the user widens it. */
+	scope: string,
+	keys: KeyDto_Deserialize[],
+	/**  A key is kept for something that isn't there now. */
+	missing: boolean,
+};
+
+export type KeymapRowDto_Serialize = {
+	id: string,
+	title: string,
+	/**  `Croft` or a sprout's name. */
+	source: string,
+	sprout: string | null,
+	when: string | null,
+	/**  Where it works until the user widens it. */
+	scope: string,
+	keys: KeyDto_Serialize[],
+	/**  A key is kept for something that isn't there now. */
+	missing: boolean,
+};
 
 export type LayoutDto = {
 	id: string,
