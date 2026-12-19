@@ -4,6 +4,12 @@ name: release
 # version (git dependencies), and the `@srctool/sprout` tarball and the `sprout dev` assets
 # (which hold the fake host) are attached.
 # Nothing goes to crates.io or npm while v0 may still change (L0-7).
+#
+# The macOS app is built here too (#165): a universal (Apple silicon and Intel) release bundle on
+# macos-latest, the .dmg and the .app zipped, attached to the same release. It is ad-hoc signed
+# (as in dev-build.yml) because there is no Developer ID: if one exists later, set the repository
+# variable CROFT_MACOS_SIGNING to "true" and add the secrets named in the "macOS app, signed and
+# notarized" step.
 
 on:
   push:
@@ -24,6 +30,7 @@ env:
   VERSION: ${{ github.event_name == 'push' && github.ref_name || format('v{0}', inputs.version) }}
 
 jobs:
+  # The checks, and the files the plugin API release carries.
   release:
     runs-on: ubuntu-latest
     steps:
@@ -73,11 +80,99 @@ jobs:
           tar czf "release/sprout-dev-assets-$version.tgz" packages/fake-host/dist packages/sprout/dist
           ls -l release
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-api
+          path: release/*
+          if-no-files-found: error
+
+  # The macOS installer. It runs on a dry run too, so the workflow is tested before a tag.
+  macos:
+    runs-on: macos-latest
+    env:
+      SIGN: ${{ vars.CROFT_MACOS_SIGNING == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      # A universal app is two builds joined, so both targets are needed.
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # tauri.conf.json carries 0.0.0; the bundle takes the release's version.
+      - name: macOS app, unsigned (ad-hoc)
+        if: env.SIGN != 'true'
+        run: |
+          version="${VERSION#v}"
+          pnpm tauri build --target universal-apple-darwin --bundles app,dmg --config "{\"version\":\"$version\"}"
+
+      # Off unless the repository variable CROFT_MACOS_SIGNING is "true". Needs these secrets:
+      #   APPLE_CERTIFICATE           the Developer ID Application certificate (.p12) in base64
+      #   APPLE_CERTIFICATE_PASSWORD  the password it was exported with
+      #   APPLE_SIGNING_IDENTITY      "Developer ID Application: Name (TEAMID)"
+      #   APPLE_ID, APPLE_PASSWORD    the Apple ID and an app-specific password, for notarization
+      #   APPLE_TEAM_ID               the team id
+      # Tauri signs with the certificate and notarizes when these are set.
+      - name: macOS app, signed and notarized
+        if: env.SIGN == 'true'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          version="${VERSION#v}"
+          pnpm tauri build --target universal-apple-darwin --bundles app,dmg --config "{\"version\":\"$version\"}"
+
+      - name: The bundle is what the release says it is
+        run: |
+          version="${VERSION#v}"
+          bundle=target/universal-apple-darwin/release/bundle
+          dmg=$(ls "$bundle"/dmg/*.dmg)
+          app="$bundle/macos/Croft.app"
+          [ -d "$app" ] || { echo "no Croft.app in $bundle/macos"; exit 1; }
+          shown=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist")
+          [ "$shown" = "$version" ] || { echo "the app says $shown, the release is $version"; exit 1; }
+          codesign --verify --deep --strict "$app"
+          # Both processors, in one executable.
+          archs=$(lipo -archs "$app/Contents/MacOS/"*)
+          case "$archs" in *arm64*x86_64*|*x86_64*arm64*) ;; *) echo "not universal: $archs"; exit 1 ;; esac
+          mkdir release
+          cp "$dmg" "release/"
+          ditto -c -k --keepParent "$app" "release/Croft-$version-macos-universal.app.zip"
+          ls -l release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: release/*
+          if-no-files-found: error
+
+  # One release from both jobs, only for a tag.
+  publish:
+    if: github.event_name == 'push'
+    needs: [release, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: release
+          merge-multiple: true
       - name: Release
-        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${VERSION#v}"
           awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' crates/croft-protocol/CHANGELOG.md > notes.md
+          ls -l release
           gh release create "$VERSION" release/* --title "Plugin API v$version" --notes-file notes.md
