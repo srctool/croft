@@ -23,6 +23,8 @@ use crate::sidecar_cmd::SidecarState;
 pub struct SproutsChanged;
 
 pub fn sprouts_changed(app: &AppHandle) {
+    // A dev folder may have come or gone.
+    crate::devwatch_cmd::resync(app);
     if let Err(e) = SproutsChanged.emit(app) {
         tracing::warn!("couldn't tell the shell the sprouts changed: {e}");
     }

@@ -258,7 +258,7 @@ where
 
 /// A command line split into words: spaces separate, double quotes group. No shell is involved,
 /// so nothing else (`$`, `;`, `|`) means anything.
-fn split_command(line: &str) -> Vec<String> {
+pub(crate) fn split_command(line: &str) -> Vec<String> {
     let mut words = Vec::new();
     let mut word = String::new();
     let (mut quoted, mut started) = (false, false);

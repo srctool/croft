@@ -11,6 +11,7 @@ import { sproutGlyph } from "./sprout-glyph.ts";
 
 export type SproutsAction =
   | { readonly kind: "install" }
+  | { readonly kind: "installFolder" }
   | { readonly kind: "configure" | "off" | "reload"; readonly id: string };
 
 @customElement("croft-sprouts-page")
@@ -186,6 +187,7 @@ export class CroftSproutsPage extends LitElement {
   override render() {
     return html`<div class="top">
         <camo-button text="Install from file…" @click=${() => this.act({ kind: "install" })}></camo-button>
+        <camo-button text="Add a dev folder…" @click=${() => this.act({ kind: "installFolder" })}></camo-button>
         <camo-button appearance="ghost" text="Find on the website (not yet)" disabled></camo-button>
         <camo-button appearance="ghost" text="Check for updates (not yet)" disabled></camo-button>
       </div>

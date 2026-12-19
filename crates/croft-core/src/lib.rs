@@ -13,6 +13,7 @@ pub mod atomic;
 pub mod broker;
 pub mod commands;
 pub mod companions;
+pub mod devwatch;
 pub mod dock;
 pub mod field_file;
 pub mod fields;
