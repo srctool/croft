@@ -151,7 +151,7 @@ fn fr60_every_invalid_fixture_fails_with_the_messages_it_expects() {
 
 #[test]
 fn fr60_messages_say_where_and_what_to_change() {
-    let text = "id = \"acme.bad\"\nname = \"Bad\"\nversion = \"0.1.0\"\napi = \"^0.2\"\nlicence = \"MIT\"\n";
+    let text = "id = \"acme.bad\"\nname = \"Bad\"\nversion = \"0.1.0\"\napi = \"^0.3\"\nlicence = \"MIT\"\n";
     let (report, _) = validate_toml(text);
     let rendered = show(&report);
     assert!(
@@ -191,7 +191,7 @@ fn fr60_output_is_stable_and_errors_come_before_warnings() {
 
 #[test]
 fn fr60_a_sprout_without_parts_has_the_implicit_part_main() {
-    let text = "id = \"acme.ok\"\nname = \"Ok\"\nversion = \"0.1.0\"\napi = \"^0.2\"\nlicense = \"MIT\"\n[[contributes.commands]]\nid = \"ok.run\"\npart = \"other\"\ntitle = \"Run\"\n";
+    let text = "id = \"acme.ok\"\nname = \"Ok\"\nversion = \"0.1.0\"\napi = \"^0.3\"\nlicense = \"MIT\"\n[[contributes.commands]]\nid = \"ok.run\"\npart = \"other\"\ntitle = \"Run\"\n";
     let (report, _) = validate_toml(text);
     let rendered = show(&report);
     assert!(
@@ -203,7 +203,7 @@ fn fr60_a_sprout_without_parts_has_the_implicit_part_main() {
 
 #[test]
 fn fr60_system_open_is_flagged_as_wide_and_direct_access_is_known() {
-    let text = "id = \"acme.ok\"\nname = \"Ok\"\nversion = \"0.1.0\"\napi = \"^0.2\"\nlicense = \"MIT\"\n[[parts]]\nid = \"main\"\npermissions = { fs = { read = [\"project\"], direct = [\"project\"] }, system = { open = true } }\n";
+    let text = "id = \"acme.ok\"\nname = \"Ok\"\nversion = \"0.1.0\"\napi = \"^0.3\"\nlicense = \"MIT\"\n[[parts]]\nid = \"main\"\npermissions = { fs = { read = [\"project\"], direct = [\"project\"] }, system = { open = true } }\n";
     let (report, _) = validate_toml(text);
     let rendered = show(&report);
     assert!(
@@ -215,7 +215,7 @@ fn fr60_system_open_is_flagged_as_wide_and_direct_access_is_known() {
 
 #[test]
 fn fr28_an_extension_names_the_interface_it_extends_and_a_sprout_cannot() {
-    let head = "id = \"acme.flutter\"\nname = \"Flutter\"\nversion = \"0.1.0\"\napi = \"^0.2\"\nlicense = \"MIT\"\n";
+    let head = "id = \"acme.flutter\"\nname = \"Flutter\"\nversion = \"0.1.0\"\napi = \"^0.3\"\nlicense = \"MIT\"\n";
     let (ok, _) = validate_toml(&format!(
         "{head}kind = \"extension\"\nextends = \"srctool.tend/language@1\"\n"
     ));

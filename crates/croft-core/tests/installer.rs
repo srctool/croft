@@ -126,7 +126,7 @@ fn fr1_a_folder_with_a_manifest_installs_in_dev_mode() {
     fs::create_dir_all(folder.join("views")).unwrap();
     fs::write(
         folder.join("sprout.toml"),
-        manifest("acme.mine", "0.1.0", "^0.2", false),
+        manifest("acme.mine", "0.1.0", "^0.3", false),
     )
     .unwrap();
     fs::write(folder.join("views/index.html"), "<!doctype html>").unwrap();
@@ -193,7 +193,7 @@ fn fr21_permissions_are_written_in_plain_words() {
 /// An extension of `extends`. The keys go before the first table. `spec_for` checks the
 /// extension before it looks for a sidecar, so none is needed here.
 fn extension_manifest(id: &str, extends: &str) -> String {
-    manifest(id, "1.0.0", "^0.2", false).replacen(
+    manifest(id, "1.0.0", "^0.3", false).replacen(
         "license = \"MIT\"\n",
         &format!("license = \"MIT\"\nkind = \"extension\"\nextends = \"{extends}\"\n"),
         1,
@@ -244,7 +244,7 @@ fn install_unsigned(f: &Fixture, name: &str, manifest: &str) -> Result<String, I
 fn provider_manifest(id: &str, provides: &str) -> String {
     format!(
         "{}[interfaces]\nprovides = [\"{provides}\"]\n",
-        manifest(id, "1.0.0", "^0.2", false)
+        manifest(id, "1.0.0", "^0.3", false)
     )
 }
 

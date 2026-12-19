@@ -25,7 +25,7 @@ import {
 import { arrange, type Layout, placements } from "./layouts.ts";
 
 /** The plugin API the shell speaks (`croft-protocol`). */
-const API_VERSION = "0.2.0";
+const API_VERSION = "0.3.0";
 const START_TIMEOUT_MS = 5000;
 /** How long a hand-off waits for the sprout to start and answer. */
 const HANDOFF_WAIT_MS = 15_000;
