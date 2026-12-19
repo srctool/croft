@@ -10,6 +10,7 @@ mod api_cmd;
 pub mod broker_cmd;
 mod calls_cmd;
 mod commands_cmd;
+mod companions_cmd;
 mod dock_cmd;
 mod fields_cmd;
 mod install_cmd;
@@ -117,6 +118,10 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             mcp_cmd::agents_set_act,
             mcp_cmd::agents_set_tool,
             mcp_cmd::agents_stop,
+            companions_cmd::companions_view,
+            companions_cmd::companions_change,
+            companions_cmd::integrations_list,
+            companions_cmd::integrations_set,
             layout_cmd::layout_status_bar,
             layout_cmd::layout_set_status_bar,
             layout_cmd::layout_stage_sizes,

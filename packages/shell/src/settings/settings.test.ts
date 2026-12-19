@@ -83,6 +83,7 @@ test("FR-11 the pages are the settings map, and each unbuilt one says what will 
   const built = [
     "look",
     "keymap",
+    "integrations",
     "sprouts",
     "permissions",
     "storage",
