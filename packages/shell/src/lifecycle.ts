@@ -21,7 +21,6 @@ export interface Opening {
   readonly instance: Instance;
   readonly name: string;
   readonly version: string;
-  readonly file_tree: "show" | "hide" | "replace";
   readonly views: readonly ViewInfo[];
   /** The layouts the manifest declares (ADR-68); none for a fixed workbench. */
   readonly layouts: readonly { id: string; title: string; views: readonly string[] }[];

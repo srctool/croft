@@ -141,7 +141,7 @@ test("NFR-8 F6 moves between the title bar and the next region", async ({ page }
   await page.keyboard.press("F6");
   await expect(fieldButton(page)).toBeFocused();
   await page.keyboard.press("F6");
-  await expect(page.locator("croft-file-tree")).toBeFocused();
+  await expect(page.locator('[data-region="main"]')).toBeFocused();
 });
 
 /**

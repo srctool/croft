@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Croft contributors
 
-import type { Instance, Lifecycle, Opening, Running, ViewInfo } from "../lifecycle.ts";
+import type { Instance, Lifecycle, Running, ViewInfo } from "../lifecycle.ts";
 
 /** What a fake sprout is like; sprouts not listed save their state and follow the project. */
 export interface FakeSprout {
   /** `false` plays a sprout without `saveState`. */
   readonly hooks?: boolean;
-  readonly fileTree?: Opening["file_tree"];
   readonly scope?: "project" | "field";
   /** A real sprout's folder under `sprouts/`, whose views are loaded instead of the stand-in. */
   readonly folder?: string;
@@ -77,7 +76,6 @@ export function createFakeLifecycle(
         instance,
         name: name.charAt(0).toUpperCase() + name.slice(1),
         version: "0.2.0",
-        file_tree: like.fileTree ?? "show",
         layouts: [],
         layout: null,
         views: like.folder

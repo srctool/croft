@@ -6,9 +6,6 @@
 import type { StageArea } from "./lifecycle/divider.ts";
 
 export interface Layout {
-  /** The file tree's share of the window's width; `null` until the user has resized it. */
-  sideSize(): Promise<number | null>;
-  setSideSize(size: number): Promise<void>;
   /** The workbench's side width and bottom height in px; `null` for one never set. */
   stageSizes(): Promise<Record<StageArea, number | null>>;
   setStageSize(area: StageArea, size: number): Promise<void>;
@@ -22,10 +19,6 @@ const commands = () => import("./bindings.ts").then((m) => m.commands);
 export function getLayout(): Layout {
   if ("__TAURI_INTERNALS__" in window) {
     return {
-      sideSize: async () => (await commands()).layoutSideSize(),
-      setSideSize: async (size) => {
-        await (await commands()).layoutSetSideSize(size);
-      },
       stageSizes: async () => (await commands()).layoutStageSizes(),
       setStageSize: async (area, size) => {
         await (await commands()).layoutSetStageSize(area, size);
@@ -36,14 +29,9 @@ export function getLayout(): Layout {
       },
     };
   }
-  let kept: number | null = null;
   let statusBar = true;
   const stage: Record<StageArea, number | null> = { side: null, bottom: null };
   return {
-    sideSize: async () => kept,
-    setSideSize: async (size) => {
-      kept = size;
-    },
     stageSizes: async () => ({ ...stage }),
     setStageSize: async (area, size) => {
       stage[area] = size;

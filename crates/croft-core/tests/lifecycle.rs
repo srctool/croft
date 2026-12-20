@@ -8,7 +8,7 @@
 use std::fs;
 
 use croft_core::fields::{FieldSpec, Fields};
-use croft_core::lifecycle::{Area, FileTree, workbench};
+use croft_core::lifecycle::{Area, workbench};
 use croft_core::paths::Paths;
 use croft_core::projects::{StateScope, StateStore};
 use croft_core::sprouts::{NoSecrets, Sprouts};
@@ -74,6 +74,7 @@ memory = { views = "40MB" }
 state = "field"
 
 [workbench]
+# ADR-71: Croft draws no file tree, so this old key is ignored and the workbench is the same.
 fileTree = "replace"
 layout = ["side:side"]
 
@@ -107,7 +108,6 @@ fn fr5_the_workbench_holds_the_views_of_the_parts_that_are_on() {
         .map(|v| (v.id.as_str(), v.area))
         .collect();
     assert_eq!(placed, [("list", Area::Main), ("side", Area::Side)]);
-    assert_eq!(bench.file_tree, FileTree::Replace);
     assert_eq!(bench.scope, StateScope::Field);
     assert_eq!(bench.expected_mb, 30);
     assert!(!bench.keep_alive);
@@ -132,7 +132,6 @@ fn fr27_a_sprout_that_declares_no_memory_is_counted_per_view() {
     assert_eq!(bench.views.len(), 1);
     assert_eq!(bench.expected_mb, 50);
     assert_eq!(bench.scope, StateScope::Project);
-    assert_eq!(bench.file_tree, FileTree::Show);
 }
 
 #[test]

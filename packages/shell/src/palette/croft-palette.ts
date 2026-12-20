@@ -13,11 +13,10 @@ import type { CommandInfo, Commands } from "../commands.ts";
 import type { Core, FieldDto } from "../core.ts";
 import type { Projects, ProjectsState } from "../projects.ts";
 import { deepActiveElement } from "../title-bar/croft-project-menu.ts";
-import { type PaletteKind, parseQuery, rank, rankFiles } from "./model.ts";
+import { type PaletteKind, parseQuery, rank } from "./model.ts";
 
 export type PaletteChoice =
   | { readonly kind: "command"; readonly id: string }
-  | { readonly kind: "file"; readonly path: string }
   | { readonly kind: "project"; readonly id: string }
   | { readonly kind: "recent"; readonly path: string }
   | { readonly kind: "field"; readonly id: string };
@@ -99,9 +98,6 @@ export class CroftPalette extends LitElement {
       this.commands.list(),
     ]);
     const offered = commands.filter((c) => this.offered(c, state, fields, field));
-    // Read once per opening, and only if files are searched.
-    let files: Promise<string[]> | undefined;
-
     const groups = [...new Set(offered.map((c) => c.source))].map((source) =>
       this.source(source, "commands", async (term) =>
         rank(
@@ -120,21 +116,6 @@ export class CroftPalette extends LitElement {
       ),
     );
     return [
-      this.source("Files", "files", async (term) => {
-        if (!state.active) return [];
-        files ??= this.projects.files(state.active);
-        return rankFiles(await files, term)
-          .slice(0, LIMIT)
-          .map((path) => {
-            const slash = path.lastIndexOf("/");
-            return {
-              id: `file:${path}`,
-              title: path.slice(slash + 1),
-              ...(slash < 0 ? {} : { subtitle: path.slice(0, slash) }),
-              onSelect: () => this.choose({ kind: "file", path }),
-            };
-          });
-      }),
       ...groups,
       this.source("Projects", "projects", async (term) =>
         rank(

@@ -6,6 +6,9 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ## [Unreleased]
 
+### Changed
+- **`[workbench] fileTree` is ignored** (srctool/croft#195, ADR-71): Croft draws no file tree of its own, so the key (`show`, `hide` or `replace`) does nothing. A manifest that still sets it is accepted, and validation and the install log warn `workbench.fileTree: ignored`; existing sprouts keep installing. The key is gone from the manifest schema. Nothing a sprout calls changed, so the API version stays: the plain tree a sprout may want is its own to draw, and `projects.roots`, `fs.list`, `fs.watch`, `projects.selection` and the per-project tree state are as before.
+
 ## [0.4.0], 2026-12-20
 
 ### Added
