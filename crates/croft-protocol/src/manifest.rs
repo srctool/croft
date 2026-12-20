@@ -114,6 +114,22 @@ pub fn validate_toml(text: &str) -> (Report, Option<Value>) {
 /// Validates a manifest already read into JSON.
 pub fn validate(manifest: &Value) -> Report {
     let mut report = Report::default();
+    // ADR-71: Croft draws no file tree, so `[workbench] fileTree` is gone from the schema. A
+    // sprout that still sets it keeps installing: the key is dropped before the schema sees it
+    // and a warning says it is ignored.
+    let mut stripped;
+    let mut manifest = manifest;
+    if manifest.pointer("/workbench/fileTree").is_some() {
+        stripped = manifest.clone();
+        if let Some(bench) = stripped.get_mut("workbench").and_then(Value::as_object_mut) {
+            bench.remove("fileTree");
+        }
+        report.warning(
+            "workbench.fileTree",
+            "ignored: Croft draws no file tree (ADR-71), so this key does nothing; a sprout that wants a tree draws its own. Remove it",
+        );
+        manifest = &stripped;
+    }
     // The schema is part of this crate; a failure to read it is a bug, reported as such.
     let Ok(schema) = serde_json::from_str::<Value>(SCHEMA) else {
         report.error(

@@ -84,6 +84,7 @@ fn fr3_companion_only_sprouts_have_no_dock_icon() {
     world.sprout("Mirror", COMPANION, &[]);
     world.sprout(
         "Devices",
+        // ADR-71: the old `fileTree` key is ignored; the sprout still installs and lists.
         &format!("\n[workbench]\nfileTree = \"hide\"\n{COMPANION}"),
         &[],
     );

@@ -40,12 +40,7 @@ const drag = async (page: Page, handle: Locator, x: number, y: number) => {
 
 test("FR-5 the panels have round corners and a gap between them", async ({ page }) => {
   await open(page);
-  for (const panel of [
-    area(page, "side"),
-    area(page, "main"),
-    area(page, "bottom"),
-    page.locator("croft-file-tree"),
-  ]) {
+  for (const panel of [area(page, "side"), area(page, "main"), area(page, "bottom")]) {
     expect(await css(panel, "border-top-left-radius")).toBe("10px");
   }
   const [left, main, low] = [
@@ -55,8 +50,6 @@ test("FR-5 the panels have round corners and a gap between them", async ({ page 
   ];
   expect(Math.round(main.x - (left.x + left.width))).toBe(6);
   expect(Math.round(low.y - (main.y + main.height))).toBe(6);
-  const tree = await box(page.locator("croft-file-tree"));
-  expect(Math.round(tree.x)).toBe(6);
 });
 
 test("FR-5 an area with no view takes no space and has no divider", async ({ page }) => {
@@ -135,15 +128,6 @@ test("FR-5 the settings pages are two panels", async ({ page }) => {
   expect(await css(section, "border-top-left-radius")).toBe("10px");
   const [a, b] = [await box(nav), await box(section)];
   expect(Math.round(b.x - (a.x + a.width))).toBe(6);
-});
-
-test("FR-4 the file tree is dragged across a sprout's view", async ({ page }) => {
-  await open(page);
-  const tree = page.locator("croft-file-tree");
-  const at = await box(tree);
-  const handle = page.locator('camo-pane[label="Resize file tree"] .divider');
-  await drag(page, handle, at.x + 400, at.y + 100);
-  expect(Math.abs((await box(tree)).width - 400)).toBeLessThan(6);
 });
 
 test("FR-4 a view closes and opens its sprout's side area through workbench.setSide", async ({

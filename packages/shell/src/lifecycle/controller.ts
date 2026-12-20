@@ -32,7 +32,6 @@ export interface Open {
   readonly instance: Instance;
   readonly field: string;
   readonly name: string;
-  readonly fileTree: Opening["file_tree"];
 }
 
 export class Controller {
@@ -103,7 +102,6 @@ export class Controller {
           instance: opening.instance,
           field,
           name: opening.name,
-          fileTree: opening.file_tree,
         });
         this.stage.open(key, opening, field);
       }

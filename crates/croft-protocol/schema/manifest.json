@@ -61,7 +61,6 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "fileTree": { "enum": ["show", "hide", "replace"] },
         "layout": {
           "description": "area:viewId entries, for example side:tests.",
           "type": "array",

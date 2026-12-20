@@ -115,8 +115,6 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             projects_cmd::projects_list,
             projects_cmd::projects_tree_state,
             projects_cmd::projects_save_tree_state,
-            layout_cmd::layout_side_size,
-            layout_cmd::layout_set_side_size,
             mcp_cmd::agents_page,
             mcp_cmd::agents_set,
             mcp_cmd::agents_set_act,

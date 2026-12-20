@@ -14,19 +14,11 @@ const fieldButton = (page: Page) => page.locator("croft-field-menu camo-icon-but
 
 const open = async (page: Page, typed = "") => {
   await page.goto("/?platform=mac");
-  await expect(page.locator("croft-file-tree").getByText("README.md")).toBeVisible();
+  await expect(page.locator("croft-project-chips .chip").first()).toBeVisible();
   await page.keyboard.press("Meta+Shift+KeyP");
   await expect(input(page)).toBeFocused();
   if (typed) await page.keyboard.type(typed);
 };
-
-test("FR-10 no prefix finds files and reveals the chosen one in the tree", async ({ page }) => {
-  await open(page, "main");
-  await expect(rows(page).first()).toContainText("main.rs");
-  await page.keyboard.press("Enter");
-  await expect(palette(page).locator("dialog")).toBeHidden();
-  await expect(page.locator('croft-file-tree li[aria-selected="true"]')).toContainText("main.rs");
-});
 
 test("FR-10 > lists commands under their source", async ({ page }) => {
   await open(page, ">");
@@ -62,7 +54,7 @@ test("FR-10 Install and Configure Sprouts opens the Sprouts page", async ({ page
 
 test("FR-10 Esc closes and returns focus", async ({ page }) => {
   await page.goto("/?platform=mac");
-  await expect(page.locator("croft-file-tree").getByText("README.md")).toBeVisible();
+  await expect(page.locator("croft-project-chips .chip").first()).toBeVisible();
   await fieldButton(page).focus();
   await page.keyboard.press("Meta+Shift+KeyP");
   await expect(input(page)).toBeFocused();

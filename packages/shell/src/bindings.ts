@@ -42,9 +42,6 @@ export const commands = {
 	projectsList: (id: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<EntryDto[]>("projects_list", { id, path }, options),
 	projectsTreeState: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<TreeStateDto>("projects_tree_state", { id }, options),
 	projectsSaveTreeState: (id: string, tree: TreeStateDto, options?: InvokeOptions) => __TAURI_INVOKE<null>("projects_save_tree_state", { id, tree }, options),
-	/**  The file tree's share of the window's width, or `None` until the user has resized it. */
-	layoutSideSize: (options?: InvokeOptions) => __TAURI_INVOKE<number | null>("layout_side_size", undefined, options),
-	layoutSetSideSize: (size: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_side_size", { size }, options),
 	/**  The agents the field knows, the tools they could use and what they did. */
 	agentsPage: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<AgentsPage>("agents_page", { field }, options),
 	/**  Allows, blocks or forgets an agent in a field. */
@@ -776,8 +773,6 @@ export type OpeningDto_Deserialize = {
 	instance: InstanceDto_Deserialize,
 	name: string,
 	version: string,
-	/**  `show`, `hide` or `replace`. */
-	file_tree: string,
 	views: ViewDto[],
 	/**  The layouts the manifest declares (ADR-68); none for a sprout with a fixed workbench. */
 	layouts: LayoutDto[],
@@ -793,8 +788,6 @@ export type OpeningDto_Serialize = {
 	instance: InstanceDto_Serialize,
 	name: string,
 	version: string,
-	/**  `show`, `hide` or `replace`. */
-	file_tree: string,
 	views: ViewDto[],
 	/**  The layouts the manifest declares (ADR-68); none for a sprout with a fixed workbench. */
 	layouts: LayoutDto[],

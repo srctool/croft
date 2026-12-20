@@ -9,7 +9,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use croft_core::installer::InstallerError;
 use croft_core::lifecycle::{
-    Area, FileTree, Instance, Kept, Lifecycle, LiveState, Was, Workbench, workbench,
+    Area, Instance, Kept, Lifecycle, LiveState, Was, Workbench, workbench,
 };
 use croft_core::paths::Paths;
 use croft_core::projects::{ProjectsError, StateScope, StateStore};
@@ -122,8 +122,6 @@ pub struct OpeningDto {
     pub instance: InstanceDto,
     pub name: String,
     pub version: String,
-    /// `show`, `hide` or `replace`.
-    pub file_tree: String,
     pub views: Vec<ViewDto>,
     /// The layouts the manifest declares (ADR-68); none for a sprout with a fixed workbench.
     pub layouts: Vec<LayoutDto>,
@@ -212,12 +210,6 @@ fn open(
         instance: InstanceDto::of(instance),
         name: bench.name,
         version: bench.version,
-        file_tree: match bench.file_tree {
-            FileTree::Show => "show",
-            FileTree::Hide => "hide",
-            FileTree::Replace => "replace",
-        }
-        .into(),
         views: bench
             .views
             .into_iter()

@@ -7,26 +7,26 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
 const settings = (page: Page) => page.locator("croft-settings");
-const treeRow = (page: Page) => page.locator("croft-file-tree li").last();
+const chipRow = (page: Page) => page.locator("croft-project-chips .tab").first();
 const nav = (page: Page, name: string) => settings(page).getByRole("button", { name, exact: true });
 
 const open = async (page: Page) => {
   await page.goto("/?platform=mac");
-  await expect(page.locator("croft-file-tree").getByText("README.md")).toBeVisible();
+  await expect(chipRow(page)).toBeVisible();
   await page.keyboard.press("Meta+Comma");
   await expect(settings(page).getByRole("heading", { name: "Look" })).toBeVisible();
 };
-const height = async (page: Page) => (await treeRow(page).boundingBox())?.height ?? 0;
+const height = async (page: Page) => (await chipRow(page).boundingBox())?.height ?? 0;
 const background = (page: Page) =>
   page.locator("croft-app .window").evaluate((el) => getComputedStyle(el).backgroundColor);
 
 test("FR-11 changing density and theme applies at once", async ({ page }) => {
   await open(page);
-  expect(Math.round(await height(page))).toBe(24);
+  const compact = Math.round(await height(page));
   await settings(page).getByRole("radio", { name: "Comfortable" }).check();
-  await expect.poll(() => height(page)).toBeGreaterThan(40);
+  await expect.poll(() => height(page)).toBeGreaterThan(compact);
   await settings(page).getByRole("radio", { name: "Compact" }).check();
-  await expect.poll(async () => Math.round(await height(page))).toBe(24);
+  await expect.poll(async () => Math.round(await height(page))).toBe(compact);
   const dark = await background(page);
   await settings(page).getByRole("radio", { name: "One Light" }).check();
   await expect.poll(() => background(page)).not.toBe(dark);

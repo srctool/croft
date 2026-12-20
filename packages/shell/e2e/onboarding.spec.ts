@@ -11,7 +11,6 @@ const heading = (page: Page, name: string) => page.getByRole("heading", { name }
 const option = (page: Page, headline: string) =>
   page.locator(`camo-list-item[headline="${headline}"]`);
 const chips = (page: Page) => page.locator("croft-project-chips .tab");
-const tree = (page: Page) => page.locator("croft-file-tree");
 const fieldButton = (page: Page) => page.locator("croft-field-menu camo-icon-button");
 
 const first = async (page: Page) => {
@@ -30,7 +29,6 @@ test("FR-1 first start shows only onboarding", async ({ page }) => {
   await first(page);
   await expect(fieldButton(page)).toHaveCount(0);
   await expect(chips(page)).toHaveCount(0);
-  await expect(tree(page)).toHaveCount(0);
   await expect(page.getByText("Sprouts are plugins")).toBeVisible();
 });
 
@@ -145,7 +143,7 @@ test("FR-1 an unsigned sprout needs a yes; a broken one is refused", async ({ pa
   await expect(chips(page).first()).toBeVisible();
 });
 
-test("FR-1 the switcher and tree appear once the field has a sprout", async ({ page }) => {
+test("FR-1 the switcher appears once the field has a sprout", async ({ page }) => {
   await page.goto("/?platform=mac&empty");
   await expect(button(page, "Add your first sprout")).toBeVisible();
   await expect(chips(page)).toHaveCount(0);
@@ -153,12 +151,11 @@ test("FR-1 the switcher and tree appear once the field has a sprout", async ({ p
   await button(page, "Add your first sprout").click();
   await button(page, "Install").click();
   await expect(chips(page).first()).toBeVisible();
-  await expect(tree(page)).toBeVisible();
 });
 
 test("H6 dragging names what a drop would do", async ({ page }) => {
   await page.goto("/?platform=mac");
-  await expect(tree(page)).toBeVisible();
+  await expect(chips(page).first()).toBeVisible();
   const overlay = page.locator("croft-drop-overlay").getByRole("status");
   await drag(page, { type: "enter", paths: ["/d/notes.sprout"] });
   await expect(overlay).toHaveText("Install sprout");

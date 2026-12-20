@@ -1,0 +1,17 @@
+# A sprout from before ADR-71 still sets `[workbench] fileTree`. Croft draws no file tree, so
+# the key is ignored, with a warning, and the sprout installs.
+# expect-warning: workbench.fileTree | ignored
+id = "acme.old-bench"
+name = "Old bench"
+version = "0.1.0"
+api = "^0.4"
+license = "Apache-2.0"
+
+[workbench]
+fileTree = "replace"
+layout = ["side:list"]
+
+[[contributes.views]]
+id = "list"
+part = "main"
+entry = "views/index.html"
