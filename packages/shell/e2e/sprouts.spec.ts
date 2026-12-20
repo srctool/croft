@@ -155,6 +155,22 @@ test("FR-23 the Sprouts page turns a sprout off, and on again after showing what
   await expect(onSwitch(page, "Graft")).toBeChecked();
 });
 
+test("FR-23 the Sprouts page uninstalls a sprout after asking, and Cancel changes nothing", async ({
+  page,
+}) => {
+  await open(page);
+  await sproutsPage(page);
+  const row = page.locator('croft-sprouts-page li[data-id="acme.tend"]');
+  await row.getByRole("button", { name: "Uninstall Tend" }).click();
+  await expect(page.getByText("Uninstall Tend?")).toBeVisible();
+  await expect(page.getByText("project files are not touched")).toBeVisible();
+  await page.locator('camo-button[text="Cancel"]').click();
+  await expect(row).toBeVisible();
+  await row.getByRole("button", { name: "Uninstall Tend" }).click();
+  await page.locator('camo-button[text="Uninstall"]').click();
+  await expect(row).toHaveCount(0);
+});
+
 test("H14 an empty field offers to add a sprout", async ({ page }) => {
   await page.goto("/?platform=mac&empty");
   await page.keyboard.press("Meta+Comma");

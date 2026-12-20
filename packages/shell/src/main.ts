@@ -13,14 +13,7 @@ import { appCalls, type Calls } from "./calls.ts";
 import { appCommands } from "./commands.ts";
 import { type Core, type FieldDto, getCore } from "./core.ts";
 import type { CroftSproutButton, DockAction } from "./dock/croft-sprout-button.ts";
-import {
-  appDock,
-  type Dock,
-  type DockItem,
-  type DockPrefs,
-  type DockState,
-  emptyDock,
-} from "./dock.ts";
+import { appDock, type Dock, type DockPrefs, type DockState, emptyDock } from "./dock.ts";
 import "./dock/croft-sprout-button.ts";
 import { neighbour } from "./dock/model.ts";
 import { createFakeCalls } from "./fake-core/calls.ts";
@@ -48,6 +41,7 @@ import { createFakeSidecars } from "./fake-core/sidecars.ts";
 import { createFakeUsage } from "./fake-core/usage.ts";
 import { appInstaller, type InstalledSprout, type Installer } from "./install.ts";
 import type { SproutsAction } from "./installer/croft-sprouts-page.ts";
+import { uninstallText } from "./installer/model.ts";
 import { appKeymap, type Keymap } from "./keymap.ts";
 import { type AppMenu, appMenu, createFakeMenu, type Menu } from "./menu.ts";
 import "./installer/croft-configure.ts";
@@ -205,7 +199,7 @@ export class CroftApp extends LitElement {
   @state() private liveSprouts = 0;
   /** The sprout whose workbench fills the main area. */
   @state() private focused: string | null = null;
-  @state() private uninstalling: DockItem | null = null;
+  @state() private uninstalling: { id: string; name: string; dev: boolean } | null = null;
   @state() private running: readonly RunningSprout[] = [];
   @query("croft-stage") private stage!: CroftStage;
   @query("croft-companion-area") private companionArea!: CroftCompanionArea | null;
@@ -731,6 +725,7 @@ export class CroftApp extends LitElement {
     else if (action.kind === "installFolder") await this.install(await this.installer.pickFolder());
     else if (action.kind === "configure") this.configuring = action.id;
     else if (action.kind === "reload") await this.controller?.reload(action.id);
+    else if (action.kind === "uninstall") this.uninstalling = action;
     else if (this.field) await this.dockPort.disable(this.field.id, action.id);
   }
 
@@ -808,7 +803,7 @@ export class CroftApp extends LitElement {
     return this.flow !== null && this.flow !== "install";
   }
 
-  private async uninstall(sprout: DockItem): Promise<void> {
+  private async uninstall(sprout: { id: string }): Promise<void> {
     this.uninstalling = null;
     try {
       await this.dockPort.uninstall(sprout.id);
@@ -823,21 +818,19 @@ export class CroftApp extends LitElement {
     const cancel = (): void => {
       this.uninstalling = null;
     };
-    return html`<camo-dialog
-      open
-      title=${`Uninstall ${sprout.name}?`}
-      message=${
-        sprout.dev
-          ? "Removes it from every field, with its settings, stored data and secrets. Your source folder stays."
-          : "Removes it from every field, with its files, settings, stored data and secrets. Files in your projects stay."
-      }
-      @camo-close=${cancel}
-    >
-      <camo-button slot="dismiss" appearance="ghost" text="Cancel" @click=${cancel}></camo-button>
+    const say = uninstallText(sprout);
+    return html`<camo-dialog open title=${say.title} message=${say.message} @camo-close=${cancel}>
+      <camo-button
+        slot="dismiss"
+        appearance="ghost"
+        text="Cancel"
+        autofocus
+        @click=${cancel}
+      ></camo-button>
       <camo-button
         slot="confirm"
         tone="error"
-        text="Uninstall"
+        text=${say.confirm}
         @click=${() => void this.uninstall(sprout)}
       ></camo-button>
     </camo-dialog>`;
