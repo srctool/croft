@@ -78,7 +78,6 @@ export class CroftFileTree extends LitElement {
     this.loaded = null;
     this.failed = false;
     if (!id) return;
-    performance.mark("croft:project-switch");
     try {
       const saved = await this.projects.treeState(id);
       const folders = new Map([["", await this.projects.list(id, "")]]);
@@ -96,7 +95,6 @@ export class CroftFileTree extends LitElement {
         selection: new Set(saved.selection),
       };
       await this.updateComplete;
-      performance.measure("croft:project-restored", "croft:project-switch");
     } catch (error) {
       console.error("croft: couldn't read the project's files", error);
       this.failed = true;

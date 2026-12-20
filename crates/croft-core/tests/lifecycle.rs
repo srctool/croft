@@ -44,7 +44,7 @@ impl World {
         fs::write(
             folder.join("sprout.toml"),
             format!(
-                "id = \"{id}\"\nname = \"{name}\"\nversion = \"1.0.0\"\napi = \"^0.4\"\n\
+                "id = \"{id}\"\nname = \"{name}\"\nversion = \"1.0.0\"\napi = \"^0.5\"\n\
                  license = \"Apache-2.0\"\n{extra}"
             ),
         )
@@ -118,6 +118,50 @@ fn fr5_the_workbench_holds_the_views_of_the_parts_that_are_on() {
     let bench = workbench(&sprouts, &world.field, &id).unwrap();
     assert_eq!(bench.views[2].area, Area::Bottom);
     assert_eq!(bench.expected_mb, 70);
+}
+
+#[test]
+fn nfr_5_picture_in_picture_follows_the_parts_that_ask_and_are_on() {
+    let world = World::new();
+    let plain = world.sprout(
+        "plain",
+        "[[contributes.views]]\nid = \"list\"\npart = \"main\"\nentry = \"list.html\"\n",
+    );
+    let player = world.sprout(
+        "player",
+        r#"
+[[parts]]
+id = "list"
+required = true
+
+[[parts]]
+id = "video"
+default = false
+permissions = { ui = { pictureInPicture = true } }
+
+[[contributes.views]]
+id = "list"
+part = "list"
+entry = "list.html"
+"#,
+    );
+    let sprouts = Sprouts::new(world.paths.clone());
+    let pip = |id: &str| {
+        workbench(&sprouts, &world.field, id)
+            .unwrap()
+            .picture_in_picture
+    };
+
+    assert!(!pip(&plain), "a sprout that doesn't ask gets none");
+    assert!(!pip(&player), "the part that asks is off");
+    sprouts
+        .set_parts(&world.field, &player, &["list".into(), "video".into()])
+        .unwrap();
+    assert!(pip(&player), "the part that asks is on");
+    sprouts
+        .set_parts(&world.field, &player, &["list".into()])
+        .unwrap();
+    assert!(!pip(&player), "turning the part off takes it back");
 }
 
 #[test]

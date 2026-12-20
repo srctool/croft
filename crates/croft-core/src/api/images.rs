@@ -12,33 +12,43 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::{Api, Notice};
-use crate::images::{self, ImageSize, Priority, State, Version, Waiter};
+use crate::images::{self, ImageSize, Lane, Priority, State, Version, Waiter, pool_size};
 
 impl Api {
-    /// Starts the thread that makes the cached versions. The host calls it once at launch; until
-    /// then (or in a headless core) an ask answers `pending` and nothing is made. The thread ends
-    /// when the last `Arc` of the API is gone.
+    /// Starts the workers that make the cached versions: a small pool (see [`pool_size`]), never
+    /// a thread per job. The first only takes what a sprout asked for or the carousel needs next,
+    /// so a visible tile never waits for the scan of the project; the others take the most urgent
+    /// job there is. A job that fails is marked and the worker goes on. The host calls this once
+    /// at launch; until then (or in a headless core) an ask answers `pending` and nothing is
+    /// made. The workers end when the last `Arc` of the API is gone.
     pub fn start_images(self: &Arc<Self>) {
-        let queue = Arc::clone(&self.images);
-        let api: Weak<Api> = Arc::downgrade(self);
-        std::thread::spawn(move || {
-            loop {
-                let Some(version) = queue.next(Duration::from_secs(1)) else {
-                    if api.strong_count() == 0 {
-                        return;
+        for worker in 0..pool_size() {
+            let queue = Arc::clone(&self.images);
+            let api: Weak<Api> = Arc::downgrade(self);
+            let lane = if worker == 0 {
+                Lane::Visible
+            } else {
+                Lane::Any
+            };
+            std::thread::spawn(move || {
+                loop {
+                    let Some(version) = queue.next(Duration::from_secs(1), lane) else {
+                        if api.strong_count() == 0 {
+                            return;
+                        }
+                        continue;
+                    };
+                    let made = version.render();
+                    let waiters = queue.done(&version, made.is_ok());
+                    let (Ok(path), Some(api)) = (made, api.upgrade()) else {
+                        continue;
+                    };
+                    for waiter in waiters {
+                        api.image_ready(&waiter, version.size, path.clone());
                     }
-                    continue;
-                };
-                let made = version.render();
-                let waiters = queue.done(&version, made.is_ok());
-                let (Ok(path), Some(api)) = (made, api.upgrade()) else {
-                    continue;
-                };
-                for waiter in waiters {
-                    api.image_ready(&waiter, version.size, path.clone());
                 }
-            }
-        });
+            });
+        }
     }
 
     fn image_ready(&self, waiter: &Waiter, size: ImageSize, made: PathBuf) {

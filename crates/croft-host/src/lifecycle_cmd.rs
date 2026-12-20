@@ -122,6 +122,8 @@ pub struct OpeningDto {
     pub instance: InstanceDto,
     pub name: String,
     pub version: String,
+    /// The views' frames may use picture-in-picture (the sprout asked, `ui.pictureInPicture`).
+    pub picture_in_picture: bool,
     pub views: Vec<ViewDto>,
     /// The layouts the manifest declares (ADR-68); none for a sprout with a fixed workbench.
     pub layouts: Vec<LayoutDto>,
@@ -210,6 +212,7 @@ fn open(
         instance: InstanceDto::of(instance),
         name: bench.name,
         version: bench.version,
+        picture_in_picture: bench.picture_in_picture,
         views: bench
             .views
             .into_iter()

@@ -13,6 +13,13 @@ import { collectTokens, ThemeSync } from "./theme.ts";
 /** The sandbox every view frame gets. `allow-same-origin` must never be in it. */
 export const FRAME_SANDBOX = "allow-scripts";
 
+/**
+ * The only browser feature a view frame may ever be given (a permission policy, not the CSP), and
+ * only for a sprout whose part declares `ui.pictureInPicture`. The browser still needs a click in
+ * the view. Full screen goes through `ui.setFullScreen`; no clipboard, camera or microphone.
+ */
+export const FRAME_ALLOW_PICTURE_IN_PICTURE = "picture-in-picture";
+
 export type Platform = "windows" | "other";
 
 /** Windows' WebView2 can't give a custom scheme its own origin, so the id goes in the path (R-2). */
@@ -37,6 +44,8 @@ export interface ViewSpec {
   viewId: string;
   /** The view's HTML file inside the sprout, from its manifest (`entry`). */
   entry: string;
+  /** The sprout declared `ui.pictureInPicture`: the frame gets `allow` for it, nothing else. */
+  pictureInPicture?: boolean;
   /** Loads this instead: the browser dev shell has no `sprout` scheme. */
   src?: string;
 }
@@ -83,6 +92,7 @@ export class FrameHost {
     const frame = this.#document.createElement("iframe");
     // Scripts only: no same-origin access, no forms, no popups, no top navigation.
     frame.setAttribute("sandbox", FRAME_SANDBOX);
+    if (spec.pictureInPicture) frame.setAttribute("allow", FRAME_ALLOW_PICTURE_IN_PICTURE);
     frame.title = `${spec.sproutId}: ${spec.viewId}`;
     frame.src = spec.src ?? this.url(spec.sproutId, spec.entry);
     parent.append(frame);

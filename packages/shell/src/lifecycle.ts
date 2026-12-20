@@ -21,6 +21,8 @@ export interface Opening {
   readonly instance: Instance;
   readonly name: string;
   readonly version: string;
+  /** The views' frames may show video in a picture-in-picture window (`ui.pictureInPicture`). */
+  readonly picture_in_picture: boolean;
   readonly views: readonly ViewInfo[];
   /** The layouts the manifest declares (ADR-68); none for a fixed workbench. */
   readonly layouts: readonly { id: string; title: string; views: readonly string[] }[];

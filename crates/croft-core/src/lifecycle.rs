@@ -53,6 +53,8 @@ pub struct Workbench {
     /// Keeps working while hidden, so it's never frozen.
     pub keep_alive: bool,
     pub expected_mb: u32,
+    /// A part that is on asks to show video in a picture-in-picture window (`ui.pictureInPicture`).
+    pub picture_in_picture: bool,
     pub views: Vec<View>,
     /// `contributes.workbench.layouts` of the parts that are on; the first is the default.
     pub layouts: Vec<Layout>,
@@ -164,6 +166,15 @@ pub fn workbench(sprouts: &Sprouts, field: &str, id: &str) -> Result<Workbench, 
             .and_then(Value::as_bool)
             .unwrap_or(false),
         expected_mb,
+        picture_in_picture: sprouts
+            .permissions(field, id)?
+            .iter()
+            .any(|(_, permissions)| {
+                permissions
+                    .pointer("/ui/pictureInPicture")
+                    .and_then(Value::as_bool)
+                    == Some(true)
+            }),
         views,
         layouts: layouts(&manifest, &on),
     })
