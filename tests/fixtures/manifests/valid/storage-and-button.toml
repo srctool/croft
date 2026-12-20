@@ -1,0 +1,34 @@
+# A part that runs a program from its own storage, and a Settings button for a declared command.
+id = "acme.tools"
+name = "Tools"
+version = "0.1.0"
+api = "^0.6"
+license = "Apache-2.0"
+
+[[parts]]
+id = "main"
+permissions = { process = ["storage", "git"] }
+
+[[contributes.views]]
+id = "main"
+part = "main"
+entry = "views/index.html"
+
+[[contributes.commands]]
+id = "tools.download"
+part = "main"
+title = "Download the tool"
+
+[[contributes.settings]]
+kind = "button"
+id = "download"
+part = "main"
+label = "Download ffmpeg"
+command = "tools.download"
+status = "ffmpegStatus"
+
+[[contributes.settings]]
+kind = "toggle"
+id = "other"
+part = "main"
+label = "A kind that isn't specified yet passes"

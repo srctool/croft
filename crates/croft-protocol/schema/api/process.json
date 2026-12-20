@@ -15,7 +15,7 @@
       "type": "object",
       "required": ["command"],
       "properties": {
-        "command": { "description": "An executable name, resolved by the host.", "type": "string", "minLength": 1 },
+        "command": { "description": "An executable name, resolved by the host. With the manifest permission `process = [\"storage\"]` it may instead be a relative path under the sprout's storage root, such as bin/ffmpeg: never absolute, never with `..`, and not through a link that leaves storage.", "type": "string", "minLength": 1 },
         "args": { "type": "array", "items": { "type": "string" } },
         "cwd": { "$ref": "common.json#/definitions/Uri" },
         "env": { "type": "object", "additionalProperties": { "type": "string" } }
