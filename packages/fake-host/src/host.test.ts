@@ -282,6 +282,23 @@ test("FR-40 what the fake host can't model answers -32004, after the permission 
   });
 });
 
+test("FR-40 a program in storage needs process.storage; a bare name needs only process", async () => {
+  const named = new FakeHost({ manifest: manifest(["process"]) });
+  assert.equal(
+    await code(named.call(view, "process.spawn", { command: "bin/ffmpeg" })),
+    ErrorCode.PermissionDenied,
+  );
+  assert.equal(
+    await code(named.call(view, "process.spawn", { command: "git" })),
+    ErrorCode.NotAvailable,
+  );
+  const kept = new FakeHost({ manifest: manifest(["process", "process.storage"]) });
+  assert.equal(
+    await code(kept.call(view, "process.spawn", { command: "bin/ffmpeg" })),
+    ErrorCode.NotAvailable,
+  );
+});
+
 test("FR-40 binary seed files read back byte for byte, and fs.streamUrl serves them", async () => {
   const host = new FakeHost({
     manifest: manifest(["fs.read"]),

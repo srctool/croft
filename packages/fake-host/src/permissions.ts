@@ -14,6 +14,7 @@ export type Permission =
   | "system.open"
   | "ui.pictureInPicture"
   | "process"
+  | "process.storage"
   | "network"
   | "secrets"
   | "clipboard.read"

@@ -207,6 +207,13 @@ fn collect_permissions(declared: &Value, out: &mut BTreeSet<String>) {
                     out.insert(format!("clipboard.{access}"));
                 }
             }
+            // `process = ["storage"]` also lets the sprout run a program from its own storage.
+            Value::Array(programs)
+                if name == "process" && programs.iter().any(|p| p.as_str() == Some("storage")) =>
+            {
+                out.insert(name.clone());
+                out.insert("process.storage".to_owned());
+            }
             Value::Object(scopes) if name == "fs" || name == "system" || name == "ui" => {
                 for (access, scope) in scopes {
                     let declared = match scope {
@@ -310,6 +317,15 @@ entry = "views/index.html"
         assert_eq!(
             DevManifest::parse(text, "m").expect("parses").permissions,
             ["clipboard.read", "clipboard.write"]
+        );
+    }
+
+    #[test]
+    fn us7_process_storage_is_its_own_permission_beside_process() {
+        let text = "id = \"a.b\"\nname = \"B\"\nversion = \"1.0.0\"\napi = \"^0.6\"\nlicense = \"MIT\"\n[[parts]]\nid = \"x\"\npermissions = { process = [\"git\"] }\n[[parts]]\nid = \"y\"\npermissions = { process = [\"storage\"] }\n";
+        assert_eq!(
+            DevManifest::parse(text, "m").expect("parses").permissions,
+            ["process", "process.storage"]
         );
     }
 
