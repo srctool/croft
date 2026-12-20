@@ -13,12 +13,20 @@ import type { Companions } from "../companions.ts";
 import type { Core, FieldDto, LookDto } from "../core.ts";
 import type { Keymap } from "../keymap.ts";
 import type { Permissions, PermissionsPage } from "../permissions.ts";
+import type { SettingsButton, SettingsButtons } from "../settings-buttons.ts";
 import { ACCENTS, schemeFor } from "../theme/compact.ts";
 import type { MemoryReport, Storage, Usage } from "../usage.ts";
 import "./croft-agents.ts";
 import "./croft-integrations.ts";
 import "./croft-keymap.ts";
-import { formatBytes, GROUPS, LATER, type RunningSprout, type SettingsPage } from "./model.ts";
+import {
+  bySprout,
+  formatBytes,
+  GROUPS,
+  LATER,
+  type RunningSprout,
+  type SettingsPage,
+} from "./model.ts";
 
 @customElement("croft-settings")
 export class CroftSettings extends LitElement {
@@ -146,6 +154,10 @@ export class CroftSettings extends LitElement {
   @property({ attribute: false }) keymap!: Keymap;
   @property({ attribute: false }) agents!: Agents;
   @property({ attribute: false }) companions!: Companions;
+  @property({ attribute: false }) settingsButtons!: SettingsButtons;
+  /** Counts the `settings.changed` notices of sprouts, so the buttons' status text is read again. */
+  @property({ type: Number }) settingsTick = 0;
+  @state() private buttons: SettingsButton[] | null = null;
   /** Whether keys are shown the Mac way. */
   @property({ type: Boolean }) mac = false;
   /** The project on screen, whose trust and grants Permissions shows. */
@@ -161,7 +173,9 @@ export class CroftSettings extends LitElement {
 
   override updated(changed: PropertyValues): void {
     const moved = this.page === "permissions" && (changed.has("field") || changed.has("project"));
-    if (changed.has("page") || moved) void this.load();
+    const options =
+      this.page === "options" && (changed.has("field") || changed.has("settingsTick"));
+    if (changed.has("page") || moved || options) void this.load();
   }
 
   private async load(): Promise<void> {
@@ -171,7 +185,9 @@ export class CroftSettings extends LitElement {
         this.fieldNames = new Map((await this.core.fieldsList()).map((f) => [f.id, f.spec.name]));
         this.storage = await this.usage.storage();
       } else if (this.page === "memory") this.memory = await this.usage.memory();
-      else if (this.page === "permissions" && this.field) {
+      else if (this.page === "options" && this.field) {
+        this.buttons = await this.settingsButtons.list(this.field.id);
+      } else if (this.page === "permissions" && this.field) {
         this.allowed = await this.permissions.page(this.field.id, this.project?.id ?? null);
       }
     } catch (error) {
@@ -447,7 +463,31 @@ export class CroftSettings extends LitElement {
     }`;
   }
 
+  /** Each sprout's buttons, with the text of the setting a button names beside it (#210). */
+  private optionsPage() {
+    if (!this.field) return html`<p>Make or pick a field first; sprouts are turned on in it.</p>`;
+    const buttons = this.buttons;
+    if (!buttons) return html`<p>Reading…</p>`;
+    if (!buttons.length) return html`<p>No sprout in this field has options to press.</p>`;
+    const field = this.field.id;
+    return html`${bySprout(buttons).map(
+      (own) => html`<h2>${own[0]?.sprout_name}</h2>
+        ${own.map(
+          (b) => html`<p>
+            <camo-button
+              appearance="tonal"
+              text=${b.label}
+              aria-label=${b.label}
+              @click=${() => void this.act(() => this.settingsButtons.press(field, b.command))}
+            ></camo-button>
+            ${b.status === null ? nothing : html` <span data-status=${b.id}>${b.status}</span>`}
+          </p>`,
+        )}`,
+    )}`;
+  }
+
   private body() {
+    if (this.page === "options") return this.optionsPage();
     if (this.page === "look") return this.look();
     if (this.page === "keymap") {
       return html`<croft-keymap

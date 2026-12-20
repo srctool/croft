@@ -457,7 +457,7 @@ fn semantic_checks(report: &mut Report, manifest: &Value) {
     match semver::VersionReq::parse(text("api")) {
         Err(error) => report.error(
             "api",
-            format!("`{}` isn't a SemVer range like ^0.5: {error}", text("api")),
+            format!("`{}` isn't a SemVer range like ^0.6: {error}", text("api")),
         ),
         Ok(range) => {
             let served = crate::api_version();
@@ -597,6 +597,26 @@ fn semantic_checks(report: &mut Report, manifest: &Value) {
                     );
                 }
             }
+        }
+    }
+    let commands = ids("commands", "id");
+    for (index, entry) in contributes
+        .and_then(|c| c.get("settings"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        if entry.get("kind").and_then(Value::as_str) != Some("button") {
+            continue;
+        }
+        if let Some(command) = entry.get("command").and_then(Value::as_str)
+            && !commands.contains(&command)
+        {
+            report.error(
+                format!("contributes.settings[{index}].command"),
+                unknown_reference("command", command, &commands),
+            );
         }
     }
     for (index, menu) in contributes

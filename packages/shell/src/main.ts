@@ -37,6 +37,7 @@ import { createFakeInstaller } from "./fake-core/install.ts";
 import { createFakeKeymap } from "./fake-core/keymap.ts";
 import { createFakeLifecycle } from "./fake-core/lifecycle.ts";
 import { createFakePermissions } from "./fake-core/permissions.ts";
+import { createFakeSettingsButtons } from "./fake-core/settings-buttons.ts";
 import { createFakeSidecars } from "./fake-core/sidecars.ts";
 import { createFakeUsage } from "./fake-core/usage.ts";
 import { appInstaller, type InstalledSprout, type Installer } from "./install.ts";
@@ -60,6 +61,7 @@ import type { RunningSprout, SettingsPage } from "./settings/model.ts";
 import "./permissions/croft-permission-prompt.ts";
 import { type Api, appApi, noApi } from "./api.ts";
 import { appOpeners, noOpeners, type Openers } from "./openers.ts";
+import { appSettingsButtons, type SettingsButtons } from "./settings-buttons.ts";
 import { appUi, noUi, type Ui, type UiAsk, type UiShown } from "./ui.ts";
 import "./ui/croft-ui-ask.ts";
 import { emptyStatus, type StatusData } from "./status-bar/model.ts";
@@ -207,6 +209,9 @@ export class CroftApp extends LitElement {
   private sproutsPort: Sprouts = appSprouts;
   private calls: Calls = appCalls;
   private permissions!: Permissions;
+  private settingsButtons!: SettingsButtons;
+  /** Counts what sprouts' settings did, so Settings reads their buttons' status text again. */
+  @state() private settingsTick = 0;
   private sidecars: Sidecars = appSidecars;
   private api: Api = appApi;
   @state() private status: StatusData = emptyStatus;
@@ -346,6 +351,7 @@ export class CroftApp extends LitElement {
     this.notices = inApp ? appNotices(chrome.label) : createFakeNotices();
     // Lets `pnpm shell:dev` and the browser tests play a sprout or the host posting.
     if (!inApp) Object.assign(window, { croftNotices: this.notices });
+    this.settingsButtons = inApp ? appSettingsButtons : createFakeSettingsButtons();
     if (inApp) this.permissions = appPermissions(chrome.label);
     else {
       const fake = createFakePermissions();
@@ -596,7 +602,10 @@ export class CroftApp extends LitElement {
           if (from === sprout) return;
           const { topic, payload } = params as { topic: string; payload: unknown };
           this.stage?.deliver(field, sprout, topic, payload);
-        } else this.stage?.notify(field, sprout, method, params);
+        } else {
+          if (method === "settings.changed") this.settingsTick++;
+          this.stage?.notify(field, sprout, method, params);
+        }
       },
       () => void showJobs().catch(() => {}),
     );
@@ -1059,6 +1068,8 @@ export class CroftApp extends LitElement {
                 .core=${this.core}
                 .usage=${this.usage}
                 .permissions=${this.permissions}
+                .settingsButtons=${this.settingsButtons}
+                .settingsTick=${this.settingsTick}
                 .keymap=${this.keymapPort}
                 .agents=${this.agentsPort}
                 .companions=${this.companionsPort}
