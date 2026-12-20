@@ -81,6 +81,8 @@ export const commands = {
 	 *  else is Croft's own, and the shell runs it.
 	 */
 	menuRun: (field: string, id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("menu_run", { field, id }, options),
+	/**  The buttons the field's sprouts contribute, with their status text as of now. */
+	settingsButtons: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<SettingsButtonDto_Serialize[]>("settings_buttons", { field }, options),
 	keymapPage: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<KeymapPageDto_Serialize>("keymap_page", { field }, options),
 	keymapCheck: (field: string, command: string, key: string, scope: string | null, options?: InvokeOptions) => __TAURI_INVOKE<KeyCheckDto_Serialize>("keymap_check", { field, command, key, scope }, options),
 	keymapBind: (field: string, command: string, key: string, scope: string | null, replace: boolean, options?: InvokeOptions) => __TAURI_INVOKE<KeymapPageDto_Serialize>("keymap_bind", { field, command, key, scope, replace }, options),
@@ -950,6 +952,28 @@ export type RunningDto_Serialize = {
 	mb: number,
 	/**  Never frozen: no `saveState`, or `keepAlive`. */
 	always_live: boolean,
+};
+
+export type SettingsButtonDto = SettingsButtonDto_Serialize | SettingsButtonDto_Deserialize;
+
+export type SettingsButtonDto_Deserialize = {
+	sprout: string,
+	sprout_name: string,
+	id: string,
+	label: string,
+	command: string,
+	/**  The text of the setting the button names, when it has a value. */
+	status?: string | null,
+};
+
+export type SettingsButtonDto_Serialize = {
+	sprout: string,
+	sprout_name: string,
+	id: string,
+	label: string,
+	command: string,
+	/**  The text of the setting the button names, when it has a value. */
+	status: string | null,
 };
 
 /**  A sidecar's state changed (FR-12): the shell shows or hides the recovery panel. */
