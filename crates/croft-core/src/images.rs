@@ -327,6 +327,26 @@ pub enum Priority {
     Scan = 2,
 }
 
+/// Which jobs a worker may take. One worker of the pool only makes what a sprout asked for or
+/// what the carousel needs next, so the scan of a big project never holds every worker.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lane {
+    /// Asked and Ahead jobs only.
+    Visible,
+    /// Anything, the most urgent first.
+    Any,
+}
+
+/// How many workers make versions: the cores but one, at least two (one of them is
+/// [`Lane::Visible`]) and at most eight, however many images are waiting.
+#[must_use]
+pub fn pool_size() -> usize {
+    std::thread::available_parallelism()
+        .map_or(2, std::num::NonZeroUsize::get)
+        .saturating_sub(1)
+        .clamp(2, 8)
+}
+
 #[derive(Default)]
 struct Inner {
     queues: [VecDeque<Version>; 3],
@@ -385,19 +405,21 @@ impl Queue {
         }
         if inner.queued.insert(key) {
             inner.queues[priority as usize].push_back(version.clone());
-        } else if priority == Priority::Asked {
-            // Asked for while waiting in a slower line: it moves to the front.
-            for queue in &mut inner.queues[1..] {
-                if let Some(at) = queue.iter().position(|v| v == version) {
-                    if let Some(job) = queue.remove(at) {
-                        inner.queues[0].push_back(job);
+        } else {
+            // Asked for again while waiting in a slower line: it moves up to this one.
+            let line = priority as usize;
+            for slower in line + 1..inner.queues.len() {
+                if let Some(at) = inner.queues[slower].iter().position(|v| v == version) {
+                    if let Some(job) = inner.queues[slower].remove(at) {
+                        inner.queues[line].push_back(job);
                     }
                     break;
                 }
             }
         }
         drop(inner);
-        self.wake.notify_one();
+        // All of them: a worker that may not take this job must not eat the wake-up.
+        self.wake.notify_all();
         State::Pending
     }
 
@@ -442,14 +464,22 @@ impl Queue {
         self.wake.notify_all();
     }
 
-    /// The next version to make, waiting up to `wait` for one; `None` on timeout or stop.
-    pub fn next(&self, wait: std::time::Duration) -> Option<Version> {
+    /// The next version a worker of this `lane` makes, waiting up to `wait` for one; `None` on
+    /// timeout or stop. The most urgent line goes first: Asked, then Ahead, then Scan.
+    pub fn next(&self, wait: std::time::Duration, lane: Lane) -> Option<Version> {
+        let reach = match lane {
+            Lane::Visible => 2,
+            Lane::Any => 3,
+        };
         let mut inner = self.lock();
         loop {
             if inner.stop {
                 return None;
             }
-            if let Some(job) = inner.queues.iter_mut().find_map(VecDeque::pop_front) {
+            if let Some(job) = inner.queues[..reach]
+                .iter_mut()
+                .find_map(VecDeque::pop_front)
+            {
                 return Some(job);
             }
             let (guard, timeout) = self
@@ -457,7 +487,7 @@ impl Queue {
                 .wait_timeout(inner, wait)
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             inner = guard;
-            if timeout.timed_out() && inner.queues.iter().all(VecDeque::is_empty) {
+            if timeout.timed_out() && inner.queues[..reach].iter().all(VecDeque::is_empty) {
                 return None;
             }
         }
