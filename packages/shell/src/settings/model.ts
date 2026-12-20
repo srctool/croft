@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Croft contributors
 
+import type { SettingsButton } from "../settings-buttons.ts";
+
 /** The Settings tab's pages (Host Screens, Settings map) and how it writes numbers. */
 
 export type SettingsPage =
@@ -9,6 +11,7 @@ export type SettingsPage =
   | "integrations"
   | "sprouts"
   | "permissions"
+  | "options"
   | "general"
   | "storage"
   | "memory"
@@ -28,6 +31,7 @@ export const GROUPS: readonly {
       ["integrations", "Integrations"],
       ["sprouts", "Sprouts"],
       ["permissions", "Permissions"],
+      ["options", "Sprout options"],
     ],
   },
   {
@@ -48,6 +52,17 @@ export const LATER: Partial<Record<SettingsPage, string>> = {
   general: "There is nothing to set for Croft as a whole yet.",
   updates: "Updates are checked once releases of Croft exist.",
 };
+
+/** The buttons grouped by their sprout, in the order the sprouts first appear. */
+export function bySprout(buttons: readonly SettingsButton[]): SettingsButton[][] {
+  const groups = new Map<string, SettingsButton[]>();
+  for (const button of buttons) {
+    const own = groups.get(button.sprout) ?? [];
+    own.push(button);
+    groups.set(button.sprout, own);
+  }
+  return [...groups.values()];
+}
 
 export function formatBytes(bytes: number): string {
   const units = ["B", "KB", "MB", "GB"];

@@ -243,6 +243,57 @@ impl Api {
         }
     }
 
+    /// Resolves `bin/ffmpeg` under the sprout's storage root. The path is relative, has no `.`,
+    /// `..` or empty step, and the real file (after links) must still be inside storage.
+    fn storage_program(&self, origin: &Origin<'_>, relative: &str) -> Result<PathBuf, CallError> {
+        let refused = || {
+            denied(
+                "croft-process-spawn-denied",
+                "A program in storage is a relative path inside storage.",
+            )
+        };
+        let absolute =
+            relative.starts_with(['/', '\\']) || relative.as_bytes().get(1) == Some(&b':');
+        if absolute
+            || relative
+                .split(['/', '\\'])
+                .any(|step| matches!(step, "" | "." | ".."))
+        {
+            return Err(refused());
+        }
+        let io = || {
+            fail(
+                -32603,
+                "croft-process-spawn-failed",
+                "Storage couldn't be read.",
+            )
+        };
+        let root = self
+            .paths
+            .storage_dir(origin.field, origin.sprout)
+            .map_err(|_| io())?;
+        let not_found = || {
+            missing(
+                "croft-process-spawn-notFound",
+                "No such program in this sprout's storage.",
+            )
+        };
+        let root = std::fs::canonicalize(root).map_err(|_| not_found())?;
+        let real = std::fs::canonicalize(
+            relative
+                .split(['/', '\\'])
+                .fold(root.clone(), |p, s| p.join(s)),
+        )
+        .map_err(|_| not_found())?;
+        if !real.starts_with(&root) {
+            return Err(refused());
+        }
+        if !is_executable(&real) {
+            return Err(not_found());
+        }
+        Ok(real)
+    }
+
     fn process_spawn(
         &self,
         origin: &Origin<'_>,
@@ -250,21 +301,21 @@ impl Api {
         params: &Value,
     ) -> Result<Value, CallError> {
         let name = text(params, "command")?;
-        // A name, not a path: nothing but the search path decides what runs.
-        if name.contains(['/', '\\']) || name.contains(std::path::MAIN_SEPARATOR) {
-            return Err(invalid(
-                "croft-process-spawn-invalid",
-                "`command` is an executable's name, not a path.",
-            ));
-        }
-        self.allow(origin, permissions, &Request::Process(name.to_owned()))?;
+        let program = if name.contains(['/', '\\']) || name.contains(std::path::MAIN_SEPARATOR) {
+            // A path is only a program the sprout keeps in its own storage, and only when it
+            // declared `process = ["storage"]`; nothing else outside the search path runs.
+            self.allow(origin, permissions, &Request::ProcessStorage)?;
+            self.storage_program(origin, name)?
+        } else {
+            self.allow(origin, permissions, &Request::Process(name.to_owned()))?;
+            find(name).ok_or_else(|| {
+                missing(
+                    "croft-process-spawn-notFound",
+                    "No such program on this device.",
+                )
+            })?
+        };
         let cwd = project_dir(origin, params)?;
-        let program = find(name).ok_or_else(|| {
-            missing(
-                "croft-process-spawn-notFound",
-                "No such program on this device.",
-            )
-        })?;
         let args: Vec<OsString> = match params.get("args") {
             None | Some(Value::Null) => Vec::new(),
             Some(Value::Array(items)) => items

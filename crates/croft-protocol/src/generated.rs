@@ -2299,14 +2299,14 @@ impl ::std::convert::TryFrom<::std::string::String> for ProcessOutputParamsStrea
 pub struct ProcessSpawnParams {
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub args: ::std::vec::Vec<::std::string::String>,
-    ///An executable name, resolved by the host.
+    ///An executable name, resolved by the host. With the manifest permission `process = ["storage"]` it may instead be a relative path under the sprout's storage root, such as bin/ffmpeg: never absolute, never with `..`, and not through a link that leaves storage.
     pub command: ProcessSpawnParamsCommand,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub cwd: ::std::option::Option<Uri>,
     #[serde(default, skip_serializing_if = "::std::collections::HashMap::is_empty")]
     pub env: ::std::collections::HashMap<::std::string::String, ::std::string::String>,
 }
-///An executable name, resolved by the host.
+///An executable name, resolved by the host. With the manifest permission `process = ["storage"]` it may instead be a relative path under the sprout's storage root, such as bin/ffmpeg: never absolute, never with `..`, and not through a link that leaves storage.
 #[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[serde(transparent)]
 pub struct ProcessSpawnParamsCommand(::std::string::String);

@@ -15,7 +15,7 @@
     },
     "name": { "description": "The name shown to users.", "type": "string", "minLength": 1, "maxLength": 60 },
     "version": { "description": "SemVer, for example 0.1.0.", "type": "string", "minLength": 1 },
-    "api": { "description": "The plugin API versions the sprout needs, as a SemVer range, for example ^0.5.", "type": "string", "minLength": 1 },
+    "api": { "description": "The plugin API versions the sprout needs, as a SemVer range, for example ^0.6.", "type": "string", "minLength": 1 },
     "license": { "description": "An SPDX license expression, for example MPL-2.0.", "type": "string", "minLength": 1 },
     "icon": { "description": "Path of the icon inside the sprout, for example icon.svg.", "type": "string", "minLength": 1 },
     "kind": {
@@ -116,7 +116,7 @@
         "statusItems": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
         "fileTree": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
         "startActions": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
-        "settings": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
+        "settings": { "type": "array", "items": { "$ref": "#/definitions/settingsEntry" } },
         "contextActions": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
         "providers": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
         "integrations": { "type": "array", "items": { "$ref": "#/definitions/contribution" } }
@@ -174,7 +174,11 @@
             "pictureInPicture": { "description": "The part's views may show a video in a picture-in-picture window over other apps. Shown at install; no run-time prompt. The browser still needs a click in the view (ADR-44 permission, #203).", "type": "boolean" }
           }
         },
-        "process": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "process": {
+          "description": "Executable names the part may run, never a shell. The value `storage` also lets it run a program it keeps in its own storage: process.spawn then takes a path relative to the storage root, such as bin/ffmpeg. Shown at install; no run-time prompt.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
         "network": { "type": "array", "items": { "type": "string", "minLength": 1 } },
         "secrets": { "type": "array", "items": { "type": "string", "minLength": 1 } },
         "clipboard": { "type": "array", "items": { "enum": ["read", "write"] } },
@@ -186,6 +190,21 @@
       "type": "object",
       "required": ["part"],
       "properties": { "part": { "$ref": "#/definitions/partId" } }
+    },
+    "settingsEntry": {
+      "description": "An entry on the sprout's Settings page. Only `kind = \"button\"` has specified keys; any other kind passes with its other keys, as for every contribution point not yet specified.",
+      "type": "object",
+      "required": ["part"],
+      "properties": {
+        "part": { "$ref": "#/definitions/partId" },
+        "kind": { "type": "string", "minLength": 1 },
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "command": { "description": "For a button: the id of a declared contributes.commands entry, run when the button is pressed.", "type": "string", "minLength": 1 },
+        "status": { "description": "For a button: a settings key whose value is shown beside it as text.", "type": "string", "minLength": 1 }
+      },
+      "if": { "required": ["kind"], "properties": { "kind": { "const": "button" } } },
+      "then": { "required": ["id", "label", "command"] }
     },
     "opener": {
       "description": "A resource opener (FR-43). Other keys pass, as for every contribution point not yet specified.",

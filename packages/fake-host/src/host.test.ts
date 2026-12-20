@@ -207,7 +207,7 @@ test("US-7 the host sends initialize then initialized to each half, as it would 
   assert.deepEqual(await host.start("sidecar"), { capabilities: { notes: true } });
   assert.equal(side.requested[0]?.method, "initialize");
   assert.deepEqual(side.requested[0]?.params, {
-    apiVersion: "0.5.0",
+    apiVersion: "0.6.0",
     sprout: { id: "srctool.sample", version: "0.1.0" },
     field: { id: "software" },
     device: { id: "local" },
@@ -280,6 +280,23 @@ test("FR-40 what the fake host can't model answers -32004, after the permission 
   assert.deepEqual(await host.call(view, "providers.available", { interface: "scm" }), {
     available: false,
   });
+});
+
+test("FR-40 a program in storage needs process.storage; a bare name needs only process", async () => {
+  const named = new FakeHost({ manifest: manifest(["process"]) });
+  assert.equal(
+    await code(named.call(view, "process.spawn", { command: "bin/ffmpeg" })),
+    ErrorCode.PermissionDenied,
+  );
+  assert.equal(
+    await code(named.call(view, "process.spawn", { command: "git" })),
+    ErrorCode.NotAvailable,
+  );
+  const kept = new FakeHost({ manifest: manifest(["process", "process.storage"]) });
+  assert.equal(
+    await code(kept.call(view, "process.spawn", { command: "bin/ffmpeg" })),
+    ErrorCode.NotAvailable,
+  );
 });
 
 test("FR-40 binary seed files read back byte for byte, and fs.streamUrl serves them", async () => {

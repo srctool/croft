@@ -33,7 +33,7 @@ fn manifest(version: &str) -> String {
         r#"id = "acme.code"
 name = "Code"
 version = "{version}"
-api = "^0.5"
+api = "^0.6"
 license = "MIT"
 
 [[parts]]

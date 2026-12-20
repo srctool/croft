@@ -50,7 +50,7 @@ impl Builder {
         };
         builder.file(
             "sprout.toml",
-            manifest(id, version, "^0.5", false).as_bytes(),
+            manifest(id, version, "^0.6", false).as_bytes(),
         );
         builder.file("views/index.html", b"<!doctype html>");
         builder

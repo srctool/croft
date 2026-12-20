@@ -82,7 +82,7 @@ impl World {
         fs::write(
             folder.join("sprout.toml"),
             format!(
-                "id = \"{id}\"\nname = \"{name}\"\nversion = \"1.0.0\"\napi = \"^0.5\"\n\
+                "id = \"{id}\"\nname = \"{name}\"\nversion = \"1.0.0\"\napi = \"^0.6\"\n\
                  license = \"Apache-2.0\"\n\n[[parts]]\nid = \"main\"\nrequired = true\n{permissions}\n"
             ),
         )
@@ -319,9 +319,10 @@ fn nfr_5_a_program_needs_its_name_declared_and_a_trusted_project() {
     // A shell or an interpreter can't be added by a prompt.
     assert_eq!(spawn(&runner, "bash"), Err(-32000));
     assert_eq!(spawn(&runner, "sh"), Err(-32000));
-    // A name, never a path.
-    assert_eq!(spawn(&runner, "/usr/bin/hostname"), Err(-32602));
-    assert_eq!(spawn(&runner, "../hostname"), Err(-32602));
+    // A path is only for a sprout that declared `storage`: the same "not declared" answer.
+    assert_eq!(spawn(&runner, "/usr/bin/hostname"), Err(-32000));
+    assert_eq!(spawn(&runner, "../hostname"), Err(-32000));
+    assert_eq!(spawn(&runner, "bin/tool"), Err(-32000));
     // A folder outside the project.
     let outside = json!({ "command": "hostname", "cwd": "croft://local/p1/../.." });
     assert_eq!(world.call(&runner, "process.spawn", outside), Err(-32000));
@@ -657,4 +658,76 @@ fn fr_40_http_gives_up_after_its_timeout() {
         json!({ "method": "GET", "url": format!("http://127.0.0.1:{port}/"), "timeoutMs": 300 }),
     );
     assert_eq!(result, Err(-32004));
+}
+
+/// One row per rule for a program kept in the sprout's own storage (srctool/croft#209).
+#[cfg(unix)]
+#[test]
+fn fr_40_a_program_in_storage_runs_only_inside_storage() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let world = World::new();
+    let id = world.sprout("keeper", r#"permissions = { process = ["storage"] }"#);
+    let storage = world.paths.storage_dir(&world.field, &id).unwrap();
+    fs::create_dir_all(storage.join("bin")).unwrap();
+    let script = |path: &std::path::Path, mode: u32| {
+        fs::write(path, "#!/bin/sh\necho from-storage\n").unwrap();
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+    };
+    script(&storage.join("bin/tool"), 0o755);
+    script(&storage.join("bin/plain"), 0o644);
+    // A tool outside storage, and links to it and to a tool inside.
+    let outside = world.root.path().join("outside-tool");
+    script(&outside, 0o755);
+    symlink(&outside, storage.join("bin/escape")).unwrap();
+    symlink(storage.join("bin/tool"), storage.join("bin/inside")).unwrap();
+    symlink(world.root.path(), storage.join("up")).unwrap();
+
+    let spawn = |command: &str| world.call(&id, "process.spawn", json!({ "command": command }));
+    let absolute = outside.to_string_lossy().into_owned();
+    // (what the sprout asks for, what comes back: Ok, or the JSON-RPC code)
+    let rows: Vec<(&str, Result<(), i32>)> = vec![
+        ("bin/tool", Ok(())),
+        ("bin/inside", Ok(())),
+        (absolute.as_str(), Err(-32000)),
+        ("/bin/sh", Err(-32000)),
+        ("../outside-tool", Err(-32000)),
+        ("bin/../bin/tool", Err(-32000)),
+        ("./bin/tool", Err(-32000)),
+        ("bin//tool", Err(-32000)),
+        ("bin/escape", Err(-32000)),
+        ("up/outside-tool", Err(-32000)),
+        ("bin/missing", Err(-32002)),
+        ("bin/plain", Err(-32002)),
+        ("bin/", Err(-32000)),
+        ("up/croft", Err(-32000)),
+    ];
+    for (command, expected) in rows {
+        assert_eq!(spawn(command).map(|_| ()), expected, "{command}");
+    }
+    // The program that ran is the one in storage.
+    spawn("bin/tool").unwrap();
+    assert!(cargo_output(&world).contains("from-storage"));
+}
+
+#[cfg(unix)]
+#[test]
+fn fr_40_storage_needs_its_declaration_and_a_trusted_project() {
+    let world = World::new();
+    let named = world.sprout("named", r#"permissions = { process = ["hostname"] }"#);
+    let storage = world.sprout("keeper", r#"permissions = { process = ["storage"] }"#);
+    let path = world.paths.storage_dir(&world.field, &named).unwrap();
+    fs::create_dir_all(path.join("bin")).unwrap();
+    fs::write(path.join("bin/tool"), "#!/bin/sh\n").unwrap();
+    let run = |sprout: &str| world.call(sprout, "process.spawn", json!({ "command": "bin/tool" }));
+    // A named program isn't the storage permission, and no prompt can add it.
+    assert_eq!(run(&named), Err(-32000));
+    world
+        .api
+        .set_asker(Arc::new(Answers(world.broker.clone(), Answer::Once)));
+    assert_eq!(run(&named), Err(-32000));
+    // Declared but nothing there yet.
+    assert_eq!(run(&storage), Err(-32002));
+    world.broker.set_trusted("p1", false).unwrap();
+    assert_eq!(run(&storage), Err(-32000));
 }

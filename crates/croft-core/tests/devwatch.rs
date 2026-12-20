@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use croft_core::devwatch::{DevChange, DevWatcher};
 
-const MANIFEST: &str = "id = \"dev.demo\"\nname = \"Demo\"\nversion = \"0.0.0\"\napi = \"^0.5\"\n\
+const MANIFEST: &str = "id = \"dev.demo\"\nname = \"Demo\"\nversion = \"0.0.0\"\napi = \"^0.6\"\n\
     license = \"Apache-2.0\"\n\n[sidecar]\ncommand = \"node sidecar.mjs\"\n\n\
     [[parts]]\nid = \"main\"\nrequired = true\n";
 

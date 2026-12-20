@@ -27,7 +27,7 @@ fn everything() -> Value {
     json!({
         "fs": { "read": ["project", "storage", format!("{DRIVE}/opt/data")], "write": ["storage"], "direct": ["project"] },
         "system": { "open": true },
-        "process": ["git", "bash"],
+        "process": ["git", "bash", "storage"],
         "network": ["api.github.com"],
         "secrets": ["github-token"],
         "clipboard": ["read"],
@@ -79,6 +79,7 @@ fn fr_41_every_permission_has_a_row() {
     let declared = [everything()];
     let none: [Value; 0] = [];
     let user_approved = [json!({ "network": ["user-approved"] })];
+    let only_git = [json!({ "process": ["git"] })];
     let any_host = [json!({ "network": ["*"] })];
     let undeclared = Deny(Reason::Undeclared);
     let untrusted = Deny(Reason::Untrusted);
@@ -100,6 +101,10 @@ fn fr_41_every_permission_has_a_row() {
         (&declared, false, write(path("/opt/data/a.txt")), undeclared),
         (&declared, false, Request::FsDirect, Allow),
         (&none, true, Request::FsDirect, undeclared),
+        (&declared, true, Request::ProcessStorage, Allow),
+        (&declared, false, Request::ProcessStorage, untrusted),
+        (&none, true, Request::ProcessStorage, undeclared),
+        (&only_git, true, Request::ProcessStorage, undeclared),
         (&declared, true, run("git"), Allow),
         (&declared, false, run("git"), untrusted),
         (&declared, true, run("cargo"), Ask),

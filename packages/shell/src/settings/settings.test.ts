@@ -2,9 +2,10 @@
 // Copyright (C) 2026 Croft contributors
 
 import { expect, test } from "vitest";
+import { createFakeSettingsButtons } from "../fake-core/settings-buttons.ts";
 import { createFakeUsage } from "../fake-core/usage.ts";
 import { ACCENTS, FIELD_COLORS, themeFor } from "../theme/compact.ts";
-import { formatBytes, GROUPS, LATER } from "./model.ts";
+import { bySprout, formatBytes, GROUPS, LATER } from "./model.ts";
 
 /** WCAG relative luminance of `#rrggbb`. */
 function luminance(hex: string): number {
@@ -86,6 +87,7 @@ test("FR-11 the pages are the settings map, and each unbuilt one says what will 
     "integrations",
     "sprouts",
     "permissions",
+    "options",
     "storage",
     "memory",
     "agents",
@@ -114,4 +116,35 @@ test("FR-11 clearing a cache and removing a rollback version change the numbers"
   const storage = await usage.storage();
   expect(storage.sprouts[0]).toMatchObject({ cache: 0, previous_version: null });
   expect(storage.tool_cache).toBe(0);
+});
+
+test("FR-11 a sprout's buttons are listed with their status text, and pressing runs its command", async () => {
+  const fake = createFakeSettingsButtons();
+  const [button] = await fake.list("f1");
+  expect(button).toMatchObject({
+    label: "Download ffmpeg",
+    command: "acme.keeper.download",
+    status: "Not installed",
+  });
+  await fake.press("f1", button?.command ?? "");
+  expect(fake.pressed).toEqual([["f1", "acme.keeper.download"]]);
+  // The sprout writes the setting; the next read shows its text.
+  fake.setStatus("Installed 7.1");
+  expect((await fake.list("f1"))[0]?.status).toBe("Installed 7.1");
+});
+
+test("FR-11 buttons are grouped by sprout, in the order the sprouts appear", () => {
+  const b = (sprout: string, id: string) => ({
+    sprout,
+    sprout_name: sprout,
+    id,
+    label: id,
+    command: `${sprout}.${id}`,
+    status: null,
+  });
+  expect(bySprout([b("a", "1"), b("b", "1"), b("a", "2")]).map((g) => g.map((x) => x.id))).toEqual([
+    ["1", "2"],
+    ["1"],
+  ]);
+  expect(bySprout([])).toEqual([]);
 });
