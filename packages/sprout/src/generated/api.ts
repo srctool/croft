@@ -633,7 +633,7 @@ stream: ("stdout" | "stderr")
 export interface ProcessSpawnParams {
 args?: string[]
 /**
- * An executable name, resolved by the host.
+ * An executable name, resolved by the host. With the manifest permission `process = ["storage"]` it may instead be a relative path under the sprout's storage root, such as bin/ffmpeg: never absolute, never with `..`, and not through a link that leaves storage.
  */
 command: string
 cwd?: Uri

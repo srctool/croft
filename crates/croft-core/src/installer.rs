@@ -133,7 +133,12 @@ pub fn plain_permissions(permissions: &Value) -> Vec<String> {
     {
         words.push("Shows a video in a picture-in-picture window over other apps".to_string());
     }
-    let programs = list(permissions.get("process"));
+    let mut programs = list(permissions.get("process"));
+    // `storage` is not a program: it lets the sprout run what it keeps in its own files.
+    if let Some(at) = programs.iter().position(|p| p == "storage") {
+        programs.remove(at);
+        words.push("Run programs it keeps in its own private files".to_string());
+    }
     if !programs.is_empty() {
         words.push(format!("Run these programs: {}", programs.join(", ")));
     }

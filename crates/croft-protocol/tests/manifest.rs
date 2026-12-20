@@ -151,7 +151,7 @@ fn fr60_every_invalid_fixture_fails_with_the_messages_it_expects() {
 
 #[test]
 fn fr60_messages_say_where_and_what_to_change() {
-    let text = "id = \"acme.bad\"\nname = \"Bad\"\nversion = \"0.1.0\"\napi = \"^0.5\"\nlicence = \"MIT\"\n";
+    let text = "id = \"acme.bad\"\nname = \"Bad\"\nversion = \"0.1.0\"\napi = \"^0.6\"\nlicence = \"MIT\"\n";
     let (report, _) = validate_toml(text);
     let rendered = show(&report);
     assert!(
@@ -191,7 +191,7 @@ fn fr60_output_is_stable_and_errors_come_before_warnings() {
 
 #[test]
 fn fr60_a_sprout_without_parts_has_the_implicit_part_main() {
-    let text = "id = \"acme.ok\"\nname = \"Ok\"\nversion = \"0.1.0\"\napi = \"^0.5\"\nlicense = \"MIT\"\n[[contributes.commands]]\nid = \"ok.run\"\npart = \"other\"\ntitle = \"Run\"\n";
+    let text = "id = \"acme.ok\"\nname = \"Ok\"\nversion = \"0.1.0\"\napi = \"^0.6\"\nlicense = \"MIT\"\n[[contributes.commands]]\nid = \"ok.run\"\npart = \"other\"\ntitle = \"Run\"\n";
     let (report, _) = validate_toml(text);
     let rendered = show(&report);
     assert!(
@@ -203,7 +203,7 @@ fn fr60_a_sprout_without_parts_has_the_implicit_part_main() {
 
 #[test]
 fn fr60_system_open_is_flagged_as_wide_and_direct_access_is_known() {
-    let text = "id = \"acme.ok\"\nname = \"Ok\"\nversion = \"0.1.0\"\napi = \"^0.5\"\nlicense = \"MIT\"\n[[parts]]\nid = \"main\"\npermissions = { fs = { read = [\"project\"], direct = [\"project\"] }, system = { open = true } }\n";
+    let text = "id = \"acme.ok\"\nname = \"Ok\"\nversion = \"0.1.0\"\napi = \"^0.6\"\nlicense = \"MIT\"\n[[parts]]\nid = \"main\"\npermissions = { fs = { read = [\"project\"], direct = [\"project\"] }, system = { open = true } }\n";
     let (report, _) = validate_toml(text);
     let rendered = show(&report);
     assert!(
@@ -215,7 +215,7 @@ fn fr60_system_open_is_flagged_as_wide_and_direct_access_is_known() {
 
 #[test]
 fn fr28_an_extension_names_the_interface_it_extends_and_a_sprout_cannot() {
-    let head = "id = \"acme.flutter\"\nname = \"Flutter\"\nversion = \"0.1.0\"\napi = \"^0.5\"\nlicense = \"MIT\"\n";
+    let head = "id = \"acme.flutter\"\nname = \"Flutter\"\nversion = \"0.1.0\"\napi = \"^0.6\"\nlicense = \"MIT\"\n";
     let (ok, _) = validate_toml(&format!(
         "{head}kind = \"extension\"\nextends = \"srctool.tend/language@1\"\n"
     ));
@@ -224,4 +224,80 @@ fn fr28_an_extension_names_the_interface_it_extends_and_a_sprout_cannot() {
     assert!(show(&missing).contains("extends: an extension says which interface"));
     let (wrong, _) = validate_toml(&format!("{head}extends = \"srctool.tend/language@1\"\n"));
     assert!(show(&wrong).contains("only `kind = \"extension\"` can extend"));
+}
+
+/// One row per rule of the 0.6.0 additions: `(what, permissions or settings TOML, error path)`;
+/// an empty path means the manifest must be accepted.
+#[test]
+fn fr60_process_storage_and_settings_buttons_accept_and_reject_each_rule() {
+    let rows: &[(&str, &str, &str)] = &[
+        (
+            "process storage next to a named program",
+            "permissions = { process = [\"storage\", \"git\"] }",
+            "",
+        ),
+        (
+            "process storage alone",
+            "permissions = { process = [\"storage\"] }",
+            "",
+        ),
+        (
+            "process must be a list of names",
+            "permissions = { process = \"storage\" }",
+            "parts[0].permissions.process",
+        ),
+        (
+            "a button with its keys and a status",
+            "[[contributes.commands]]\nid = \"t.run\"\npart = \"main\"\ntitle = \"Run\"\n\
+             [[contributes.settings]]\nkind = \"button\"\nid = \"b\"\npart = \"main\"\nlabel = \"Go\"\ncommand = \"t.run\"\nstatus = \"s\"",
+            "",
+        ),
+        (
+            "a button without a label",
+            "[[contributes.commands]]\nid = \"t.run\"\npart = \"main\"\ntitle = \"Run\"\n\
+             [[contributes.settings]]\nkind = \"button\"\nid = \"b\"\npart = \"main\"\ncommand = \"t.run\"",
+            "contributes.settings[0]",
+        ),
+        (
+            "a button naming no declared command",
+            "[[contributes.settings]]\nkind = \"button\"\nid = \"b\"\npart = \"main\"\nlabel = \"Go\"\ncommand = \"t.run\"",
+            "contributes.settings[0].command",
+        ),
+        (
+            "a button whose status isn't text",
+            "[[contributes.commands]]\nid = \"t.run\"\npart = \"main\"\ntitle = \"Run\"\n\
+             [[contributes.settings]]\nkind = \"button\"\nid = \"b\"\npart = \"main\"\nlabel = \"Go\"\ncommand = \"t.run\"\nstatus = 3",
+            "contributes.settings[0].status",
+        ),
+        (
+            "another kind needs no button keys",
+            "[[contributes.settings]]\nkind = \"toggle\"\nid = \"b\"\npart = \"main\"",
+            "",
+        ),
+    ];
+    for (what, extra, error_at) in rows {
+        // `permissions` belongs on the part; tables go after it.
+        let (part_line, tables) = if extra.starts_with("permissions") {
+            (*extra, "")
+        } else {
+            ("", *extra)
+        };
+        let text = format!(
+            "id = \"acme.t\"\nname = \"T\"\nversion = \"0.1.0\"\napi = \"^0.6\"\nlicense = \"MIT\"\n\
+             [[parts]]\nid = \"main\"\n{part_line}\n{tables}\n"
+        );
+        let (report, _) = validate_toml(&text);
+        if error_at.is_empty() {
+            assert!(report.is_valid(), "{what}:\n{}", show(&report));
+        } else {
+            assert!(
+                report
+                    .diagnostics
+                    .iter()
+                    .any(|d| d.severity == Severity::Error && d.path.starts_with(error_at)),
+                "{what}: no error at {error_at}:\n{}",
+                show(&report)
+            );
+        }
+    }
 }

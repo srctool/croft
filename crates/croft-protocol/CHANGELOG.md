@@ -1,10 +1,19 @@
 # Changelog: the plugin API
 
-Every change to the plugin API lands here, with a version bump, **before** the host or any sprout uses it (ADR-44). Until 1.0 a minor version may break; from 1.0 changes within a major are additive, and deprecations are announced one major ahead. The version is `croft_protocol::API_VERSION` and `@srctool/sprout`'s `API_VERSION`; sprouts declare the range they need as `api = "^0.5"` in `sprout.toml`.
+Every change to the plugin API lands here, with a version bump, **before** the host or any sprout uses it (ADR-44). Until 1.0 a minor version may break; from 1.0 changes within a major are additive, and deprecations are announced one major ahead. The version is `croft_protocol::API_VERSION` and `@srctool/sprout`'s `API_VERSION`; sprouts declare the range they need as `api = "^0.6"` in `sprout.toml`.
 
 A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION` has no entry below.
 
 ## [Unreleased]
+
+## [0.6.0], 2026-12-21
+
+### Added
+- **`process = ["storage"]`** (manifest `permissions.process`, srctool/croft#209). The value `storage` lets the part run a program it keeps in its own storage: `process.spawn`'s `command` may then be a path relative to the storage root, such as `bin/ffmpeg`. Absolute paths, `..` and a link that leaves storage stay refused; bare names resolve through the host as before; there is still no shell and the environment is cleaned. Shown at install as "Run programs it keeps in its own private files"; no run-time prompt.
+- **Settings entry `kind = "button"`** (manifest `contributes.settings`, srctool/croft#210), with `id`, `label` and `command` (the id of a declared `contributes.commands` entry; validation says which is missing or unknown) and an optional `status` (a settings key whose value is shown beside the button as text). Pressing it runs the command through `commands.execute`; the text follows `settings.changed`. Other kinds still pass with their own keys.
+
+### Changed
+- **The plugin API is `0.6.0`**, for `croft-protocol`, `srctool-sprout`, `@srctool/sprout` and `@srctool/fake-host`: two additions under 1.0 are a minor. Sprouts declare `api = "^0.6"`; `"^0.5"` no longer matches.
 
 ## [0.5.0], 2026-12-20
 
