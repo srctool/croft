@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use croft_core::api::{Api, Endpoint, MemoryVault, Notice, Origin};
 use croft_core::broker::Broker;
 use croft_core::fields::{FieldSpec, Fields};
-use croft_core::images::{self, ImageSize};
+use croft_core::images::{self, ImageSize, Lane, Priority, Queue, Version, pool_size};
 use croft_core::paths::Paths;
 use croft_core::projects::Project;
 use croft_core::sprouts::{NoSecrets, Sprouts};
@@ -430,4 +430,114 @@ fn fr_49_opening_a_project_again_makes_what_is_missing_for_the_sprouts_that_aske
         .made()
         .is_some()
     );
+}
+
+/// Versions of `count` small pictures in a temp project, for the queue tests.
+fn versions(w: &World, count: u32) -> Vec<Version> {
+    (0..count)
+        .map(|n| {
+            let path = w.photo(&format!("q{n:03}.png"), 64, 48);
+            Version::of(&w.paths, "p1", "test.bloom", &path, ImageSize::Grid).unwrap()
+        })
+        .collect()
+}
+
+#[test]
+fn fr_49_a_job_that_arrives_during_a_long_scan_is_made_before_the_rest_of_it() {
+    let w = World::new();
+    let all = versions(&w, 6);
+    let queue = Queue::default();
+    for scan in &all[..5] {
+        queue.ask(scan, Priority::Scan, None);
+    }
+    // A worker is busy with the first scan job when a tile comes into view.
+    let running = queue.next(Duration::from_millis(50), Lane::Any).unwrap();
+    assert_eq!(running, all[0]);
+    queue.ask(&all[5], Priority::Asked, None);
+    let order: Vec<Version> = (0..5)
+        .map(|_| queue.next(Duration::from_millis(50), Lane::Any).unwrap())
+        .collect();
+    assert_eq!(
+        order[0], all[5],
+        "the asked tile goes before what is left of the scan"
+    );
+    assert_eq!(order[1..], all[1..5], "then the scan goes on, in order");
+}
+
+#[test]
+fn fr_49_asked_goes_before_ahead_and_both_before_the_scan() {
+    let w = World::new();
+    let all = versions(&w, 3);
+    let queue = Queue::default();
+    queue.ask(&all[0], Priority::Scan, None);
+    queue.ask(&all[1], Priority::Ahead, None);
+    queue.ask(&all[2], Priority::Asked, None);
+    let order: Vec<Version> = (0..3)
+        .map(|_| queue.next(Duration::from_millis(50), Lane::Any).unwrap())
+        .collect();
+    assert_eq!(order, [all[2].clone(), all[1].clone(), all[0].clone()]);
+}
+
+#[test]
+fn fr_49_one_worker_never_takes_the_scan_so_a_visible_tile_always_has_one() {
+    let w = World::new();
+    let all = versions(&w, 3);
+    let queue = Queue::default();
+    for scan in &all {
+        queue.ask(scan, Priority::Scan, None);
+    }
+    assert!(
+        queue
+            .next(Duration::from_millis(50), Lane::Visible)
+            .is_none(),
+        "the visible lane is left to Asked and Ahead"
+    );
+    queue.ask(&all[1], Priority::Ahead, None);
+    assert_eq!(
+        queue
+            .next(Duration::from_millis(50), Lane::Visible)
+            .unwrap(),
+        all[1],
+        "an Ahead job moved up from the scan is theirs"
+    );
+}
+
+#[test]
+fn fr_49_the_pool_is_small_and_bounded_however_many_images_wait() {
+    assert!((2..=8).contains(&pool_size()), "{}", pool_size());
+}
+
+#[test]
+fn fr_49_a_tile_asked_while_the_scan_runs_is_ready_before_the_scan_is_done() {
+    let mut w = World::new();
+    let id = w.sprout("bloom", READ);
+    for n in 0..60 {
+        w.photo(&format!("s{n:03}.png"), 800, 600);
+    }
+    w.photo("zz-visible.png", 800, 600);
+    // The first ask starts the scan of all 61, and makes its own tile.
+    w.image_url(&id, "s000.png", "grid").unwrap();
+    let dir = w.cache_dir(&id);
+    until("the scan to have started", || {
+        !cached(&dir, "grid").is_empty()
+    });
+    assert_eq!(
+        w.image_url(&id, "zz-visible.png", "grid").unwrap()["state"],
+        "pending"
+    );
+    let mut told = false;
+    until("the visible tile", || {
+        told = told
+            || w.ready().iter().any(|(_, p)| {
+                p["uri"]
+                    .as_str()
+                    .is_some_and(|u| u.ends_with("zz-visible.png"))
+            });
+        told
+    });
+    assert!(
+        cached(&dir, "grid").len() < 61,
+        "the scan is still going when the visible tile is told"
+    );
+    until("the scan to finish", || cached(&dir, "grid").len() == 61);
 }
