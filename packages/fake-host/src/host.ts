@@ -607,7 +607,14 @@ export class FakeHost {
         return { state: "ready", url: URL.createObjectURL(new Blob([bytes.slice().buffer])) };
       },
 
-      "process.spawn": () => {
+      "process.spawn": (_context, params) => {
+        // A path is a program kept in the sprout's storage: only `process = ["storage"]` allows it.
+        if (/[/\\]/.test(str(params, "command")) && !this.#permissions.has("process.storage")) {
+          throw new RpcError(ErrorCode.PermissionDenied, "Permission denied", {
+            code: "croft-fake-host-broker-denied",
+            detail: `process.spawn of a path needs \`process.storage\`, which ${this.manifest.id} doesn't declare`,
+          });
+        }
         throw unavailable("process runner");
       },
       "process.write": () => {
