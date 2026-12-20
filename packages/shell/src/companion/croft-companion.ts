@@ -16,7 +16,7 @@ import type { BridgedMessage, FrameTarget } from "../frames/bridge.ts";
 import { FrameHost } from "../frames/host.ts";
 
 /** The plugin API the shell speaks (`croft-protocol`). */
-const API_VERSION = "0.4.0";
+const API_VERSION = "0.4.1";
 const START_TIMEOUT_MS = 5000;
 const METHOD_NOT_FOUND = -32601;
 
