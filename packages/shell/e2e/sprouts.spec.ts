@@ -167,7 +167,8 @@ test("FR-23 the Sprouts page uninstalls a sprout after asking, and Cancel change
   await page.locator('camo-button[text="Cancel"]').click();
   await expect(row).toBeVisible();
   await row.locator('camo-button[aria-label="Uninstall Tend"]').click();
-  await page.locator('camo-button[text="Uninstall"]').click();
+  // Every row has an Uninstall button too, so the confirm button is the dialog's own.
+  await page.locator('camo-dialog camo-button[slot="confirm"]').click();
   await expect(row).toHaveCount(0);
 });
 
