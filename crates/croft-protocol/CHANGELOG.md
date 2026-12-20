@@ -1,10 +1,18 @@
 # Changelog: the plugin API
 
-Every change to the plugin API lands here, with a version bump, **before** the host or any sprout uses it (ADR-44). Until 1.0 a minor version may break; from 1.0 changes within a major are additive, and deprecations are announced one major ahead. The version is `croft_protocol::API_VERSION` and `@srctool/sprout`'s `API_VERSION`; sprouts declare the range they need as `api = "^0.4"` in `sprout.toml`.
+Every change to the plugin API lands here, with a version bump, **before** the host or any sprout uses it (ADR-44). Until 1.0 a minor version may break; from 1.0 changes within a major are additive, and deprecations are announced one major ahead. The version is `croft_protocol::API_VERSION` and `@srctool/sprout`'s `API_VERSION`; sprouts declare the range they need as `api = "^0.5"` in `sprout.toml`.
 
 A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION` has no entry below.
 
 ## [Unreleased]
+
+## [0.5.0], 2026-12-20
+
+### Added
+- **Permission `ui.pictureInPicture`** (manifest `permissions.ui.pictureInPicture = true`, on a part; srctool/croft#203). The part's views may show a video in a picture-in-picture window over other apps: the view frame gets `allow="picture-in-picture"` only for a sprout that declares it, and no other browser feature is ever allowed (full screen still goes through `ui.setFullScreen`). It is shown at install as "Shows a video in a picture-in-picture window over other apps", with no run-time prompt and no host call; the browser still needs a click in the view. Unknown keys under `ui` are an error.
+
+### Changed
+- **The plugin API is `0.5.0`**, for `croft-protocol`, `srctool-sprout`, `@srctool/sprout` and `@srctool/fake-host`: a new permission is a contract addition under 1.0, so a minor. Sprouts declare `api = "^0.5"`; `"^0.4"` no longer matches.
 
 ## [0.4.1], 2026-12-20
 

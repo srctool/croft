@@ -2,5 +2,5 @@
 id = "acme.bad"
 name = "Bad"
 version = "one"
-api = "^0.4"
+api = "^0.5"
 license = "MIT"

@@ -4,7 +4,7 @@
 id = "acme.bad"
 name = "Bad"
 version = "0.1.0"
-api = "^0.4"
+api = "^0.5"
 license = "MIT"
 
 [[parts]]

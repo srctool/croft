@@ -8,6 +8,8 @@ export interface FakeSprout {
   /** `false` plays a sprout without `saveState`. */
   readonly hooks?: boolean;
   readonly scope?: "project" | "field";
+  /** The sprout asks for `ui.pictureInPicture`. */
+  readonly pictureInPicture?: boolean;
   /** A real sprout's folder under `sprouts/`, whose views are loaded instead of the stand-in. */
   readonly folder?: string;
 }
@@ -76,6 +78,7 @@ export function createFakeLifecycle(
         instance,
         name: name.charAt(0).toUpperCase() + name.slice(1),
         version: "0.2.0",
+        picture_in_picture: like.pictureInPicture ?? false,
         layouts: [],
         layout: null,
         views: like.folder

@@ -682,7 +682,7 @@ dependencies = [
 
 [[package]]
 name = "croft-core"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -712,7 +712,7 @@ dependencies = [
 
 [[package]]
 name = "croft-protocol"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "bytes",
  "jsonschema",

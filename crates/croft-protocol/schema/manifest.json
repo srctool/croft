@@ -15,7 +15,7 @@
     },
     "name": { "description": "The name shown to users.", "type": "string", "minLength": 1, "maxLength": 60 },
     "version": { "description": "SemVer, for example 0.1.0.", "type": "string", "minLength": 1 },
-    "api": { "description": "The plugin API versions the sprout needs, as a SemVer range, for example ^0.4.", "type": "string", "minLength": 1 },
+    "api": { "description": "The plugin API versions the sprout needs, as a SemVer range, for example ^0.5.", "type": "string", "minLength": 1 },
     "license": { "description": "An SPDX license expression, for example MPL-2.0.", "type": "string", "minLength": 1 },
     "icon": { "description": "Path of the icon inside the sprout, for example icon.svg.", "type": "string", "minLength": 1 },
     "kind": {
@@ -165,6 +165,13 @@
           "additionalProperties": false,
           "properties": {
             "open": { "description": "Open a resource in the OS's default app (openers.open with target system). Flagged as wide at install, asks at run time, and executable or script types always ask again (ADR-67).", "type": "boolean" }
+          }
+        },
+        "ui": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "pictureInPicture": { "description": "The part's views may show a video in a picture-in-picture window over other apps. Shown at install; no run-time prompt. The browser still needs a click in the view (ADR-44 permission, #203).", "type": "boolean" }
           }
         },
         "process": { "type": "array", "items": { "type": "string", "minLength": 1 } },
