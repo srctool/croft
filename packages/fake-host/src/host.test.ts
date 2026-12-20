@@ -207,7 +207,7 @@ test("US-7 the host sends initialize then initialized to each half, as it would 
   assert.deepEqual(await host.start("sidecar"), { capabilities: { notes: true } });
   assert.equal(side.requested[0]?.method, "initialize");
   assert.deepEqual(side.requested[0]?.params, {
-    apiVersion: "0.3.2",
+    apiVersion: "0.4.0",
     sprout: { id: "srctool.sample", version: "0.1.0" },
     field: { id: "software" },
     device: { id: "local" },
@@ -295,6 +295,21 @@ test("FR-40 binary seed files read back byte for byte, and fs.streamUrl serves t
     url: string;
   };
   assert.match(url, /^blob:/);
+});
+
+test("FR-49 fs.imageUrl answers ready with a URL for a file and -32602 for a size that isn't one (#175)", async () => {
+  const host = new FakeHost({
+    manifest: manifest(["fs.read"]),
+    binaryFiles: { "img/pixel.png": "iVBORwD/" },
+  });
+  const uri = `${root}img/pixel.png`;
+  const answer = (await host.call(view, "fs.imageUrl", { uri, size: "grid" })) as {
+    state: string;
+    url: string;
+  };
+  assert.equal(answer.state, "ready");
+  assert.match(answer.url, /^blob:/);
+  await assert.rejects(host.call(view, "fs.imageUrl", { uri, size: "huge" }), { code: -32602 });
 });
 
 test("FR-49 streamUrls: false makes fs.streamUrl answer -32004 as the real host does on Linux", async () => {

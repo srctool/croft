@@ -78,4 +78,27 @@ export const fs: Case[] = [
       }
     },
   },
+  {
+    name: "FR-49 fs.imageUrl needs fs.read and a size, and names a file inside the project",
+    permissions: ["fs.read"],
+    async run({ fails, uri, call }) {
+      await fails("fs.imageUrl", { uri: uri("notes/a.md"), size: "huge" }, -32602);
+      await fails("fs.imageUrl", { uri: uri("notes/a.md") }, -32602);
+      await fails("fs.imageUrl", { uri: uri("notes/missing.png"), size: "grid" }, -32002);
+      await fails("fs.imageUrl", { uri: "croft://local/p2/a.png", size: "grid" }, -32000);
+      await fails("fs.imageUrl", { uri: "croft://local/p1/../p2/a.png", size: "grid" }, -32000);
+      // A real file gets a state (ready, pending or failed: the hosts differ in how fast).
+      const answer = await call<{ state: string }>("fs.imageUrl", {
+        uri: uri("notes/a.md"),
+        size: "grid",
+      });
+      assert.ok(["ready", "pending", "failed"].includes(answer.state), answer.state);
+    },
+  },
+  {
+    name: "FR-41 fs.imageUrl without fs.read is denied",
+    async run({ fails, uri }) {
+      await fails("fs.imageUrl", { uri: uri("notes/a.md"), size: "grid" }, -32000);
+    },
+  },
 ];

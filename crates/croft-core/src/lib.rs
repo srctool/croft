@@ -17,6 +17,7 @@ pub mod devwatch;
 pub mod dock;
 pub mod field_file;
 pub mod fields;
+pub mod images;
 pub mod installer;
 pub mod keymap;
 pub mod lifecycle;

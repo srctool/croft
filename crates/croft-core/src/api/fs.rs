@@ -431,6 +431,26 @@ impl Files<'_> {
         Ok(json!({ "url": format!("sprout://{}/.croft/stream/{token}", self.origin.sprout) }))
     }
 
+    fn image_url(&self, params: &Value) -> Result<Value, CallError> {
+        self.access(Access::Read, params)?;
+        let size = params
+            .get("size")
+            .and_then(Value::as_str)
+            .and_then(crate::images::ImageSize::parse)
+            .ok_or_else(|| invalid("croft-fs-call-invalid", "`size` is `grid` or `carousel`."))?;
+        let path = self.resolve(&self.address(params, "uri")?.1)?;
+        if !fs::metadata(&path).map_err(|e| io_error(&e))?.is_file() {
+            return Err(invalid("croft-fs-call-invalid", "That isn't a file."));
+        }
+        let uri = params
+            .get("uri")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        self.api
+            .image_ask(self.origin, self.project()?, &path, size, uri)
+            .map_err(|e| fail(-32603, "croft-fs-imageUrl-io", &e))
+    }
+
     /// Opens a file for `streams.open`, at an offset.
     fn open_file(&self, params: &Value) -> Result<File, CallError> {
         self.access(Access::Read, params)?;
@@ -685,6 +705,7 @@ impl Api {
             "fs.watch" => files.watch(params),
             "fs.unwatch" => files.unwatch(params),
             "fs.streamUrl" => files.stream_url(params),
+            "fs.imageUrl" => files.image_url(params),
             "fs.localPath" => files.local_path(params),
             "fs.reveal" => files.reveal(params),
             _ => Err(super::not_served(method)),

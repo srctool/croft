@@ -884,6 +884,251 @@ impl ::std::convert::TryFrom<::std::string::String> for FsEntryKind {
         value.parse()
     }
 }
+///A version asked for with fs.imageUrl (and answered pending) is ready.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct FsImageReadyParams {
+    pub size: FsImageSize,
+    pub uri: Uri,
+    pub url: FsImageReadyParamsUrl,
+}
+///`FsImageReadyParamsUrl`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct FsImageReadyParamsUrl(::std::string::String);
+impl ::std::ops::Deref for FsImageReadyParamsUrl {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<FsImageReadyParamsUrl> for ::std::string::String {
+    fn from(value: FsImageReadyParamsUrl) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for FsImageReadyParamsUrl {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for FsImageReadyParamsUrl {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for FsImageReadyParamsUrl {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for FsImageReadyParamsUrl {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///grid is 320 px and carousel 1600 px on the long edge. An image already smaller is not enlarged.
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum FsImageSize {
+    #[serde(rename = "grid")]
+    Grid,
+    #[serde(rename = "carousel")]
+    Carousel,
+}
+impl ::std::fmt::Display for FsImageSize {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Grid => f.write_str("grid"),
+            Self::Carousel => f.write_str("carousel"),
+        }
+    }
+}
+impl ::std::str::FromStr for FsImageSize {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "grid" => Ok(Self::Grid),
+            "carousel" => Ok(Self::Carousel),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for FsImageSize {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for FsImageSize {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+///`FsImageUrlParams`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct FsImageUrlParams {
+    pub size: FsImageSize,
+    pub uri: Uri,
+}
+///ready: url is on the sprout's own origin (sprout://<id>/.croft/stream/<token>), for an <img>; the token is as fsStreamUrl's. pending: Croft is making the version in the background (a call for it moves it to the front of the queue) and sends fs.imageReady when it is done. failed: the file isn't a JPEG, PNG or WebP Croft can read, or is too large to decode; the call is not retried until the file changes.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct FsImageUrlResult {
+    pub state: FsImageUrlResultState,
+    ///Present when state is ready.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub url: ::std::option::Option<FsImageUrlResultUrl>,
+}
+///`FsImageUrlResultState`
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum FsImageUrlResultState {
+    #[serde(rename = "ready")]
+    Ready,
+    #[serde(rename = "pending")]
+    Pending,
+    #[serde(rename = "failed")]
+    Failed,
+}
+impl ::std::fmt::Display for FsImageUrlResultState {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Ready => f.write_str("ready"),
+            Self::Pending => f.write_str("pending"),
+            Self::Failed => f.write_str("failed"),
+        }
+    }
+}
+impl ::std::str::FromStr for FsImageUrlResultState {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "ready" => Ok(Self::Ready),
+            "pending" => Ok(Self::Pending),
+            "failed" => Ok(Self::Failed),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for FsImageUrlResultState {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for FsImageUrlResultState {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+///Present when state is ready.
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct FsImageUrlResultUrl(::std::string::String);
+impl ::std::ops::Deref for FsImageUrlResultUrl {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<FsImageUrlResultUrl> for ::std::string::String {
+    fn from(value: FsImageUrlResultUrl) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for FsImageUrlResultUrl {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for FsImageUrlResultUrl {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for FsImageUrlResultUrl {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for FsImageUrlResultUrl {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
 ///`FsListResult`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct FsListResult {
@@ -4699,6 +4944,20 @@ pub const METHODS: &[MethodInfo] = &[
         direction: Direction::SproutToHost,
         params: Some("FsUriParams"),
         result: Some("Null"),
+    },
+    MethodInfo {
+        name: "fs.imageReady",
+        kind: MethodKind::Notification,
+        direction: Direction::HostToSprout,
+        params: Some("FsImageReadyParams"),
+        result: None,
+    },
+    MethodInfo {
+        name: "fs.imageUrl",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("FsImageUrlParams"),
+        result: Some("FsImageUrlResult"),
     },
     MethodInfo {
         name: "fs.list",

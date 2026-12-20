@@ -53,6 +53,13 @@ export type SproutId = string
  */
 export type FsEntryKind = ("file" | "dir" | "symlink")
 /**
+ * grid is 320 px and carousel 1600 px on the long edge. An image already smaller is not enlarged.
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "FsImageSize".
+ */
+export type FsImageSize = ("grid" | "carousel")
+/**
  * A JSON-RPC request id or a progress token: an integer or a string.
  * 
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
@@ -240,6 +247,38 @@ kind: FsEntryKind
 name: string
 size?: number
 uri: Uri
+}
+/**
+ * A version asked for with fs.imageUrl (and answered pending) is ready.
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "FsImageReadyParams".
+ */
+export interface FsImageReadyParams {
+size: FsImageSize
+uri: Uri
+url: string
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "FsImageUrlParams".
+ */
+export interface FsImageUrlParams {
+size: FsImageSize
+uri: Uri
+}
+/**
+ * ready: url is on the sprout's own origin (sprout://<id>/.croft/stream/<token>), for an <img>; the token is as fsStreamUrl's. pending: Croft is making the version in the background (a call for it moves it to the front of the queue) and sends fs.imageReady when it is done. failed: the file isn't a JPEG, PNG or WebP Croft can read, or is too large to decode; the call is not retried until the file changes.
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "FsImageUrlResult".
+ */
+export interface FsImageUrlResult {
+state: ("ready" | "pending" | "failed")
+/**
+ * Present when state is ready.
+ */
+url?: string
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
@@ -1286,6 +1325,8 @@ export const METHODS = {
   "exit": { kind: "notification", direction: "hostToSprout" },
   "fs.changed": { kind: "notification", direction: "hostToSprout", params: "FsChangedParams" },
   "fs.delete": { kind: "request", direction: "sproutToHost", params: "FsUriParams", result: "Null" },
+  "fs.imageReady": { kind: "notification", direction: "hostToSprout", params: "FsImageReadyParams" },
+  "fs.imageUrl": { kind: "request", direction: "sproutToHost", params: "FsImageUrlParams", result: "FsImageUrlResult" },
   "fs.list": { kind: "request", direction: "sproutToHost", params: "FsUriParams", result: "FsListResult" },
   "fs.localPath": { kind: "request", direction: "sproutToHost", params: "FsUriParams", result: "FsLocalPathResult" },
   "fs.read": { kind: "request", direction: "sproutToHost", params: "FsReadParams", result: "FsReadResult" },
@@ -1389,6 +1430,8 @@ export interface MethodTypes {
   "exit": { params: undefined; result: undefined };
   "fs.changed": { params: FsChangedParams; result: undefined };
   "fs.delete": { params: FsUriParams; result: Null };
+  "fs.imageReady": { params: FsImageReadyParams; result: undefined };
+  "fs.imageUrl": { params: FsImageUrlParams; result: FsImageUrlResult };
   "fs.list": { params: FsUriParams; result: FsListResult };
   "fs.localPath": { params: FsUriParams; result: FsLocalPathResult };
   "fs.read": { params: FsReadParams; result: FsReadResult };

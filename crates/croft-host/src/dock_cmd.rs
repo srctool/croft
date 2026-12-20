@@ -133,6 +133,7 @@ pub async fn sprouts_uninstall(
         .uninstall(&id, api.api.as_ref())
         .map_err(fail)?;
     broker.broker.forget_sprout(&id)?;
+    api.api.images_forget_sprout(&id);
     lifecycle_cmd::forget(&app, &id);
     sprouts_changed(&app);
     Ok(())

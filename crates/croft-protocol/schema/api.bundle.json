@@ -328,6 +328,72 @@
       ],
       "type": "string"
     },
+    "FsImageReadyParams": {
+      "description": "A version asked for with fs.imageUrl (and answered pending) is ready.",
+      "properties": {
+        "size": {
+          "$ref": "#/definitions/FsImageSize"
+        },
+        "uri": {
+          "$ref": "#/definitions/Uri"
+        },
+        "url": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "uri",
+        "size",
+        "url"
+      ],
+      "type": "object"
+    },
+    "FsImageSize": {
+      "description": "grid is 320 px and carousel 1600 px on the long edge. An image already smaller is not enlarged.",
+      "enum": [
+        "grid",
+        "carousel"
+      ],
+      "type": "string"
+    },
+    "FsImageUrlParams": {
+      "properties": {
+        "size": {
+          "$ref": "#/definitions/FsImageSize"
+        },
+        "uri": {
+          "$ref": "#/definitions/Uri"
+        }
+      },
+      "required": [
+        "uri",
+        "size"
+      ],
+      "type": "object"
+    },
+    "FsImageUrlResult": {
+      "description": "ready: url is on the sprout's own origin (sprout://<id>/.croft/stream/<token>), for an <img>; the token is as fsStreamUrl's. pending: Croft is making the version in the background (a call for it moves it to the front of the queue) and sends fs.imageReady when it is done. failed: the file isn't a JPEG, PNG or WebP Croft can read, or is too large to decode; the call is not retried until the file changes.",
+      "properties": {
+        "state": {
+          "enum": [
+            "ready",
+            "pending",
+            "failed"
+          ],
+          "type": "string"
+        },
+        "url": {
+          "description": "Present when state is ready.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "type": "object"
+    },
     "FsListResult": {
       "properties": {
         "entries": {
@@ -2210,6 +2276,17 @@
       "kind": "request",
       "params": "FsUriParams",
       "result": "Null"
+    },
+    "fs.imageReady": {
+      "direction": "host-to-sprout",
+      "kind": "notification",
+      "params": "FsImageReadyParams"
+    },
+    "fs.imageUrl": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "FsImageUrlParams",
+      "result": "FsImageUrlResult"
     },
     "fs.list": {
       "direction": "sprout-to-host",

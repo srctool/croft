@@ -40,6 +40,8 @@
   "fs.watch": { "params": { "uri": "croft://local/p1/", "recursive": true }, "result": { "watchId": "w1" } },
   "fs.unwatch": { "params": { "watchId": "w1" }, "result": null },
   "fs.streamUrl": { "params": { "uri": "croft://local/p1/clip.mp4" }, "result": { "url": "sprout://srctool.bloom/.croft/stream/k3Jx9Wq2" } },
+  "fs.imageUrl": { "params": { "uri": "croft://local/p1/photos/a.jpg", "size": "grid" }, "result": { "state": "ready", "url": "sprout://srctool.bloom/.croft/stream/m4Qz7Lp0" } },
+  "fs.imageReady": { "params": { "uri": "croft://local/p1/photos/a.jpg", "size": "carousel", "url": "sprout://srctool.bloom/.croft/stream/n8Rt2Kd5" } },
   "fs.localPath": { "params": { "uri": "croft://local/p1/photos/a.jpg" }, "result": { "path": "/Users/a/Pictures/photos/a.jpg" } },
   "fs.reveal": { "params": { "uri": "croft://local/p1/photos/a.jpg" }, "result": null },
   "fs.changed": { "params": { "watchId": "w1", "root": "croft://local/p1/", "paths": ["croft://local/p1/a.txt"], "kind": "modified" } },
