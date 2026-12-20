@@ -451,6 +451,9 @@ export class CroftApp extends LitElement {
     // A project isn't arrived at until the dock is read: only then can its sprout be focused.
     const arrived = this.dockField === field;
     this.stageAt = { field, project: arrived ? project : null, sprout: this.focused };
+    // NFR-3: from the project changing to its focused sprout's view being shown.
+    const switching = arrived && project !== null && project !== before.project;
+    if (switching) performance.mark("croft:project-switch");
     // Coming to a project brings back the sprout that was focused there.
     if (moved && arrived && project) {
       const remembered = await this.lifecycle.remembered(field, project);
@@ -460,6 +463,7 @@ export class CroftApp extends LitElement {
       }
     }
     await this.controller.show(field, project, this.focused);
+    if (switching) performance.measure("croft:project-restored", "croft:project-switch");
   }
 
   private get liveMemory(): ReadonlyMap<string, number> {
