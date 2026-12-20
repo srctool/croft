@@ -15,7 +15,7 @@
     },
     "name": { "description": "The name shown to users.", "type": "string", "minLength": 1, "maxLength": 60 },
     "version": { "description": "SemVer, for example 0.1.0.", "type": "string", "minLength": 1 },
-    "api": { "description": "The plugin API versions the sprout needs, as a SemVer range, for example ^0.3.", "type": "string", "minLength": 1 },
+    "api": { "description": "The plugin API versions the sprout needs, as a SemVer range, for example ^0.4.", "type": "string", "minLength": 1 },
     "license": { "description": "An SPDX license expression, for example MPL-2.0.", "type": "string", "minLength": 1 },
     "icon": { "description": "Path of the icon inside the sprout, for example icon.svg.", "type": "string", "minLength": 1 },
     "kind": {
