@@ -328,7 +328,9 @@ export class CroftApp extends LitElement {
       );
       const fakeDock = createFakeDock(installed);
       this.dockPort = fakeDock;
-      this.sproutsPort = createFakeSprouts(installed, () => fakeDock.changed());
+      const fakeSprouts = createFakeSprouts(installed, () => fakeDock.changed());
+      fakeDock.onUninstall(fakeSprouts.forget);
+      this.sproutsPort = fakeSprouts;
       this.calls = createFakeCalls();
       Object.assign(window, {
         croftInstaller: this.installer,
