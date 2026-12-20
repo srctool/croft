@@ -773,6 +773,8 @@ export type OpeningDto_Deserialize = {
 	instance: InstanceDto_Deserialize,
 	name: string,
 	version: string,
+	/**  The views' frames may use picture-in-picture (the sprout asked, `ui.pictureInPicture`). */
+	picture_in_picture: boolean,
 	views: ViewDto[],
 	/**  The layouts the manifest declares (ADR-68); none for a sprout with a fixed workbench. */
 	layouts: LayoutDto[],
@@ -788,6 +790,8 @@ export type OpeningDto_Serialize = {
 	instance: InstanceDto_Serialize,
 	name: string,
 	version: string,
+	/**  The views' frames may use picture-in-picture (the sprout asked, `ui.pictureInPicture`). */
+	picture_in_picture: boolean,
 	views: ViewDto[],
 	/**  The layouts the manifest declares (ADR-68); none for a sprout with a fixed workbench. */
 	layouts: LayoutDto[],

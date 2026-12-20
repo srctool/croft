@@ -1,0 +1,15 @@
+# A part that asks to show a video in a picture-in-picture window (ADR-44, #203).
+id = "acme.player"
+name = "Player"
+version = "0.1.0"
+api = "^0.5"
+license = "Apache-2.0"
+
+[[parts]]
+id = "main"
+permissions = { ui = { pictureInPicture = true } }
+
+[[contributes.views]]
+id = "player"
+part = "main"
+entry = "views/index.html"

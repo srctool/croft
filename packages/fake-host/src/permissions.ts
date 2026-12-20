@@ -12,6 +12,7 @@ export type Permission =
   | "fs.write"
   | "fs.direct"
   | "system.open"
+  | "ui.pictureInPicture"
   | "process"
   | "network"
   | "secrets"

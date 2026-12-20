@@ -125,6 +125,14 @@ pub fn plain_permissions(permissions: &Value) -> Vec<String> {
     {
         words.push("Open files in your computer's default apps".to_string());
     }
+    if permissions
+        .get("ui")
+        .and_then(|ui| ui.get("pictureInPicture"))
+        .and_then(Value::as_bool)
+        == Some(true)
+    {
+        words.push("Shows a video in a picture-in-picture window over other apps".to_string());
+    }
     let programs = list(permissions.get("process"));
     if !programs.is_empty() {
         words.push(format!("Run these programs: {}", programs.join(", ")));

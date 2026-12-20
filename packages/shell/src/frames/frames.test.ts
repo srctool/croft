@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Croft contributors
 
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { Bridge, type BridgedMessage, type FrameTarget } from "./bridge.ts";
-import { detectPlatform, FRAME_SANDBOX, viewUrl } from "./host.ts";
+import { detectPlatform, FRAME_SANDBOX, FrameHost, viewUrl } from "./host.ts";
 import { collectTokens, ThemeSync } from "./theme.ts";
 
 /** A frame that records what the bridge posts to it. */
@@ -140,6 +140,46 @@ test("FR-25 a view loads from sprout:// and on Windows from http://sprout.localh
 test("NFR-5 the frame sandbox allows scripts and never the shell's origin", () => {
   expect(FRAME_SANDBOX.split(" ")).toEqual(["allow-scripts"]);
   expect(FRAME_SANDBOX).not.toContain("allow-same-origin");
+});
+
+/** The frame a host makes for a view, as its attributes. */
+function made(pictureInPicture: boolean): Map<string, string> {
+  const attributes = new Map<string, string>();
+  const frame = {
+    setAttribute: (name: string, value: string) => attributes.set(name, value),
+    title: "",
+    src: "",
+    contentWindow: null,
+  };
+  const doc = { createElement: () => frame, documentElement: {} } as unknown as Document;
+  const win = {
+    navigator: { userAgent: "AppleWebKit" },
+    addEventListener: () => {},
+    getComputedStyle: () => style({}),
+  } as unknown as Window;
+  vi.stubGlobal(
+    "MutationObserver",
+    class {
+      observe() {}
+    },
+  );
+  const host = new FrameHost({ handler: async () => ({}), document: doc, window: win });
+  host.create(
+    { sproutId: "acme.bloom", viewId: "main", entry: "views/index.html", pictureInPicture },
+    { append: () => {} } as unknown as HTMLElement,
+  );
+  vi.unstubAllGlobals();
+  return attributes;
+}
+
+test("#203 a frame gets picture-in-picture only when the sprout declared it, and nothing else", () => {
+  expect(made(true).get("allow")).toBe("picture-in-picture");
+  expect(made(false).has("allow")).toBe(false);
+});
+
+test("#203 the sandbox is the same with and without picture-in-picture", () => {
+  expect(made(true).get("sandbox")).toBe("allow-scripts");
+  expect(made(false).get("sandbox")).toBe("allow-scripts");
 });
 
 function style(properties: Record<string, string>) {

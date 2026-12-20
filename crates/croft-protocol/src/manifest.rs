@@ -457,7 +457,7 @@ fn semantic_checks(report: &mut Report, manifest: &Value) {
     match semver::VersionReq::parse(text("api")) {
         Err(error) => report.error(
             "api",
-            format!("`{}` isn't a SemVer range like ^0.4: {error}", text("api")),
+            format!("`{}` isn't a SemVer range like ^0.5: {error}", text("api")),
         ),
         Ok(range) => {
             let served = crate::api_version();
