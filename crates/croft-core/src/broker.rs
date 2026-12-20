@@ -120,6 +120,8 @@ pub enum Request {
         executable: bool,
     },
     Process(String),
+    /// `process.spawn` of a program kept in the sprout's own storage (`process = ["storage"]`).
+    ProcessStorage,
     Terminal,
     Network(String),
     Secret(String),
@@ -136,7 +138,7 @@ impl Request {
             Self::Fs(Access::Write, _) => "fs.write",
             Self::FsDirect => "fs.direct",
             Self::SystemOpen { .. } => "system.open",
-            Self::Process(_) => "process",
+            Self::Process(_) | Self::ProcessStorage => "process",
             Self::Terminal => "terminal",
             Self::Network(_) => "network",
             Self::Secret(_) => "secrets",
@@ -369,6 +371,16 @@ fn rule(context: &Context<'_>, request: &Request, trusted: bool) -> Option<Resul
             (true, false) => Some(Err(Reason::Untrusted)),
             (true, true) => Some(Ok(())),
         },
+        Request::ProcessStorage => {
+            // Shown at install and never asked at run time: declared or not.
+            if !declares(permissions, "/process", "storage") {
+                Some(Err(Reason::Undeclared))
+            } else if !trusted {
+                Some(Err(Reason::Untrusted))
+            } else {
+                Some(Ok(()))
+            }
+        }
         Request::Process(program) => {
             if listed(permissions, "/process").next().is_none() {
                 Some(Err(Reason::Undeclared))
