@@ -27,6 +27,7 @@ pub mod openers_cmd;
 mod projects_cmd;
 pub mod protocol;
 mod providers_cmd;
+mod settings_buttons_cmd;
 mod sidecar_cmd;
 pub mod smoke;
 pub mod ui_cmd;
@@ -137,6 +138,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands_cmd::commands_list,
             menu_cmd::menu_sync,
             menu_cmd::menu_run,
+            settings_buttons_cmd::settings_buttons,
             keymap_cmd::keymap_page,
             keymap_cmd::keymap_check,
             keymap_cmd::keymap_bind,
