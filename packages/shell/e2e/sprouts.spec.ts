@@ -161,12 +161,12 @@ test("FR-23 the Sprouts page uninstalls a sprout after asking, and Cancel change
   await open(page);
   await sproutsPage(page);
   const row = page.locator('croft-sprouts-page li[data-id="acme.tend"]');
-  await row.getByRole("button", { name: "Uninstall Tend" }).click();
+  await row.locator('camo-button[aria-label="Uninstall Tend"]').click();
   await expect(page.getByText("Uninstall Tend?")).toBeVisible();
   await expect(page.getByText("project files are not touched")).toBeVisible();
   await page.locator('camo-button[text="Cancel"]').click();
   await expect(row).toBeVisible();
-  await row.getByRole("button", { name: "Uninstall Tend" }).click();
+  await row.locator('camo-button[aria-label="Uninstall Tend"]').click();
   await page.locator('camo-button[text="Uninstall"]').click();
   await expect(row).toHaveCount(0);
 });
