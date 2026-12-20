@@ -12,7 +12,13 @@ import { sproutGlyph } from "./sprout-glyph.ts";
 export type SproutsAction =
   | { readonly kind: "install" }
   | { readonly kind: "installFolder" }
-  | { readonly kind: "configure" | "off" | "reload"; readonly id: string };
+  | { readonly kind: "configure" | "off" | "reload"; readonly id: string }
+  | {
+      readonly kind: "uninstall";
+      readonly id: string;
+      readonly name: string;
+      readonly dev: boolean;
+    };
 
 @customElement("croft-sprouts-page")
 export class CroftSproutsPage extends LitElement {
@@ -162,6 +168,11 @@ export class CroftSproutsPage extends LitElement {
             )
           : nothing
       }
+      ${this.button(
+        sprout.dev ? "Remove from Croft" : "Uninstall",
+        sprout.dev ? `Remove ${sprout.name} from Croft` : `Uninstall ${sprout.name}`,
+        () => this.act({ kind: "uninstall", id: sprout.id, name: sprout.name, dev: sprout.dev }),
+      )}
     </li>`;
   }
 

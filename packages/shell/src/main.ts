@@ -13,14 +13,7 @@ import { appCalls, type Calls } from "./calls.ts";
 import { appCommands } from "./commands.ts";
 import { type Core, type FieldDto, getCore } from "./core.ts";
 import type { CroftSproutButton, DockAction } from "./dock/croft-sprout-button.ts";
-import {
-  appDock,
-  type Dock,
-  type DockItem,
-  type DockPrefs,
-  type DockState,
-  emptyDock,
-} from "./dock.ts";
+import { appDock, type Dock, type DockPrefs, type DockState, emptyDock } from "./dock.ts";
 import "./dock/croft-sprout-button.ts";
 import { neighbour } from "./dock/model.ts";
 import { createFakeCalls } from "./fake-core/calls.ts";
@@ -30,7 +23,6 @@ import { createFakeDock } from "./fake-core/dock.ts";
 import { createFakeNotices } from "./fake-core/notices.ts";
 import { createFakeProjects } from "./fake-core/projects.ts";
 import { createFakeSprouts } from "./fake-core/sprouts.ts";
-import type { CroftFileTree } from "./file-tree/croft-file-tree.ts";
 import type { CroftPalette, PaletteChoice } from "./palette/croft-palette.ts";
 import "./palette/croft-palette.ts";
 import { type Agents, appAgents, createFakeAgents } from "./agents.ts";
@@ -49,6 +41,7 @@ import { createFakeSidecars } from "./fake-core/sidecars.ts";
 import { createFakeUsage } from "./fake-core/usage.ts";
 import { appInstaller, type InstalledSprout, type Installer } from "./install.ts";
 import type { SproutsAction } from "./installer/croft-sprouts-page.ts";
+import { uninstallText } from "./installer/model.ts";
 import { appKeymap, type Keymap } from "./keymap.ts";
 import { type AppMenu, appMenu, createFakeMenu, type Menu } from "./menu.ts";
 import "./installer/croft-configure.ts";
@@ -75,7 +68,6 @@ import { appSidecars, type RecoveryAction, type Sidecars } from "./sidecars.ts";
 import "./settings/croft-settings.ts";
 import type { CroftCompanionArea } from "./companion/croft-companion.ts";
 import type { CompanionChange } from "./companions.ts";
-import { registerFileIcons } from "./file-tree/icons.ts";
 import { getLayout, type Layout } from "./layout.ts";
 import { Controller, keyOf } from "./lifecycle/controller.ts";
 import type { CroftStage } from "./lifecycle/croft-stage.ts";
@@ -94,19 +86,12 @@ import { registerTitleBarIcons } from "./title-bar/icons.ts";
 import { nextRegion, type Shortcut, shortcutFor } from "./title-bar/model.ts";
 import { type Drag, getWindowChrome, type WindowChrome } from "./window-chrome.ts";
 import "./title-bar/croft-title-bar.ts";
-import "./file-tree/croft-file-tree.ts";
 // A file, not an inline <style>: Tauri would add a CSP nonce for it, which blocks the components'.
 import "./shell.css";
 
 registerTitleBarIcons();
-registerFileIcons();
-
-/** The file tree's width before the user has resized it, and its limits (px). */
-const SIDE = { width: 240, min: 160, max: 480 };
 
 const inApp = "__TAURI_INTERNALS__" in window;
-/** `--croft-panel-gap` and the tree's divider, which the width arithmetic counts (px). */
-const PANEL_GAP = 6;
 /** How long closing a window waits for sprouts to hand over their state. */
 const CLOSE_WAIT_MS = 3000;
 /** `?first` shows a browser the first start; `?empty` a field with no sprouts, `?areas` side and bottom views. */
@@ -135,31 +120,6 @@ export class CroftApp extends LitElement {
       padding: var(--croft-panel-gap);
       min-height: 0;
       background: var(--camo-color-surface-container-high);
-    }
-    .body > camo-split-pane {
-      min-height: 0;
-    }
-    croft-file-tree {
-      height: 100%;
-      overflow: hidden;
-      border-radius: var(--croft-panel-radius);
-      background: var(--camo-color-surface-container-low);
-    }
-    /* The tree's divider is the gap itself; it lights up under the pointer. */
-    camo-pane::part(line) {
-      background: transparent;
-      border-radius: 3px;
-    }
-    camo-pane::part(line):hover,
-    camo-pane::part(line):active {
-      background: var(--camo-color-primary);
-    }
-    /* A workbench that hides the tree takes its space, divider included. */
-    camo-split-pane[data-tree-hidden] > camo-pane:first-of-type {
-      display: none;
-    }
-    camo-split-pane[data-tree-hidden] > camo-pane:last-of-type {
-      flex-grow: 1 !important;
     }
     .body > * {
       flex: 1;
@@ -227,8 +187,6 @@ export class CroftApp extends LitElement {
   @state() private chrome: WindowChrome | null = null;
   @state() private field: FieldDto | null = null;
   @state() private projectsState: ProjectsState = { open: [], active: null, recent: [] };
-  /** The file tree's share of the room; 0 until the user has resized it. */
-  @state() private sideSize = 0;
   @state() private stageSizes: Record<StageArea, number | null> = { side: null, bottom: null };
   @state() private settingsPage: SettingsPage | null = null;
   @state() private version = "";
@@ -241,10 +199,7 @@ export class CroftApp extends LitElement {
   @state() private liveSprouts = 0;
   /** The sprout whose workbench fills the main area. */
   @state() private focused: string | null = null;
-  @state() private uninstalling: DockItem | null = null;
-  /** The file tree's mode, from the tree itself and from the focused sprout's workbench. */
-  @state() private treeMode = "show";
-  @state() private benchTree = "show";
+  @state() private uninstalling: { id: string; name: string; dev: boolean } | null = null;
   @state() private running: readonly RunningSprout[] = [];
   @query("croft-stage") private stage!: CroftStage;
   @query("croft-companion-area") private companionArea!: CroftCompanionArea | null;
@@ -285,7 +240,6 @@ export class CroftApp extends LitElement {
   @query("croft-onboarding") private onboarding!: CroftOnboarding | null;
   @query("croft-toasts") private toasts!: CroftToasts;
   @query("croft-palette") private palette!: CroftPalette;
-  @query("croft-file-tree") private tree!: CroftFileTree | null;
   private notices!: Notices;
   @query("croft-title-bar") private titleBar!: CroftTitleBar;
 
@@ -363,7 +317,6 @@ export class CroftApp extends LitElement {
       this.lifecycle = createFakeLifecycle(
         {
           "acme.tend": { hooks: false },
-          "acme.pollen": { fileTree: "hide" },
           "srctool.sample-notes": { folder: "sample-notes" },
           "srctool.sample-clock": { folder: "sample-clock", scope: "field" },
         },
@@ -375,7 +328,9 @@ export class CroftApp extends LitElement {
       );
       const fakeDock = createFakeDock(installed);
       this.dockPort = fakeDock;
-      this.sproutsPort = createFakeSprouts(installed, () => fakeDock.changed());
+      const fakeSprouts = createFakeSprouts(installed, () => fakeDock.changed());
+      fakeDock.onUninstall(fakeSprouts.forget);
+      this.sproutsPort = fakeSprouts;
       this.calls = createFakeCalls();
       Object.assign(window, {
         croftInstaller: this.installer,
@@ -384,7 +339,6 @@ export class CroftApp extends LitElement {
       });
     }
     this.flow = (await this.core.fieldsList()).length === 0 ? "first" : null;
-    this.sideSize = (await this.layout.sideSize()) ?? 0;
     this.stageSizes = await this.layout.stageSizes();
     this.statusBarShown = await this.layout.statusBar();
     const chrome = await getWindowChrome();
@@ -653,7 +607,6 @@ export class CroftApp extends LitElement {
   }
 
   private async stageChanged(): Promise<void> {
-    this.benchTree = this.controller.focused?.fileTree ?? "show";
     this.liveSprouts = this.controller.liveCount;
     const focused = this.controller.focused;
     this.running = (await this.lifecycle.running()).map((row) => ({
@@ -774,6 +727,7 @@ export class CroftApp extends LitElement {
     else if (action.kind === "installFolder") await this.install(await this.installer.pickFolder());
     else if (action.kind === "configure") this.configuring = action.id;
     else if (action.kind === "reload") await this.controller?.reload(action.id);
+    else if (action.kind === "uninstall") this.uninstalling = action;
     else if (this.field) await this.dockPort.disable(this.field.id, action.id);
   }
 
@@ -851,7 +805,7 @@ export class CroftApp extends LitElement {
     return this.flow !== null && this.flow !== "install";
   }
 
-  private async uninstall(sprout: DockItem): Promise<void> {
+  private async uninstall(sprout: { id: string }): Promise<void> {
     this.uninstalling = null;
     try {
       await this.dockPort.uninstall(sprout.id);
@@ -866,21 +820,19 @@ export class CroftApp extends LitElement {
     const cancel = (): void => {
       this.uninstalling = null;
     };
-    return html`<camo-dialog
-      open
-      title=${`Uninstall ${sprout.name}?`}
-      message=${
-        sprout.dev
-          ? "Removes it from every field, with its settings, stored data and secrets. Your source folder stays."
-          : "Removes it from every field, with its files, settings, stored data and secrets. Files in your projects stay."
-      }
-      @camo-close=${cancel}
-    >
-      <camo-button slot="dismiss" appearance="ghost" text="Cancel" @click=${cancel}></camo-button>
+    const say = uninstallText(sprout);
+    return html`<camo-dialog open title=${say.title} message=${say.message} @camo-close=${cancel}>
+      <camo-button
+        slot="dismiss"
+        appearance="ghost"
+        text="Cancel"
+        autofocus
+        @click=${cancel}
+      ></camo-button>
       <camo-button
         slot="confirm"
         tone="error"
-        text="Uninstall"
+        text=${say.confirm}
         @click=${() => void this.uninstall(sprout)}
       ></camo-button>
     </camo-dialog>`;
@@ -965,7 +917,6 @@ export class CroftApp extends LitElement {
     if (choice.kind === "field") await this.titleBar.switchField(choice.id);
     else if (choice.kind === "project") await this.titleBar.openProject({ id: choice.id });
     else if (choice.kind === "recent") await this.titleBar.openProject({ path: choice.path });
-    else if (choice.kind === "file") await this.tree?.reveal(choice.path);
     else if (!(await this.titleBar.runCommand(choice.id))) {
       if (choice.id === "croft.settings.memory") this.settingsPage = "memory";
       else if (choice.id === "croft.settings.open") this.settingsPage = "look";
@@ -1155,63 +1106,6 @@ export class CroftApp extends LitElement {
     </main>`;
   }
 
-  /** A sprout's frames would take the pointer from the tree's divider while it's dragged over them. */
-  private holdFrames(event: PointerEvent): void {
-    const on = event.composedPath()[0];
-    if (!(on instanceof Element) || !on.closest(".divider")) return;
-    const stage = this.stage;
-    stage?.toggleAttribute("data-resizing", true);
-    const release = () => stage?.removeAttribute("data-resizing");
-    window.addEventListener("pointerup", release, { once: true });
-    window.addEventListener("pointercancel", release, { once: true });
-  }
-
-  /**
-   * The file tree beside the workbench, once a project is open, with a divider to drag or move
-   * with the arrow keys. The split stays when there's no tree to show: replacing it would remake
-   * the sprouts' frames.
-   */
-  private body() {
-    const open = this.projectsState.open.find((p) => p.id === this.projectsState.active);
-    const project = open && this.hasSprouts && this.flow !== "first" ? open : null;
-    const hidden =
-      !project || this.treeMode === "hide" || (this.showingSprout && this.benchTree !== "show");
-    // The split is the window less the frame's padding.
-    const room = window.innerWidth - 2 * PANEL_GAP;
-    // A pane's width includes the divider after it.
-    const size = this.sideSize || (SIDE.width + PANEL_GAP) / room;
-    return html`<camo-split-pane
-      ?data-tree-hidden=${hidden}
-      @pointerdown=${(e: PointerEvent) => this.holdFrames(e)}
-      @camo-resize=${(e: CustomEvent<{ fractions: number[] }>) => {
-        this.sideSize = e.detail.fractions[0] ?? this.sideSize;
-        void this.layout.setSideSize(this.sideSize);
-      }}
-    >
-      <camo-pane
-        size=${size}
-        min-size=${SIDE.min + PANEL_GAP}
-        max-size=${SIDE.max + PANEL_GAP}
-        label="Resize file tree"
-      >
-        ${
-          project
-            ? html`<croft-file-tree
-                data-region="side"
-                tabindex="-1"
-                @croft-tree-mode=${(e: CustomEvent<string>) => {
-                  this.treeMode = e.detail;
-                }}
-                .projects=${this.projects}
-                .project=${project}
-              ></croft-file-tree>`
-            : nothing
-        }
-      </camo-pane>
-      <camo-pane size=${1 - size}>${this.beside()}</camo-pane>
-    </camo-split-pane>`;
-  }
-
   override render() {
     if (!this.chrome) return html``;
     return html`<camo-provider
@@ -1255,7 +1149,7 @@ export class CroftApp extends LitElement {
             this.projectsState = e.detail;
           }}
         ></croft-title-bar>
-        <div class="body">${this.body()}</div>
+        <div class="body">${this.beside()}</div>
         ${this.dockView()}
         ${this.uninstallDialog()} ${this.installDialog()} ${this.configureDialog()} ${this.permissionPrompt()} ${this.uiPrompt()} ${this.fullScreenHint()}
         ${

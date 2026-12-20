@@ -14,6 +14,7 @@ use std::sync::Mutex;
 use croft_core::fields::{FieldSpec, Fields};
 use croft_core::package::{Confirmed, Limits, Package, TrustStore};
 use croft_core::paths::Paths;
+use croft_core::projects::{StateScope, StateStore};
 use croft_core::sprouts::{InstallKind, SecretStore, Sprouts};
 use serde_json::json;
 use support::{Builder, TARGET};
@@ -405,9 +406,27 @@ fn fr23_uninstall_removes_files_settings_data_and_secrets_and_leaves_project_dat
         fs::create_dir_all(&cache).expect("mkdir");
         fs::write(cache.join("thumb"), "x").expect("cached");
     }
-    // What a sprout wrote into a project belongs to the project.
+    // What a sprout saved with `saveState`, per project and per field, and another sprout's
+    // state beside it, which must survive.
+    let states = StateStore::new(setup.paths.clone());
+    for field in [&software, &media] {
+        for (sprout, scope) in [
+            ("acme.code", StateScope::Project),
+            ("acme.code", StateScope::Field),
+            ("acme.other", StateScope::Project),
+            ("acme.other", StateScope::Field),
+        ] {
+            states
+                .save_sprout(field, "proj", sprout, scope, json!({ "open": [1] }))
+                .expect("saves");
+        }
+    }
+    // What a sprout wrote into a project belongs to the project (the user's own files, and one
+    // the sprout wrote there).
     let project = tempfile::tempdir().expect("project");
     fs::write(project.path().join("run.toml"), "keep me").expect("project file");
+    fs::create_dir_all(project.path().join(".acme-code")).expect("mkdir");
+    fs::write(project.path().join(".acme-code/index.json"), "{}").expect("written by the sprout");
 
     let keychain = FakeKeychain::default();
     let mut cleaned = setup
@@ -451,8 +470,8 @@ fn fr23_uninstall_removes_files_settings_data_and_secrets_and_leaves_project_dat
     let mut forgotten = keychain.0.lock().expect("lock").clone();
     forgotten.sort();
     let mut expected = vec![
-        (software, "acme.code".to_owned()),
-        (media, "acme.code".to_owned()),
+        (software.clone(), "acme.code".to_owned()),
+        (media.clone(), "acme.code".to_owned()),
     ];
     expected.sort();
     assert_eq!(forgotten, expected, "secrets are forgotten in every field");
@@ -460,6 +479,29 @@ fn fr23_uninstall_removes_files_settings_data_and_secrets_and_leaves_project_dat
         fs::read_to_string(project.path().join("run.toml")).expect("kept"),
         "keep me"
     );
+    assert_eq!(
+        fs::read_to_string(project.path().join(".acme-code/index.json")).expect("kept"),
+        "{}",
+        "a file the sprout wrote into a project stays"
+    );
+    for field in [&software, &media] {
+        for scope in [StateScope::Project, StateScope::Field] {
+            assert_eq!(
+                states
+                    .sprout(field, "proj", "acme.code", scope)
+                    .expect("reads"),
+                None,
+                "saved state"
+            );
+            assert!(
+                states
+                    .sprout(field, "proj", "acme.other", scope)
+                    .expect("reads")
+                    .is_some(),
+                "another sprout's state stays"
+            );
+        }
+    }
 
     assert_eq!(
         setup

@@ -23,5 +23,27 @@ export function signer(row: Pick<SproutRow, "dev" | "key">): string {
   return `Signed with ${row.key.slice(0, 12)}…`;
 }
 
+/** What the confirm step for Uninstall says. Cancel is its default button. */
+export function uninstallText(sprout: { readonly name: string; readonly dev: boolean }): {
+  readonly title: string;
+  readonly message: string;
+  readonly confirm: string;
+} {
+  const tools =
+    "Tools in Croft’s tool cache are shared and stay; clear them in Settings › Storage.";
+  if (sprout.dev) {
+    return {
+      title: `Remove ${sprout.name} from Croft?`,
+      message: `${sprout.name} is removed in every field, and all of the data Croft kept for it is deleted: settings, stored data, saved state, cache and secrets. Your source folder stays where it is. Your own project files are not touched. ${tools}`,
+      confirm: "Remove",
+    };
+  }
+  return {
+    title: `Uninstall ${sprout.name}?`,
+    message: `All of ${sprout.name}’s data will be deleted, in every field: its files, settings, stored data, saved state, cache and secrets. Your own project files are not touched, including anything it wrote into them. ${tools}`,
+    confirm: "Uninstall",
+  };
+}
+
 /** The publisher is the first part of the id, which sprouts take from their author. */
 export const publisher = (id: string): string => id.split(".")[0] ?? id;

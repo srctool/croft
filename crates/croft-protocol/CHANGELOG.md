@@ -6,6 +6,13 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ## [Unreleased]
 
+## [0.4.1], 2026-12-20
+
+### Changed
+- **No contract change; the plugin API is `0.4.1`** for `croft-protocol`, `srctool-sprout`, `@srctool/sprout` and `@srctool/fake-host`, so the release and the API version match. Sprouts keep declaring `api = "^0.4"`.
+- **`[workbench] fileTree` is ignored** (srctool/croft#195, ADR-71): Croft draws no file tree of its own. A manifest that still sets the key is accepted; validation and the install log warn `workbench.fileTree: ignored`.
+- **A sprout can be uninstalled from the Sprouts page** (srctool/croft#198), after a confirm step. It uses the same `sprouts_uninstall` command as the dock's menu, so nothing a sprout calls changed.
+
 ## [0.4.0], 2026-12-20
 
 ### Added

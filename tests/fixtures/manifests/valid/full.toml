@@ -19,7 +19,6 @@ recommends = ["devices"]
 provides = ["srctool.tend/language@1"]
 
 [workbench]
-fileTree = "show"
 layout = ["side:tests", "main:editor", "bottom:terminal"]
 
 [sidecar]

@@ -26,16 +26,6 @@ pub enum Area {
     Bottom,
 }
 
-/// What the sprout wants done with the host's file tree while it's focused.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum FileTree {
-    #[default]
-    Show,
-    Hide,
-    /// The sprout's own side view takes the tree's place.
-    Replace,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct View {
     pub id: String,
@@ -63,7 +53,6 @@ pub struct Workbench {
     /// Keeps working while hidden, so it's never frozen.
     pub keep_alive: bool,
     pub expected_mb: u32,
-    pub file_tree: FileTree,
     pub views: Vec<View>,
     /// `contributes.workbench.layouts` of the parts that are on; the first is the default.
     pub layouts: Vec<Layout>,
@@ -175,14 +164,6 @@ pub fn workbench(sprouts: &Sprouts, field: &str, id: &str) -> Result<Workbench, 
             .and_then(Value::as_bool)
             .unwrap_or(false),
         expected_mb,
-        file_tree: match manifest
-            .pointer("/workbench/fileTree")
-            .and_then(Value::as_str)
-        {
-            Some("hide") => FileTree::Hide,
-            Some("replace") => FileTree::Replace,
-            _ => FileTree::Show,
-        },
         views,
         layouts: layouts(&manifest, &on),
     })

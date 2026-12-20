@@ -94,11 +94,10 @@ test("FR-5 each project keeps its sprout and what was in it", async ({ page }) =
   await expect(note(page, "graft")).toHaveValue("graft's");
 });
 
-test("FR-5 views survive Settings, and a workbench can hide the file tree", async ({ page }) => {
+test("FR-5 views survive Settings", async ({ page }) => {
   await open(page);
   await focus(page, "Graft");
   await note(page, "graft").fill("still here");
-  await expect(page.locator("croft-file-tree")).toBeVisible();
   // Keys typed in a view stay in its frame, so the shell's shortcuts are pressed from outside.
   await fab(page).focus();
   await page.keyboard.press("Meta+Comma");
@@ -106,10 +105,6 @@ test("FR-5 views survive Settings, and a workbench can hide the file tree", asyn
   await expect(instance(page, "graft")).toBeHidden();
   await pickSprout(page, "Graft");
   await expect(note(page, "graft")).toHaveValue("still here");
-  await focus(page, "Pollen");
-  await expect(page.locator("croft-file-tree")).toBeHidden();
-  await focus(page, "Graft");
-  await expect(page.locator("croft-file-tree")).toBeVisible();
 });
 
 test("FR-27 the Memory page lists what runs and freezes on request", async ({ page }) => {
