@@ -33,7 +33,7 @@ export function createFakeSprouts(
   installed: Record<string, InstalledSprout[]>,
   changed: () => void,
   fieldName: (id: string) => string = (id) => id.charAt(0).toUpperCase() + id.slice(1),
-): Sprouts {
+): Sprouts & { forget(id: string): void } {
   /** Every sprout ever installed, so one turned off everywhere is still listed. */
   const known = new Map<string, InstalledSprout>();
   const all = (): InstalledSprout[] => {
@@ -56,6 +56,10 @@ export function createFakeSprouts(
     };
   };
   return {
+    /** Uninstalling drops a sprout from the record; turning it off everywhere does not. */
+    forget: (id) => {
+      known.delete(id);
+    },
     page: async (field) => {
       const on = (s: InstalledSprout) => installed[field]?.some((i) => i.id === s.id) ?? false;
       const sprouts = all();

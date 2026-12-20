@@ -7,14 +7,19 @@ import type { InstalledSprout } from "../install.ts";
 /** The dock over the fake installer's list, with the core's ordering rule. */
 export function createFakeDock(
   installed: Record<string, InstalledSprout[]>,
-): Dock & { changed(): void } {
+): Dock & { changed(): void; onUninstall(handler: (id: string) => void): void } {
   const prefs = new Map<string, DockPrefs>();
   const watchers = new Set<() => void>();
+  /** Who else keeps a record of a sprout, to drop it when the sprout is uninstalled. */
+  const forgetters = new Set<(id: string) => void>();
   const changed = (): void => {
     for (const watcher of watchers) watcher();
   };
   return {
     changed,
+    onUninstall: (handler) => {
+      forgetters.add(handler);
+    },
     state: async (field) => {
       const kept = prefs.get(field) ?? emptyDock.prefs;
       const place = (id: string): number => {
@@ -39,6 +44,7 @@ export function createFakeDock(
       for (const field of Object.keys(installed)) {
         installed[field] = (installed[field] ?? []).filter((s) => s.id !== id);
       }
+      for (const forget of forgetters) forget(id);
       changed();
     },
     watch: async (handler) => {
