@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use croft_core::paths::Paths;
 use croft_core::projects::Project;
+use croft_core::sidecar_items;
 use croft_core::sidecars::{BrokeredHost, Event, Key, Sidecars, Spec, Status, spec_for};
 use croft_core::sprouts::Sprouts;
 use croft_protocol::RpcError;
@@ -21,7 +22,8 @@ use tauri::{AppHandle, Manager, State};
 use tauri_specta::Event as _;
 use tokio::sync::broadcast::error::RecvError;
 
-use crate::fields_cmd::CommandError;
+use crate::fields_cmd::{AppState, CommandError};
+use crate::install_cmd::InstallState;
 
 /// The language sidecars are told until Settings has one (`initialize.locale`).
 const LOCALE: &str = "en";
@@ -223,6 +225,123 @@ pub fn sidecar_restart(state: State<'_, SidecarState>, field: String, sprout: St
 #[specta::specta]
 pub fn sidecar_turn_off(state: State<'_, SidecarState>, field: String, sprout: String) {
     state.sidecars.turn_off(&Key::new(&field, &sprout));
+}
+
+/// A sidecar status item of the field's sprouts (srctool/croft#217): the status bar shows the
+/// sidecar's state and the text of its setting, with Start and Stop.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct SidecarStatusItemDto {
+    pub sprout: String,
+    pub sprout_name: String,
+    pub part: String,
+    pub id: String,
+    pub label: String,
+    /// A declared command the item runs when pressed.
+    pub command: Option<String>,
+    /// The text of the setting the item names, when it has a value.
+    pub text: Option<String>,
+    /// Whether the sidecar runs right now.
+    pub running: bool,
+    /// `sleeping` (not started yet or stopped for being idle), `running`, `restarting`,
+    /// `crashed` or `off`.
+    pub state: String,
+}
+
+/// The status items the field's sprouts contribute, with where their sidecars stand now.
+#[tauri::command]
+#[specta::specta]
+pub fn sidecar_status_items(
+    install: State<'_, InstallState>,
+    state: State<'_, SidecarState>,
+    field: String,
+) -> Vec<SidecarStatusItemDto> {
+    sidecar_items::status_items(&install.0, &field)
+        .into_iter()
+        .map(|item| {
+            let status = state
+                .sidecars
+                .status(&Key::new(&field, &item.sprout))
+                .unwrap_or(Status::Sleeping);
+            SidecarStatusItemDto {
+                running: status == Status::Running,
+                state: dto(&Key::new(&field, &item.sprout), status).state,
+                sprout: item.sprout,
+                sprout_name: item.sprout_name,
+                part: item.part,
+                id: item.id,
+                label: item.label,
+                command: item.command,
+                text: item.text,
+            }
+        })
+        .collect()
+}
+
+/// Start (status bar): runs the sprout's sidecar, also after Stop or when it gave up; one that
+/// already runs is left alone.
+///
+/// # Errors
+///
+/// `croft-sidecars-spec-*` when the sprout is off in the field or has no sidecar for this
+/// computer.
+#[tauri::command]
+#[specta::specta]
+pub fn sidecar_start(
+    state: State<'_, SidecarState>,
+    field: String,
+    sprout: String,
+) -> Result<(), CommandError> {
+    let spec = spec_for(
+        &Sprouts::new(state.paths.clone()),
+        &state.paths,
+        &field,
+        &sprout,
+        LOCALE,
+    )
+    .map_err(|e| CommandError {
+        code: e
+            .error_data()
+            .and_then(|d| d.code)
+            .unwrap_or_else(|| "croft-sidecars-start-failed".into()),
+        message: e.message,
+    })?;
+    state.sidecars.start(&spec);
+    Ok(())
+}
+
+/// Stop (status bar): the sidecar stops and stays stopped (calls get `-32004`) until Start.
+#[tauri::command]
+#[specta::specta]
+pub fn sidecar_stop(state: State<'_, SidecarState>, field: String, sprout: String) {
+    state.sidecars.turn_off(&Key::new(&field, &sprout));
+}
+
+/// Croft's start: runs the sidecars named by start actions in the fields open in a window.
+pub fn start_at_launch(app: &AppHandle) {
+    let fields: Vec<String> = app
+        .try_state::<AppState>()
+        .and_then(|app_state| {
+            app_state.workspace.lock().ok().map(|w| {
+                w.windows
+                    .active_fields()
+                    .into_iter()
+                    .map(str::to_owned)
+                    .collect()
+            })
+        })
+        .unwrap_or_default();
+    let (sidecars, paths) = {
+        let state = app.state::<SidecarState>();
+        (state.sidecars.clone(), state.paths.clone())
+    };
+    // Starting needs the async runtime, which the setup thread isn't inside.
+    tauri::async_runtime::spawn(async move {
+        let started = sidecar_items::start_at_launch(&sidecars, &paths, &fields, LOCALE);
+        tracing::info!(
+            "started {} sidecar(s) named by start actions",
+            started.len()
+        );
+    });
 }
 
 /// Show log (recovery panel): reveals the sidecar's log file in the file manager.
