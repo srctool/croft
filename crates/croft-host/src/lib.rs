@@ -19,6 +19,7 @@ mod install_cmd;
 mod keymap_cmd;
 mod layout_cmd;
 mod lifecycle_cmd;
+mod login_cmd;
 mod manage_cmd;
 mod mcp_cmd;
 mod menu_cmd;
@@ -129,6 +130,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             layout_cmd::layout_set_status_bar,
             layout_cmd::layout_stage_sizes,
             layout_cmd::layout_set_stage_size,
+            login_cmd::login_state,
+            login_cmd::login_set_start_at_login,
             notifications_cmd::notifications_list,
             notifications_cmd::notifications_post,
             notifications_cmd::notifications_dismiss,
@@ -219,7 +222,7 @@ pub fn run() {
     let builder = specta_builder();
     // The sprout protocol answers from the installed sprouts, so it needs the data folder up front.
     let sprout_paths = data_paths().expect("Croft's data folder");
-    tauri::Builder::default()
+    login_cmd::with_plugin(tauri::Builder::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .register_uri_scheme_protocol("sprout", move |ctx, request| {
@@ -287,6 +290,8 @@ pub fn run() {
             mcp_cmd::start(app.handle(), &data_paths()?);
             devwatch_cmd::start(app.handle(), data_paths()?);
             app.manage(layout_cmd::LayoutState::new(data_paths()?));
+            // Only reads the setting here: nothing is registered until the user turns it on.
+            app.manage(login_cmd::LoginState::new(data_paths()?, app.handle()));
             app.manage(usage_cmd::UsageState::new(data_paths()?));
             app.manage(lifecycle_cmd::LifecycleState::new(data_paths()?));
             app.manage(notifications_cmd::NotificationsState::default());

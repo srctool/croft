@@ -262,7 +262,7 @@ export class CroftSproutButton extends LitElement {
   private async openPicker(): Promise<void> {
     this.open = true;
     const at = this.items.findIndex((i) => i.id === this.focused);
-    this.cursor = at >= 0 ? at : 0;
+    this.cursor = Math.max(at, 0);
     await this.updateComplete;
     this.entries()[this.cursor]?.focus();
   }
