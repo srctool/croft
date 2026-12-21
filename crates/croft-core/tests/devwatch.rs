@@ -87,7 +87,9 @@ fn fr_22_saving_the_sidecars_code_restarts_the_sidecar_too() {
 fn fr_22_a_burst_of_saves_is_one_change_and_the_manifest_counts_as_sidecar() {
     let root = tempfile::tempdir().unwrap();
     let dir = folder(root.path());
-    let (_watcher, rx) = started(&dir);
+    // A debounce longer than a loaded CI runner can stall the test thread between the saves: with
+    // the short one a stall splits the burst and the first change arrives without the manifest.
+    let (_watcher, rx) = started_with(&dir, Duration::from_secs(1));
     for i in 0..5 {
         fs::write(dir.join("views/index.html"), format!("<p>{i}</p>")).unwrap();
     }
