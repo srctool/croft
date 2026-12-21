@@ -2152,6 +2152,12 @@ pub struct OpenersOpenResult {
     #[serde(rename = "sproutId", skip_serializing_if = "::std::option::Option::is_none")]
     pub sprout_id: ::std::option::Option<SproutId>,
 }
+///Closes the program's input, so one that reads until the end of its input can finish by itself. Safe to repeat; process.write afterwards fails.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ProcessCloseStdinParams {
+    #[serde(rename = "processId")]
+    pub process_id: ::std::string::String,
+}
 ///`ProcessExitParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct ProcessExitParams {
@@ -2303,6 +2309,9 @@ pub struct ProcessSpawnParams {
     pub command: ProcessSpawnParamsCommand,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub cwd: ::std::option::Option<Uri>,
+    ///An absolute folder on this device, outside the open project. Never together with `cwd`. The user is asked once per folder (Allow once, for this session, or always); a sprout that never gets a yes can't run there.
+    #[serde(rename = "cwdPath", skip_serializing_if = "::std::option::Option::is_none")]
+    pub cwd_path: ::std::option::Option<ProcessSpawnParamsCwdPath>,
     #[serde(default, skip_serializing_if = "::std::collections::HashMap::is_empty")]
     pub env: ::std::collections::HashMap<::std::string::String, ::std::string::String>,
 }
@@ -2349,6 +2358,61 @@ impl ::std::convert::TryFrom<::std::string::String> for ProcessSpawnParamsComman
     }
 }
 impl<'de> ::serde::Deserialize<'de> for ProcessSpawnParamsCommand {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///An absolute folder on this device, outside the open project. Never together with `cwd`. The user is asked once per folder (Allow once, for this session, or always); a sprout that never gets a yes can't run there.
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct ProcessSpawnParamsCwdPath(::std::string::String);
+impl ::std::ops::Deref for ProcessSpawnParamsCwdPath {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<ProcessSpawnParamsCwdPath> for ::std::string::String {
+    fn from(value: ProcessSpawnParamsCwdPath) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for ProcessSpawnParamsCwdPath {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for ProcessSpawnParamsCwdPath {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ProcessSpawnParamsCwdPath {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for ProcessSpawnParamsCwdPath {
     fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
     where
         D: ::serde::Deserializer<'de>,
@@ -5154,6 +5218,13 @@ pub const METHODS: &[MethodInfo] = &[
         direction: Direction::SproutToHost,
         params: Some("OpenersOpenParams"),
         result: Some("OpenersOpenResult"),
+    },
+    MethodInfo {
+        name: "process.closeStdin",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("ProcessCloseStdinParams"),
+        result: Some("Null"),
     },
     MethodInfo {
         name: "process.exit",

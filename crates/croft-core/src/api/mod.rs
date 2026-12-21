@@ -482,6 +482,7 @@ const SERVED: &[&str] = &[
     "process.spawn",
     "process.write",
     "process.kill",
+    "process.closeStdin",
     "terminal.open",
     "terminal.write",
     "terminal.resize",

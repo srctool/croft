@@ -949,6 +949,18 @@
       ],
       "type": "object"
     },
+    "ProcessCloseStdinParams": {
+      "description": "Closes the program's input, so one that reads until the end of its input can finish by itself. Safe to repeat; process.write afterwards fails.",
+      "properties": {
+        "processId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "processId"
+      ],
+      "type": "object"
+    },
     "ProcessExitParams": {
       "properties": {
         "code": {
@@ -1028,6 +1040,11 @@
         },
         "cwd": {
           "$ref": "#/definitions/Uri"
+        },
+        "cwdPath": {
+          "description": "An absolute folder on this device, outside the open project. Never together with `cwd`. The user is asked once per folder (Allow once, for this session, or always); a sprout that never gets a yes can't run there.",
+          "minLength": 1,
+          "type": "string"
         },
         "env": {
           "additionalProperties": {
@@ -2445,6 +2462,12 @@
       "kind": "request",
       "params": "OpenersOpenParams",
       "result": "OpenersOpenResult"
+    },
+    "process.closeStdin": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "ProcessCloseStdinParams",
+      "result": "Null"
     },
     "process.exit": {
       "direction": "host-to-sprout",
