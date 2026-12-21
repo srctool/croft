@@ -1,0 +1,23 @@
+# expect-error: contributes.statusItems[0].command | there is no command `helper.open`
+id = "acme.helper"
+name = "Helper"
+version = "0.1.0"
+api = "^0.7"
+license = "Apache-2.0"
+
+[sidecar]
+command = "bin/helper"
+
+[[parts]]
+id = "main"
+
+[[contributes.startActions]]
+kind = "sidecar"
+part = "main"
+
+[[contributes.statusItems]]
+kind = "sidecar"
+id = "helper"
+part = "main"
+label = "Helper"
+command = "helper.open"

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Croft contributors
 
-//! `events`: topics namespaced by sprout id. A sprout listens to any topic and publishes only
-//! its own (`<sprout id>.…`); the host's topics carry typed payloads (the schema's `x-topics`)
+//! `events`: topics namespaced by sprout id. A topic is `<full sprout id>.<name>` (such as
+//! `srctool.bloom.thumbs`), made of letters, digits and `.`, `-`, `_`, at most 128 characters. A
+//! sprout listens to any topic and publishes only its own (`<full sprout id>.…`, never a short
+//! form of the id); the host's topics carry typed payloads (the schema's `x-topics`)
 //! and only the host publishes them (`Api::publish_host`).
 
 use serde::de::DeserializeOwned;

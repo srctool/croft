@@ -40,6 +40,11 @@ tracing = "0.1"
 # Receiving the core's events (MIT).
 tokio = { workspace = true, features = ["sync", "time", "net", "rt"] }
 
+# Registers Croft as a login item (Apache-2.0 OR MIT; its own code is where any `unsafe` lives, so it
+# stays forbidden here). Linux has no login item here.
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+tauri-plugin-autostart.workspace = true
+
 [features]
 # Set by `tauri build`: serve the shell from the bundled files instead of the dev server.
 custom-protocol = ["tauri/custom-protocol"]

@@ -113,9 +113,9 @@
         "keybindings": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
         "companions": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
         "openers": { "type": "array", "items": { "$ref": "#/definitions/opener" } },
-        "statusItems": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
+        "statusItems": { "type": "array", "items": { "$ref": "#/definitions/statusItem" } },
         "fileTree": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
-        "startActions": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
+        "startActions": { "type": "array", "items": { "$ref": "#/definitions/startAction" } },
         "settings": { "type": "array", "items": { "$ref": "#/definitions/settingsEntry" } },
         "contextActions": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
         "providers": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
@@ -190,6 +190,28 @@
       "type": "object",
       "required": ["part"],
       "properties": { "part": { "$ref": "#/definitions/partId" } }
+    },
+    "startAction": {
+      "description": "Something Croft does when it starts. `kind = \"sidecar\"` starts the sprout's sidecar (the `[sidecar]` table) while the sprout and the part are on; it keeps the sidecar's own `keepAlive`.",
+      "type": "object",
+      "required": ["part", "kind"],
+      "properties": {
+        "part": { "$ref": "#/definitions/partId" },
+        "kind": { "const": "sidecar" }
+      }
+    },
+    "statusItem": {
+      "description": "An item in the status bar. `kind = \"sidecar\"` shows the sidecar's running state with Start and Stop buttons the host runs, so it needs a `[sidecar]` table.",
+      "type": "object",
+      "required": ["part", "kind", "id", "label"],
+      "properties": {
+        "part": { "$ref": "#/definitions/partId" },
+        "kind": { "const": "sidecar" },
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "status": { "description": "A settings key whose value is shown beside the item as text.", "type": "string", "minLength": 1 },
+        "command": { "description": "The id of a declared contributes.commands entry, run when the item is pressed.", "type": "string", "minLength": 1 }
+      }
     },
     "settingsEntry": {
       "description": "An entry on the sprout's Settings page. Only `kind = \"button\"` has specified keys; any other kind passes with its other keys, as for every contribution point not yet specified.",

@@ -151,7 +151,7 @@ fn fr60_every_invalid_fixture_fails_with_the_messages_it_expects() {
 
 #[test]
 fn fr60_messages_say_where_and_what_to_change() {
-    let text = "id = \"acme.bad\"\nname = \"Bad\"\nversion = \"0.1.0\"\napi = \"^0.6\"\nlicence = \"MIT\"\n";
+    let text = "id = \"acme.bad\"\nname = \"Bad\"\nversion = \"0.1.0\"\napi = \"^0.7\"\nlicence = \"MIT\"\n";
     let (report, _) = validate_toml(text);
     let rendered = show(&report);
     assert!(
@@ -191,7 +191,7 @@ fn fr60_output_is_stable_and_errors_come_before_warnings() {
 
 #[test]
 fn fr60_a_sprout_without_parts_has_the_implicit_part_main() {
-    let text = "id = \"acme.ok\"\nname = \"Ok\"\nversion = \"0.1.0\"\napi = \"^0.6\"\nlicense = \"MIT\"\n[[contributes.commands]]\nid = \"ok.run\"\npart = \"other\"\ntitle = \"Run\"\n";
+    let text = "id = \"acme.ok\"\nname = \"Ok\"\nversion = \"0.1.0\"\napi = \"^0.7\"\nlicense = \"MIT\"\n[[contributes.commands]]\nid = \"ok.run\"\npart = \"other\"\ntitle = \"Run\"\n";
     let (report, _) = validate_toml(text);
     let rendered = show(&report);
     assert!(
@@ -203,7 +203,7 @@ fn fr60_a_sprout_without_parts_has_the_implicit_part_main() {
 
 #[test]
 fn fr60_system_open_is_flagged_as_wide_and_direct_access_is_known() {
-    let text = "id = \"acme.ok\"\nname = \"Ok\"\nversion = \"0.1.0\"\napi = \"^0.6\"\nlicense = \"MIT\"\n[[parts]]\nid = \"main\"\npermissions = { fs = { read = [\"project\"], direct = [\"project\"] }, system = { open = true } }\n";
+    let text = "id = \"acme.ok\"\nname = \"Ok\"\nversion = \"0.1.0\"\napi = \"^0.7\"\nlicense = \"MIT\"\n[[parts]]\nid = \"main\"\npermissions = { fs = { read = [\"project\"], direct = [\"project\"] }, system = { open = true } }\n";
     let (report, _) = validate_toml(text);
     let rendered = show(&report);
     assert!(
@@ -215,7 +215,7 @@ fn fr60_system_open_is_flagged_as_wide_and_direct_access_is_known() {
 
 #[test]
 fn fr28_an_extension_names_the_interface_it_extends_and_a_sprout_cannot() {
-    let head = "id = \"acme.flutter\"\nname = \"Flutter\"\nversion = \"0.1.0\"\napi = \"^0.6\"\nlicense = \"MIT\"\n";
+    let head = "id = \"acme.flutter\"\nname = \"Flutter\"\nversion = \"0.1.0\"\napi = \"^0.7\"\nlicense = \"MIT\"\n";
     let (ok, _) = validate_toml(&format!(
         "{head}kind = \"extension\"\nextends = \"srctool.tend/language@1\"\n"
     ));
@@ -283,8 +283,119 @@ fn fr60_process_storage_and_settings_buttons_accept_and_reject_each_rule() {
             ("", *extra)
         };
         let text = format!(
-            "id = \"acme.t\"\nname = \"T\"\nversion = \"0.1.0\"\napi = \"^0.6\"\nlicense = \"MIT\"\n\
+            "id = \"acme.t\"\nname = \"T\"\nversion = \"0.1.0\"\napi = \"^0.7\"\nlicense = \"MIT\"\n\
              [[parts]]\nid = \"main\"\n{part_line}\n{tables}\n"
+        );
+        let (report, _) = validate_toml(&text);
+        if error_at.is_empty() {
+            assert!(report.is_valid(), "{what}:\n{}", show(&report));
+        } else {
+            assert!(
+                report
+                    .diagnostics
+                    .iter()
+                    .any(|d| d.severity == Severity::Error && d.path.starts_with(error_at)),
+                "{what}: no error at {error_at}:\n{}",
+                show(&report)
+            );
+        }
+    }
+}
+
+/// One row per rule of the 0.7.0 additions (FR-32, Farmhand M2-8): `(what, TOML after the part,
+/// error path)`; an empty path means the manifest must be accepted.
+#[test]
+fn fr32_sidecar_start_actions_and_status_items_accept_and_reject_each_rule() {
+    const SIDECAR: &str = "[sidecar]\ncommand = \"bin/helper\"\n";
+    const COMMAND: &str =
+        "[[contributes.commands]]\nid = \"t.run\"\npart = \"main\"\ntitle = \"Run\"\n";
+    let rows: &[(&str, String, &str)] = &[
+        (
+            "a start action for the sidecar",
+            format!("{SIDECAR}[[contributes.startActions]]\npart = \"main\"\nkind = \"sidecar\"\n"),
+            "",
+        ),
+        (
+            "a start action without a kind",
+            format!("{SIDECAR}[[contributes.startActions]]\npart = \"main\"\n"),
+            "contributes.startActions[0]",
+        ),
+        (
+            "a start action of another kind",
+            format!("{SIDECAR}[[contributes.startActions]]\npart = \"main\"\nkind = \"worker\"\n"),
+            "contributes.startActions[0].kind",
+        ),
+        (
+            "a start action naming no part",
+            format!("{SIDECAR}[[contributes.startActions]]\npart = \"ghost\"\nkind = \"sidecar\"\n"),
+            "contributes.startActions[0].part",
+        ),
+        (
+            "a start action in a sprout without a [sidecar] table",
+            "[[contributes.startActions]]\npart = \"main\"\nkind = \"sidecar\"\n".to_string(),
+            "contributes.startActions[0]",
+        ),
+        (
+            "a status item with only its required keys",
+            format!(
+                "{SIDECAR}[[contributes.statusItems]]\nkind = \"sidecar\"\nid = \"helper\"\npart = \"main\"\nlabel = \"Helper\"\n"
+            ),
+            "",
+        ),
+        (
+            "a status item with a status and a declared command",
+            format!(
+                "{SIDECAR}{COMMAND}[[contributes.statusItems]]\nkind = \"sidecar\"\nid = \"helper\"\npart = \"main\"\nlabel = \"Helper\"\nstatus = \"helperStatus\"\ncommand = \"t.run\"\n"
+            ),
+            "",
+        ),
+        (
+            "a status item without a label",
+            format!("{SIDECAR}[[contributes.statusItems]]\nkind = \"sidecar\"\nid = \"helper\"\npart = \"main\"\n"),
+            "contributes.statusItems[0]",
+        ),
+        (
+            "a status item without an id",
+            format!("{SIDECAR}[[contributes.statusItems]]\nkind = \"sidecar\"\npart = \"main\"\nlabel = \"Helper\"\n"),
+            "contributes.statusItems[0]",
+        ),
+        (
+            "a status item of another kind",
+            format!(
+                "{SIDECAR}[[contributes.statusItems]]\nkind = \"clock\"\nid = \"helper\"\npart = \"main\"\nlabel = \"Helper\"\n"
+            ),
+            "contributes.statusItems[0].kind",
+        ),
+        (
+            "a status item in a sprout without a [sidecar] table",
+            "[[contributes.statusItems]]\nkind = \"sidecar\"\nid = \"helper\"\npart = \"main\"\nlabel = \"Helper\"\n"
+                .to_string(),
+            "contributes.statusItems[0]",
+        ),
+        (
+            "a status item whose status isn't text",
+            format!(
+                "{SIDECAR}[[contributes.statusItems]]\nkind = \"sidecar\"\nid = \"helper\"\npart = \"main\"\nlabel = \"Helper\"\nstatus = 3\n"
+            ),
+            "contributes.statusItems[0].status",
+        ),
+        (
+            "a status item naming no declared command",
+            format!(
+                "{SIDECAR}[[contributes.statusItems]]\nkind = \"sidecar\"\nid = \"helper\"\npart = \"main\"\nlabel = \"Helper\"\ncommand = \"t.run\"\n"
+            ),
+            "contributes.statusItems[0].command",
+        ),
+    ];
+    for (what, tables, error_at) in rows {
+        // The `[sidecar]` table is top level, so it goes before the parts.
+        let (sidecar, rest) = match tables.strip_prefix(SIDECAR) {
+            Some(rest) => (SIDECAR, rest),
+            None => ("", tables.as_str()),
+        };
+        let text = format!(
+            "id = \"acme.t\"\nname = \"T\"\nversion = \"0.1.0\"\napi = \"^0.7\"\nlicense = \"MIT\"\n\
+             {sidecar}[[parts]]\nid = \"main\"\n{rest}\n"
         );
         let (report, _) = validate_toml(&text);
         if error_at.is_empty() {

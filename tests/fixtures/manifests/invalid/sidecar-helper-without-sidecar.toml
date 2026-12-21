@@ -1,0 +1,20 @@
+# expect-error: contributes.startActions[0] | needs a `[sidecar]` table
+# expect-error: contributes.statusItems[0] | needs a `[sidecar]` table
+id = "acme.helper"
+name = "Helper"
+version = "0.1.0"
+api = "^0.7"
+license = "Apache-2.0"
+
+[[parts]]
+id = "main"
+
+[[contributes.startActions]]
+kind = "sidecar"
+part = "main"
+
+[[contributes.statusItems]]
+kind = "sidecar"
+id = "helper"
+part = "main"
+label = "Helper"
