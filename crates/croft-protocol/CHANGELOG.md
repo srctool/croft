@@ -1,10 +1,20 @@
 # Changelog: the plugin API
 
-Every change to the plugin API lands here, with a version bump, **before** the host or any sprout uses it (ADR-44). Until 1.0 a minor version may break; from 1.0 changes within a major are additive, and deprecations are announced one major ahead. The version is `croft_protocol::API_VERSION` and `@srctool/sprout`'s `API_VERSION`; sprouts declare the range they need as `api = "^0.6"` in `sprout.toml`.
+Every change to the plugin API lands here, with a version bump, **before** the host or any sprout uses it (ADR-44). Until 1.0 a minor version may break; from 1.0 changes within a major are additive, and deprecations are announced one major ahead. The version is `croft_protocol::API_VERSION` and `@srctool/sprout`'s `API_VERSION`; sprouts declare the range they need as `api = "^0.7"` in `sprout.toml`.
 
 A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION` has no entry below.
 
 ## [Unreleased]
+
+## [0.7.0], 2026-12-21
+
+### Added
+- **`contributes.startActions` entry `{ part, kind = "sidecar" }`** (srctool/croft#217). Croft starts the sprout's sidecar when it starts, while the sprout and the part are on. The sidecar keeps its own `keepAlive`; nothing implies one. `kind` is required and must be `sidecar`.
+- **`contributes.statusItems` entry `{ part, kind = "sidecar", id, label, status?, command? }`** (srctool/croft#217). The status bar shows the sidecar's running state, with Start and Stop buttons the host runs on the sidecar (no command needed from the sprout). `status` is a settings key shown as text; `command` must name a declared `contributes.commands` entry (validation says which is unknown).
+- Both need a `[sidecar]` table in the manifest (the sidecar is one per sprout); without it validation reports `kind = "sidecar"` needs a `[sidecar]` table. No new permission: the sidecar runs the command the sprout already declares.
+
+### Changed
+- **The plugin API is `0.7.0`**, for `croft-protocol`, `srctool-sprout`, `@srctool/sprout` and `@srctool/fake-host`: two additions under 1.0 are a minor. Sprouts declare `api = "^0.7"`; `"^0.6"` no longer matches.
 
 ## [0.6.0], 2026-12-21
 
