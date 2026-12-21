@@ -37,13 +37,7 @@ impl World {
             .id;
         let folder = root.path().join("sprout");
         fs::create_dir_all(folder.join("sidecar")).unwrap();
-        fs::write(
-            folder.join("sprout.toml"),
-            "id = \"test.sample\"\nname = \"Sample\"\nversion = \"1.0.0\"\napi = \"^0.6\"\n\
-             license = \"Apache-2.0\"\n\n[[parts]]\nid = \"main\"\nrequired = true\n\n\
-             [sidecar]\ncommand = \"sidecar/bin\"\n",
-        )
-        .unwrap();
+        write_manifest(&folder, "sidecar/bin");
         fs::copy(BIN, folder.join("sidecar/bin")).unwrap();
         let sprouts = Sprouts::new(paths.clone());
         sprouts.add_dev(&folder).unwrap();
@@ -63,6 +57,19 @@ impl World {
 
 fn touch(path: &Path) {
     fs::write(path, format!("{:?}", std::time::Instant::now())).unwrap();
+}
+
+/// The sprout's manifest, naming `command` as its sidecar.
+fn write_manifest(folder: &Path, command: &str) {
+    fs::write(
+        folder.join("sprout.toml"),
+        format!(
+            "id = \"test.sample\"\nname = \"Sample\"\nversion = \"1.0.0\"\napi = \"^0.6\"\n\
+             license = \"Apache-2.0\"\n\n[[parts]]\nid = \"main\"\nrequired = true\n\n\
+             [sidecar]\ncommand = \"{command}\"\n"
+        ),
+    )
+    .unwrap();
 }
 
 #[tokio::test]
@@ -108,8 +115,12 @@ async fn fr_22_a_saved_view_reloads_and_a_saved_sidecar_restarts_it() {
     let same = headless.call("test.sample", "pid", None).await.unwrap();
     assert_eq!(first, same, "a view save leaves the sidecar running");
 
-    // The sidecar's program is saved again.
-    fs::copy(BIN, world.folder.join("sidecar/bin")).unwrap();
+    // The sidecar's program is saved again. The running binary can't be written over (Linux
+    // answers "text file busy", Windows locks it), so the new program goes to a new path and the
+    // manifest names it, as an editor's save does; the manifest's command changed, so the
+    // sidecar counts as changed.
+    fs::copy(BIN, world.folder.join("sidecar/bin2")).unwrap();
+    write_manifest(&world.folder, "sidecar/bin2");
     let change = tokio::time::timeout(Duration::from_secs(10), async {
         loop {
             let change = reloads.recv().await.unwrap();
