@@ -1,0 +1,24 @@
+{
+  "name": "@srctool/ui-driver",
+  "version": "0.8.0",
+  "description": "Drives the Croft shell in headless Chromium for AI dev and debugging (headless Croft, H3)",
+  "license": "Apache-2.0",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "croft-ui": "dist/cli.js"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "tsc -p tsconfig.json && node --test \"dist/**/*.test.js\"",
+    "test:browser": "tsc -p tsconfig.json && node --test \"dist/**/*.browser.js\""
+  },
+  "dependencies": {
+    "playwright-core": "^1.65.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11"
+  }
+}
