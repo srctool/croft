@@ -6,6 +6,9 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ## [Unreleased]
 
+### Documented
+- **Event topic names are a convention, not a new rule.** A topic is `<full sprout id>.<name>` (for example `srctool.bloom.thumbs`, never `bloom.thumbs`), made of letters, digits and `.`, `-`, `_`, at most 128 characters. The host already refused anything else: `croft-api-events-topic-invalid` (`-32602`) for a bad topic, and `croft-api-events-publish-namespace` (`-32000`) for publishing outside the sprout's own id. Subscribing to any topic stays allowed. The fake host and the contract suite now enforce the character rule the way the real host does. No version change.
+
 ## [0.6.0], 2026-12-21
 
 ### Added
