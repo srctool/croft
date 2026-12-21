@@ -50,6 +50,6 @@ required-features = ["test-sidecar"]
 [dev-dependencies]
 minisign.workspace = true
 tempfile.workspace = true
-tokio = { workspace = true, features = ["test-util", "rt", "macros", "time"] }
+tokio = { workspace = true, features = ["test-util", "rt", "rt-multi-thread", "macros", "time"] }
 # Tests always build the test sidecar too.
 croft-core = { path = ".", features = ["test-sidecar"] }
