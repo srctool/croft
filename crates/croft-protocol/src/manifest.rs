@@ -619,6 +619,41 @@ fn semantic_checks(report: &mut Report, manifest: &Value) {
             );
         }
     }
+    for (index, item) in contributes
+        .and_then(|c| c.get("statusItems"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        if let Some(command) = item.get("command").and_then(Value::as_str)
+            && !commands.contains(&command)
+        {
+            report.error(
+                format!("contributes.statusItems[{index}].command"),
+                unknown_reference("command", command, &commands),
+            );
+        }
+    }
+    // The sidecar is one per sprout, so "a part with a sidecar" means the sprout has the table.
+    if manifest.get("sidecar").is_none() {
+        for point in ["startActions", "statusItems"] {
+            for (index, item) in contributes
+                .and_then(|c| c.get(point))
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .enumerate()
+            {
+                if item.get("kind").and_then(Value::as_str) == Some("sidecar") {
+                    report.error(
+                        format!("contributes.{point}[{index}]"),
+                        "`kind = \"sidecar\"` needs a `[sidecar]` table: this sprout has none",
+                    );
+                }
+            }
+        }
+    }
     for (index, menu) in contributes
         .and_then(|c| c.get("menus"))
         .and_then(Value::as_array)

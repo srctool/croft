@@ -94,7 +94,7 @@ fn main() {
     fs::write(
         sprout.join("sprout.toml"),
         format!(
-            "id = \"{SPROUT}\"\nname = \"Contract\"\nversion = \"1.0.0\"\napi = \"^0.6\"\n\
+            "id = \"{SPROUT}\"\nname = \"Contract\"\nversion = \"1.0.0\"\napi = \"^0.7\"\n\
              license = \"Apache-2.0\"\n\n[[parts]]\nid = \"main\"\nrequired = true\n{}",
             permissions(&names)
         ),

@@ -150,6 +150,9 @@ export class CroftSettings extends LitElement {
   @property({ type: Number }) liveSprouts = 0;
   /** Whether the status bar is shown. */
   @property({ type: Boolean }) statusBar = true;
+  /** Whether Croft starts at login, and whether this computer offers the choice. */
+  @property({ type: Boolean }) startAtLogin = false;
+  @property({ type: Boolean }) startAtLoginSupported = false;
   @property({ attribute: false }) permissions!: Permissions;
   @property({ attribute: false }) keymap!: Keymap;
   @property({ attribute: false }) agents!: Agents;
@@ -520,7 +523,20 @@ export class CroftSettings extends LitElement {
             this.emit("croft-status-bar-changed", (e.target as HTMLInputElement).checked)}
         />
         Show the status bar
-      </label>`;
+      </label>
+      ${
+        this.startAtLoginSupported
+          ? html`<label>
+              <input
+                type="checkbox"
+                .checked=${this.startAtLogin}
+                @change=${(e: Event) =>
+                  this.emit("croft-start-at-login-changed", (e.target as HTMLInputElement).checked)}
+              />
+              Start Croft at login
+            </label>`
+          : nothing
+      }`;
     }
     if (this.page === "about")
       return html`<p>Croft ${this.version}. Apache-2.0.</p>
