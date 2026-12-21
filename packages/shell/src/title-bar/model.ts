@@ -122,9 +122,10 @@ export function nextRegion(
   current: string | null,
   step: 1 | -1,
 ): string | null {
-  const order = REGIONS.filter((r) => present.includes(r));
+  const order: string[] = REGIONS.filter((r) => present.includes(r));
   if (order.length === 0) return null;
-  const at = order.findIndex((r) => r === current);
+  // A null current matches no region, so it is -1 as findIndex gave before.
+  const at = current === null ? -1 : order.indexOf(current);
   if (at < 0) return (step === 1 ? order[0] : order.at(-1)) ?? null;
   return order[(at + step + order.length) % order.length] ?? null;
 }
