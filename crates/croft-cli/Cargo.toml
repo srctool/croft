@@ -15,6 +15,7 @@ workspace = true
 croft-core = { path = "../croft-core" }
 croft-protocol = { path = "../croft-protocol" }
 serde_json.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "net", "signal"] }
 
 [[bin]]
 name = "croft"

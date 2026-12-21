@@ -958,16 +958,17 @@ dependencies = [
 
 [[package]]
 name = "croft-cli"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "croft-core",
  "croft-protocol",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]
 name = "croft-codegen"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "croft-protocol",
  "jsonschema 0.64.1",
@@ -981,7 +982,7 @@ dependencies = [
 
 [[package]]
 name = "croft-core"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -1014,7 +1015,7 @@ dependencies = [
 
 [[package]]
 name = "croft-host"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "croft-core",
  "croft-protocol",
@@ -1037,7 +1038,7 @@ dependencies = [
 
 [[package]]
 name = "croft-protocol"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "bytes",
  "croft-protocol",
@@ -4447,7 +4448,7 @@ dependencies = [
 
 [[package]]
 name = "sample-clock-sidecar"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "croft-core",
  "croft-protocol",
@@ -4997,7 +4998,7 @@ dependencies = [
 
 [[package]]
 name = "sprout-cli"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -5016,7 +5017,7 @@ dependencies = [
 
 [[package]]
 name = "srctool-sprout"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "croft-protocol",
  "futures-util",

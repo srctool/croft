@@ -49,6 +49,7 @@
 
   "process.spawn": { "params": { "command": "git", "args": ["status"], "cwd": "croft://local/p1/", "env": { "LANG": "C" } }, "result": { "processId": "pr1" } },
   "process.write": { "params": { "processId": "pr1", "data": "y\n", "encoding": "utf8" }, "result": null },
+  "process.closeStdin": { "params": { "processId": "pr1" }, "result": null },
   "process.kill": { "params": { "processId": "pr1", "signal": "term" }, "result": null },
   "process.output": { "params": { "processId": "pr1", "stream": "stdout", "data": "On branch main\n", "encoding": "utf8" } },
   "process.exit": { "params": { "processId": "pr1", "code": 0 } },

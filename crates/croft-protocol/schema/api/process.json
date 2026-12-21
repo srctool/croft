@@ -6,6 +6,7 @@
   "x-methods": {
     "process.spawn": { "kind": "request", "direction": "sprout-to-host", "params": "ProcessSpawnParams", "result": "ProcessSpawnResult" },
     "process.write": { "kind": "request", "direction": "sprout-to-host", "params": "ProcessWriteParams", "result": "Null" },
+    "process.closeStdin": { "kind": "request", "direction": "sprout-to-host", "params": "ProcessCloseStdinParams", "result": "Null" },
     "process.kill": { "kind": "request", "direction": "sprout-to-host", "params": "ProcessKillParams", "result": "Null" },
     "process.output": { "kind": "notification", "direction": "host-to-sprout", "params": "ProcessOutputParams" },
     "process.exit": { "kind": "notification", "direction": "host-to-sprout", "params": "ProcessExitParams" }
@@ -18,6 +19,7 @@
         "command": { "description": "An executable name, resolved by the host. With the manifest permission `process = [\"storage\"]` it may instead be a relative path under the sprout's storage root, such as bin/ffmpeg: never absolute, never with `..`, and not through a link that leaves storage.", "type": "string", "minLength": 1 },
         "args": { "type": "array", "items": { "type": "string" } },
         "cwd": { "$ref": "common.json#/definitions/Uri" },
+        "cwdPath": { "description": "An absolute folder on this device, outside the open project. Never together with `cwd`. The user is asked once per folder (Allow once, for this session, or always); a sprout that never gets a yes can't run there.", "type": "string", "minLength": 1 },
         "env": { "type": "object", "additionalProperties": { "type": "string" } }
       }
     },
@@ -34,6 +36,12 @@
         "data": { "type": "string" },
         "encoding": { "$ref": "common.json#/definitions/Encoding" }
       }
+    },
+    "ProcessCloseStdinParams": {
+      "description": "Closes the program's input, so one that reads until the end of its input can finish by itself. Safe to repeat; process.write afterwards fails.",
+      "type": "object",
+      "required": ["processId"],
+      "properties": { "processId": { "type": "string" } }
     },
     "ProcessKillParams": {
       "type": "object",

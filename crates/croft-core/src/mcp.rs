@@ -60,6 +60,9 @@ pub struct Tool {
     pub schema: Value,
 }
 
+/// The sprout name host tools carry: they belong to Croft, not to a sprout.
+pub const HOST_SPROUT: &str = "croft";
+
 fn short(sprout: &str) -> String {
     sprout
         .rsplit('.')
@@ -402,6 +405,25 @@ pub trait Host: Send + Sync + 'static {
 
     /// Asks the user whether an agent may use an `act` tool. No one to ask is no.
     fn approve(&self, field: &str, agent: &str, tool: &Tool) -> bool;
+
+    /// Tools Croft itself offers beside the sprouts' (headless Croft's agent host API). Their
+    /// `sprout` is [`HOST_SPROUT`] and their `exposed` name is the one agents call. They are
+    /// listed, switched off and approved like any tool; none is offered by default.
+    fn host_tools(&self) -> Vec<Tool> {
+        Vec::new()
+    }
+
+    /// Runs one of [`Host::host_tools`].
+    ///
+    /// # Errors
+    ///
+    /// Whatever the tool answers; `-32004` when it isn't served.
+    fn host_call(&self, _field: &str, tool: &Tool, _input: &Value) -> Result<Value, Failure> {
+        Err(Failure {
+            code: -32004,
+            message: format!("{} isn't served here.", tool.exposed),
+        })
+    }
 }
 
 /// One agent's connection.
@@ -515,8 +537,9 @@ impl<H: Host> Server<H> {
         let off = Agents::new(self.paths.clone())
             .tools_off(field)
             .unwrap_or_default();
-        let all = tools(&Sprouts::new(self.paths.clone()), field)
+        let mut all = tools(&Sprouts::new(self.paths.clone()), field)
             .map_err(|_| (-32603, "Croft couldn't read the tools.".to_owned()))?;
+        all.extend(self.host.host_tools());
         Ok(all
             .into_iter()
             .filter(|t| !off.contains(&t.exposed))
@@ -578,7 +601,11 @@ impl<H: Host> Server<H> {
             .get("arguments")
             .cloned()
             .unwrap_or_else(|| json!({}));
-        let answer = self.host.call(&session.field, &tool, &input);
+        let answer = if tool.sprout == HOST_SPROUT {
+            self.host.host_call(&session.field, &tool, &input)
+        } else {
+            self.host.call(&session.field, &tool, &input)
+        };
         record(if answer.is_ok() { "ok" } else { "error" });
         let (text, is_error) = match answer {
             Ok(Value::String(text)) => (text, false),

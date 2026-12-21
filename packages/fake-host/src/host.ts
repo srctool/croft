@@ -629,6 +629,9 @@ export class FakeHost {
       "process.write": () => {
         throw unavailable("process runner");
       },
+      "process.closeStdin": () => {
+        throw unavailable("process runner");
+      },
       "process.kill": () => {
         throw unavailable("process runner");
       },

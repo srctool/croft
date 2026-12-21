@@ -132,6 +132,7 @@ const ADDED: &[&str] = &[
     "fs.imageUrl",
     "fs.imageReady",
     "switchers.selected",
+    "process.closeStdin",
 ];
 
 /// The Plugin API note's Host events table.

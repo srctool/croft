@@ -6,6 +6,16 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ## [Unreleased]
 
+## [0.8.0], 2026-12-21
+
+### Added
+- **`process.spawn` takes `cwdPath`: an absolute folder outside the open project** (Farmhand srctool/farmhand#66; srctool/croft#237). Never together with `cwd`. The folder must exist; Croft follows links and asks about the real folder. The user is asked at run time, once per folder: **Allow once**, **Allow for this session** or **Always allow** (permission `process.cwd`, listed under Settings › Permissions with the folder). The sprout still needs `process` to name the program, and the project must be trusted as before. A "no", or nobody to ask, is `-32000` `croft-broker-call-denied`; a relative path or both `cwd` and `cwdPath` is `-32602` `croft-process-spawn-invalid`; a folder that doesn't exist is `-32002` `croft-process-spawn-notFound`.
+- **`process.closeStdin { processId }`** closes the program's input, so a program that reads until the end of its input finishes by itself (the old way was `process.kill`, a hard kill on Unix). Safe to repeat; `process.write` afterwards fails with `croft-process-write-closed`. Only the sprout that started the process may call it.
+
+### Changed
+- **The plugin API is `0.8.0`**, for `croft-protocol`, `srctool-sprout`, `@srctool/sprout` and `@srctool/fake-host`: two additions under 1.0 are a minor. `api = "^0.7"` and `"^0.6"` sprouts still load, because a host serves the ranges of every minor since 0.6 (see below); new calls need `^0.8`.
+- **A host serves the `api` ranges of the minors since 0.6, not only its own** (srctool/croft#235). Under 1.0 a minor bump counts as breaking in plain semver, so a 0.7 host refused `api = "^0.6"` even though 0.7 only added to 0.6. `croft_protocol::handshake::serves` now also matches a range against every 0.x minor from `OLDEST_SERVED_MINOR` (6) up to the host's own, in the installer, the package check and the `initialize` handshake. A range for a minor below that, or above the host's, is still refused. No API version bump: the contract sprouts see is unchanged. A breaking change under 1.0 must raise `OLDEST_SERVED_MINOR` in the same change and say so here.
+
 ## [0.7.0], 2026-12-21
 
 ### Added

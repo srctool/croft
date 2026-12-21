@@ -68,6 +68,16 @@ importers:
         specifier: ^16.0.0
         version: 16.0.0
 
+  packages/ui-driver:
+    dependencies:
+      playwright-core:
+        specifier: ^1.65.2
+        version: 1.65.2
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+
   sprouts/sample-clock:
     devDependencies:
       '@srctool/sprout':
