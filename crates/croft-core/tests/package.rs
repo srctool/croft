@@ -442,6 +442,14 @@ fn nfr6_a_package_cant_make_the_installer_use_unbounded_memory_or_disk() {
 }
 
 #[test]
+fn fr40_a_package_for_the_previous_minor_api_still_installs() {
+    // 0.7 only added to 0.6, so a sprout that asks for `^0.6` must not be refused by a 0.7 host.
+    let mut builder = Builder::new("acme.notes", "0.1.0");
+    builder.manifest(&manifest("acme.notes", "0.1.0", "^0.6", false));
+    read(builder.build()).expect("a ^0.6 sprout is served by this host");
+}
+
+#[test]
 fn fr20_the_manifest_is_validated_and_its_api_range_must_be_served() {
     let mut builder = Builder::new("acme.notes", "0.1.0");
     builder.manifest(&manifest("acme.notes", "0.1.0", "^9.0", false));

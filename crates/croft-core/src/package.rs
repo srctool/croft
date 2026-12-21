@@ -738,7 +738,7 @@ fn check_api(parsed: &Value) -> Result<(), PackageError> {
         needs: needs.to_owned(),
         served: served.to_string(),
     })?;
-    if range.matches(&served) {
+    if croft_protocol::handshake::serves(&range, &served) {
         Ok(())
     } else {
         Err(PackageError::ApiNotServed {
