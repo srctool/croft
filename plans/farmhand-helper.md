@@ -24,10 +24,19 @@ Contract first (ADR-44): schema, CHANGELOG, `API_VERSION` = `0.7.0` in croft-pro
 - Tests: `packages/shell` status bar tests (row shown, Start calls, Stop calls, text updates).
 
 ## Order
-Task 0, then Task 1 and Task 2 (Task 2 needs Task 1's command names; they can be written together against Task 0's names). Checks: `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`, and `pnpm lint && pnpm -r build && pnpm test`.
+Task 0, then Task 1 and Task 2 (Task 2 needs Task 1's command names; they can be written together against Task 0's names), then Task 3 (login item, touches the same Settings page as Task 2). Checks: `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`, and `pnpm lint && pnpm -r build && pnpm test`.
 
-## Not in this plan (needs Wiki's decision)
-- **Start at login:** Croft itself must launch at login for the helper to run after a reboot. That is a macOS login item (or Windows startup entry): a system setting. Until Wiki decides, the helper starts when Croft starts.
+## Task 3: start Croft at login (after Tasks 1 and 2 merge)
+Decided by Wiki: a Croft setting, off by default, that registers Croft as a login item.
+- Setting: Croft's own setting `startAtLogin` (boolean, default `false`), in Croft's settings file (TOML, ADR-10), shown on the Croft Settings page as "Start Croft at login". Not a sprout setting.
+- macOS: when on, register the app as a login item (`SMAppService.mainApp`, macOS 13+); when off, unregister. Windows: when on, a `Run` entry under `HKCU` for Croft; when off, remove it. Only the user's own action changes it; nothing is registered at install, on update or on first start.
+- Implementation: a maintained plugin already in the Tauri ecosystem (`tauri-plugin-autostart`) if its licence is on the allowed list (Apache-2.0, MIT, BSD, ISC, MPL-2.0); otherwise a small module in `croft-host`. Say which in the PR.
+- Croft's own start: the setting says only whether Croft opens at login; the helper starts through Task 1 when Croft starts.
+- Tests: table-driven rows (setting on/off × platform); the OS registration sits behind a trait, so tests use a fake and never touch the real login items or the registry; no network.
+- Done when: turning the setting on registers, off unregisters, a fresh install registers nothing, and the PR states the platform checks done by hand (macOS and Windows).
+
+## Not in this plan
+- A Croft setting for the helper's own keep-awake (FR-32 keep-awake is optional) is Farmhand's, not this plan.
 
 ## Rulings
 - Ruling: `startActions` and `statusItems` use `kind = "sidecar"` so later kinds can be added without a new key — cost if wrong: a rename before 1.0.
