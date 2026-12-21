@@ -950,6 +950,7 @@ dependencies = [
  "croft-core",
  "croft-protocol",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]
