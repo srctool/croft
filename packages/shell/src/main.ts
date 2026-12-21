@@ -36,6 +36,7 @@ import {
 import { createFakeInstaller } from "./fake-core/install.ts";
 import { createFakeKeymap } from "./fake-core/keymap.ts";
 import { createFakeLifecycle } from "./fake-core/lifecycle.ts";
+import { createFakeLogin } from "./fake-core/login.ts";
 import { createFakePermissions } from "./fake-core/permissions.ts";
 import { createFakeSettingsButtons } from "./fake-core/settings-buttons.ts";
 import { createFakeSidecarItems } from "./fake-core/sidecar-items.ts";
@@ -67,6 +68,7 @@ import { appUi, noUi, type Ui, type UiAsk, type UiShown } from "./ui.ts";
 import "./ui/croft-ui-ask.ts";
 import { emptyStatus, type StatusData } from "./status-bar/model.ts";
 import "./status-bar/croft-status-bar.ts";
+import { appLogin, type Login } from "./login.ts";
 import { appSidecarItems, type SidecarItems } from "./sidecar-items.ts";
 import { appSidecars, type RecoveryAction, type Sidecars } from "./sidecars.ts";
 import "./settings/croft-settings.ts";
@@ -221,6 +223,10 @@ export class CroftApp extends LitElement {
   @state() private status: StatusData = emptyStatus;
   /** Whether the status bar is shown (Settings › General). */
   @state() private statusBarShown = true;
+  private login: Login = appLogin;
+  /** "Start Croft at login" (Settings › General): what the user chose, and whether it's offered. */
+  @state() private startAtLogin = false;
+  @state() private startAtLoginSupported = false;
   /** Questions waiting for an answer; the first is on screen. */
   @state() private asks: readonly PermissionAsk[] = [];
   private openers: Openers = noOpeners;
@@ -350,6 +356,14 @@ export class CroftApp extends LitElement {
     this.flow = (await this.core.fieldsList()).length === 0 ? "first" : null;
     this.stageSizes = await this.layout.stageSizes();
     this.statusBarShown = await this.layout.statusBar();
+    if (!inApp) this.login = createFakeLogin();
+    try {
+      const login = await this.login.state();
+      this.startAtLogin = login.on;
+      this.startAtLoginSupported = login.supported;
+    } catch {
+      this.startAtLoginSupported = false;
+    }
     const chrome = await getWindowChrome();
     this.version = (await this.core.appInfo()).version;
     this.notices = inApp ? appNotices(chrome.label) : createFakeNotices();
@@ -498,6 +512,20 @@ export class CroftApp extends LitElement {
     );
     // A window that opens late still shows a helper that is already down.
     for (const status of await this.sidecars.state()) this.stage?.sidecarChanged(status);
+  }
+
+  /** The user ticked or cleared "Start Croft at login": the system follows, or the box goes back. */
+  private async chooseStartAtLogin(on: boolean): Promise<void> {
+    try {
+      await this.login.setStartAtLogin(on);
+      this.startAtLogin = on;
+    } catch (error) {
+      console.error("croft: couldn't change the login item", error);
+      void this.notices.post("error", "Croft couldn’t change whether it starts at login.");
+      this.startAtLogin = !on;
+      // The box already changed on screen: show the real state again.
+      this.requestUpdate();
+    }
   }
 
   /** The status bar's helper rows: read again when the field, a sprout's settings or a helper changes. */
@@ -1115,6 +1143,10 @@ export class CroftApp extends LitElement {
                 .field=${this.field}
                 .liveSprouts=${this.liveSprouts}
                 .statusBar=${this.statusBarShown}
+                .startAtLogin=${this.startAtLogin}
+                .startAtLoginSupported=${this.startAtLoginSupported}
+                @croft-start-at-login-changed=${(e: CustomEvent<boolean>) =>
+                  void this.chooseStartAtLogin(e.detail)}
                 @croft-status-bar-changed=${(e: CustomEvent<boolean>) => {
                   this.statusBarShown = e.detail;
                   void this.layout.setStatusBar(e.detail);

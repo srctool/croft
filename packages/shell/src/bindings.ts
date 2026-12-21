@@ -65,6 +65,17 @@ export const commands = {
 	layoutSetStatusBar: (shown: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_status_bar", { shown }, options),
 	layoutStageSizes: (options?: InvokeOptions) => __TAURI_INVOKE<StageSizes_Serialize>("layout_stage_sizes", undefined, options),
 	layoutSetStageSize: (area: StageArea, size: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_stage_size", { area, size }, options),
+	/**  Whether Croft starts at login, and whether this computer offers the choice. */
+	loginState: (options?: InvokeOptions) => __TAURI_INVOKE<LoginStateDto>("login_state", undefined, options),
+	/**
+	 *  The user turned "Start Croft at login" on or off: the system's login item follows.
+	 * 
+	 *  # Errors
+	 * 
+	 *  `croft-host-login-unsupported` where there is no login item; `croft-host-login-set` when the
+	 *  system refuses (the setting is left as it was).
+	 */
+	loginSetStartAtLogin: (on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("login_set_start_at_login", { on }, options),
 	notificationsList: (options?: InvokeOptions) => __TAURI_INVOKE<NoticeDto_Serialize[]>("notifications_list", undefined, options),
 	/**  A notice from Croft's own shell. Sprouts post through the `ui` API, behind the broker (L2). */
 	notificationsPost: (level: LevelDto, title: string | null, message: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("notifications_post", { level, title, message }, options),
@@ -673,6 +684,12 @@ export type LayoutDto = {
 };
 
 export type LevelDto = "info" | "success" | "warning" | "error";
+
+/**  The checkbox: what the user chose, and whether this computer offers it. */
+export type LoginStateDto = {
+	on: boolean,
+	supported: boolean,
+};
 
 export type LookDto = {
 	skin: string,
