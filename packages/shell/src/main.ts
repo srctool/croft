@@ -38,6 +38,7 @@ import { createFakeKeymap } from "./fake-core/keymap.ts";
 import { createFakeLifecycle } from "./fake-core/lifecycle.ts";
 import { createFakePermissions } from "./fake-core/permissions.ts";
 import { createFakeSettingsButtons } from "./fake-core/settings-buttons.ts";
+import { createFakeSidecarItems } from "./fake-core/sidecar-items.ts";
 import { createFakeSidecars } from "./fake-core/sidecars.ts";
 import { createFakeUsage } from "./fake-core/usage.ts";
 import { appInstaller, type InstalledSprout, type Installer } from "./install.ts";
@@ -66,6 +67,7 @@ import { appUi, noUi, type Ui, type UiAsk, type UiShown } from "./ui.ts";
 import "./ui/croft-ui-ask.ts";
 import { emptyStatus, type StatusData } from "./status-bar/model.ts";
 import "./status-bar/croft-status-bar.ts";
+import { appSidecarItems, type SidecarItems } from "./sidecar-items.ts";
 import { appSidecars, type RecoveryAction, type Sidecars } from "./sidecars.ts";
 import "./settings/croft-settings.ts";
 import type { CroftCompanionArea } from "./companion/croft-companion.ts";
@@ -213,6 +215,8 @@ export class CroftApp extends LitElement {
   /** Counts what sprouts' settings did, so Settings reads their buttons' status text again. */
   @state() private settingsTick = 0;
   private sidecars: Sidecars = appSidecars;
+  /** The helpers sprouts show in the status bar, with Start and Stop. */
+  private sidecarItems: SidecarItems = appSidecarItems;
   private api: Api = appApi;
   @state() private status: StatusData = emptyStatus;
   /** Whether the status bar is shown (Settings › General). */
@@ -352,6 +356,11 @@ export class CroftApp extends LitElement {
     // Lets `pnpm shell:dev` and the browser tests play a sprout or the host posting.
     if (!inApp) Object.assign(window, { croftNotices: this.notices });
     this.settingsButtons = inApp ? appSettingsButtons : createFakeSettingsButtons();
+    if (!inApp) {
+      const fake = createFakeSidecarItems();
+      this.sidecarItems = fake;
+      Object.assign(window, { croftSidecarItems: fake });
+    }
     if (inApp) this.permissions = appPermissions(chrome.label);
     else {
       const fake = createFakePermissions();
@@ -481,11 +490,35 @@ export class CroftApp extends LitElement {
   /** Helpers stopping and starting, and what their sprouts publish, go to the stage (FR-12). */
   private async watchSidecars(): Promise<void> {
     await this.sidecars.watch(
-      (status) => this.stage?.sidecarChanged(status),
+      (status) => {
+        this.stage?.sidecarChanged(status);
+        void this.loadSidecarItems();
+      },
       ({ field, sprout, topic, payload }) => this.stage?.deliver(field, sprout, topic, payload),
     );
     // A window that opens late still shows a helper that is already down.
     for (const status of await this.sidecars.state()) this.stage?.sidecarChanged(status);
+  }
+
+  /** The status bar's helper rows: read again when the field, a sprout's settings or a helper changes. */
+  private async loadSidecarItems(): Promise<void> {
+    const field = this.field?.id;
+    const sidecars = field ? await this.sidecarItems.list(field).catch(() => []) : [];
+    if (this.field?.id !== field) return;
+    this.status = { ...this.status, sidecars };
+  }
+
+  /** Start or Stop on a helper row. */
+  private async actOnSidecar(action: "start" | "stop", sprout: string): Promise<void> {
+    const field = this.field?.id;
+    if (!field) return;
+    try {
+      await this.sidecarItems[action](field, sprout);
+    } catch (error) {
+      console.error(`croft: couldn't ${action} a helper`, error);
+      void this.notices.post("error", `Croft couldn’t ${action} that helper.`);
+    }
+    await this.loadSidecarItems();
   }
 
   /** `openers.open` ends here: the chosen sprout is shown and handed the resource (ADR-67). */
@@ -638,6 +671,7 @@ export class CroftApp extends LitElement {
       void this.notices.post("error", "This sprout couldn’t be opened.");
     });
     // The look is applied by now, so the frames read the new tokens.
+    if (changed.has("field") || changed.has("settingsTick")) void this.loadSidecarItems();
     if (changed.has("field")) {
       this.stage?.themeChanged();
       this.companionArea?.themeChanged();
@@ -1173,6 +1207,14 @@ export class CroftApp extends LitElement {
                 .status=${this.status}
                 @croft-cancel-job=${(e: CustomEvent<string>) =>
                   void this.api.cancel(e.detail).catch(() => {})}
+                @croft-sidecar-start=${(e: CustomEvent<string>) =>
+                  void this.actOnSidecar("start", e.detail)}
+                @croft-sidecar-stop=${(e: CustomEvent<string>) =>
+                  void this.actOnSidecar("stop", e.detail)}
+                @croft-sidecar-run=${(e: CustomEvent<string>) => {
+                  const field = this.field?.id;
+                  if (field) void this.sidecarItems.run(field, e.detail).catch(() => {});
+                }}
               ></croft-status-bar>`
             : nothing
         }
