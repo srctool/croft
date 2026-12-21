@@ -13,9 +13,10 @@ fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     match args.next().as_deref() {
         Some("mcp") => mcp(args.collect()),
+        Some("serve") => serve(args.collect()),
         _ => {
             println!(
-                "croft {} (plugin API {}): only `croft mcp` works yet",
+                "croft {} (plugin API {}): only `croft mcp` and `croft serve --headless` work yet",
                 env!("CARGO_PKG_VERSION"),
                 croft_protocol::API_VERSION
             );
@@ -99,5 +100,96 @@ fn mcp(args: Vec<String>) -> ExitCode {
 #[cfg(not(unix))]
 fn mcp(_args: Vec<String>) -> ExitCode {
     eprintln!("croft mcp: Windows needs the named pipe, which isn't built yet.");
+    ExitCode::FAILURE
+}
+
+/// `croft serve --headless [--field <id>]`: Croft without a window (H1, srctool/croft#221). It
+/// loads the dev folders registered in `dev-sprouts.toml`, runs their sidecars when called, makes
+/// a saved sprout's code run again, and serves the agent socket (the one `croft mcp` connects to)
+/// with the per-user token, until Ctrl-C.
+#[cfg(unix)]
+fn serve(args: Vec<String>) -> ExitCode {
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::Duration;
+
+    use croft_core::api::Keychain;
+    use croft_core::fields::Fields;
+    use croft_core::headless::Headless;
+    use croft_core::mcp::{self, Server};
+    use croft_core::paths::Paths;
+
+    let fail = |message: &str| {
+        eprintln!("croft serve: {message}");
+        ExitCode::FAILURE
+    };
+    if !args.iter().any(|a| a == "--headless") {
+        return fail("only `croft serve --headless` is built; add --headless.");
+    }
+    let Ok(paths) = Paths::detect() else {
+        return fail("can't find Croft's folders.");
+    };
+    let field = option(&args, "--field", "CROFT_FIELD").or_else(|| {
+        Fields::new(paths.clone())
+            .list()
+            .ok()
+            .and_then(|fields| fields.into_iter().next().map(|f| f.id))
+    });
+    let Some(field) = field else {
+        return fail("there is no field yet: pass --field <id>, or open Croft once to make one.");
+    };
+    let Ok(token) = mcp::token(&Keychain) else {
+        return fail("can't read or make Croft's token in the keychain.");
+    };
+    let Ok(runtime) = tokio::runtime::Runtime::new() else {
+        return fail("couldn't start the runtime.");
+    };
+    runtime.block_on(async {
+        let socket = mcp::socket_path(&paths);
+        // A running Croft owns the socket; a socket left by a crash only refuses the bind.
+        if tokio::net::UnixStream::connect(&socket).await.is_ok() {
+            return fail("Croft is already running here.");
+        }
+        let bound = (|| -> std::io::Result<tokio::net::UnixListener> {
+            if let Some(dir) = socket.parent() {
+                std::fs::create_dir_all(dir)?;
+            }
+            let _ = std::fs::remove_file(&socket);
+            let listener = tokio::net::UnixListener::bind(&socket)?;
+            // Only this user may connect, whatever the token says.
+            std::fs::set_permissions(&socket, std::fs::Permissions::from_mode(0o600))?;
+            Ok(listener)
+        })();
+        let Ok(listener) = bound else {
+            return fail("couldn't make the agent socket.");
+        };
+        let headless = Headless::new(paths.clone(), &field, Duration::from_millis(300));
+        let sprouts = headless.dev_sprouts().unwrap_or_default();
+        eprintln!(
+            "croft serve: headless in field {field}; {} dev sprout(s): {}",
+            sprouts.len(),
+            sprouts.join(", ")
+        );
+        let mut reloads = headless.reloads();
+        tokio::spawn(async move {
+            while let Ok(reload) = reloads.recv().await {
+                eprintln!(
+                    "croft serve: dev-reload {} sidecar={}",
+                    reload.sprout, reload.sidecar
+                );
+            }
+        });
+        let server = Server::new(paths, headless.agents());
+        let serving = tokio::spawn(server.serve(listener, token));
+        let _ = tokio::signal::ctrl_c().await;
+        serving.abort();
+        headless.stop().await;
+        let _ = std::fs::remove_file(&socket);
+        ExitCode::SUCCESS
+    })
+}
+
+#[cfg(not(unix))]
+fn serve(_args: Vec<String>) -> ExitCode {
+    eprintln!("croft serve: Windows needs the named pipe, which isn't built yet.");
     ExitCode::FAILURE
 }
