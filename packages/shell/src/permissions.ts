@@ -52,6 +52,7 @@ export interface Permissions {
 export function question({ sprout, permission, subject }: PermissionAsk): string {
   if (permission === "network") return `${sprout} wants to connect to ${subject}.`;
   if (permission === "process") return `${sprout} wants to run ${subject}.`;
+  if (permission === "process.cwd") return `${sprout} wants to run a program in ${subject}.`;
   if (permission === "system.open") {
     return `${sprout} wants to open ${subject} in its default app.`;
   }

@@ -122,6 +122,9 @@ pub enum Request {
     Process(String),
     /// `process.spawn` of a program kept in the sprout's own storage (`process = ["storage"]`).
     ProcessStorage,
+    /// `process.spawn` with a `cwdPath` outside the open project: the canonical folder. Always
+    /// asks, once per folder, because a sprout names a folder only at run time.
+    ProcessCwd(PathBuf),
     Terminal,
     Network(String),
     Secret(String),
@@ -139,6 +142,7 @@ impl Request {
             Self::FsDirect => "fs.direct",
             Self::SystemOpen { .. } => "system.open",
             Self::Process(_) | Self::ProcessStorage => "process",
+            Self::ProcessCwd(_) => "process.cwd",
             Self::Terminal => "terminal",
             Self::Network(_) => "network",
             Self::Secret(_) => "secrets",
@@ -151,6 +155,7 @@ impl Request {
     fn subject(&self) -> Option<String> {
         match self {
             Self::Process(program) => Some(program.clone()),
+            Self::ProcessCwd(folder) => Some(folder.display().to_string()),
             Self::Network(host) => Some(host.to_ascii_lowercase()),
             _ => None,
         }
@@ -380,6 +385,14 @@ fn rule(context: &Context<'_>, request: &Request, trusted: bool) -> Option<Resul
             } else {
                 Some(Ok(()))
             }
+        }
+        Request::ProcessCwd(_) => {
+            // The sprout must be allowed to run programs at all; the folder itself is the
+            // user's call, asked once per folder.
+            listed(permissions, "/process")
+                .next()
+                .is_none()
+                .then_some(Err(Reason::Undeclared))
         }
         Request::Process(program) => {
             if listed(permissions, "/process").next().is_none() {

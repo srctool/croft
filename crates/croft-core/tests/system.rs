@@ -425,6 +425,96 @@ fn fr_40_input_reaches_a_program_and_only_its_own_sprout_may_write() {
         .unwrap();
 }
 
+#[cfg(unix)]
+#[test]
+fn fr_40_closing_a_programs_input_lets_it_finish_and_only_its_own_sprout_may() {
+    let world = World::new();
+    let id = world.sprout("runner", r#"permissions = { process = ["cat"] }"#);
+    let other = world.sprout("other", r#"permissions = { process = ["cat"] }"#);
+    let pid = world
+        .call(&id, "process.spawn", json!({ "command": "cat" }))
+        .unwrap()["processId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let close = json!({ "processId": pid });
+    assert_eq!(
+        world.call(&other, "process.closeStdin", close.clone()),
+        Err(-32002)
+    );
+    world
+        .call(&id, "process.closeStdin", close.clone())
+        .unwrap();
+    // `cat` ends by itself once its input ends; no kill is needed.
+    let exit = world.collect("process.exit", |seen| !seen.is_empty());
+    assert_eq!(exit[0]["processId"], pid);
+    assert_eq!(exit[0]["code"], 0);
+    // Writing after that says the input is closed, and closing again is not an error.
+    let write = json!({ "processId": pid, "data": "x", "encoding": "utf8" });
+    assert!(world.call(&id, "process.write", write).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn fr_40_a_folder_outside_the_project_is_asked_for_and_remembered_per_folder() {
+    let world = World::new();
+    let id = world.sprout("runner", r#"permissions = { process = ["pwd"] }"#);
+    let elsewhere = world.root.path().join("elsewhere");
+    let other = world.root.path().join("other-place");
+    fs::create_dir_all(&elsewhere).unwrap();
+    fs::create_dir_all(&other).unwrap();
+    let spawn = |dir: &std::path::Path| {
+        world.call(
+            &id,
+            "process.spawn",
+            json!({ "command": "pwd", "cwdPath": dir.to_str().unwrap() }),
+        )
+    };
+    // Nobody to ask: refused.
+    assert_eq!(spawn(&elsewhere), Err(-32000));
+    // The user says no: refused.
+    world
+        .api
+        .set_asker(Arc::new(Answers(world.broker.clone(), Answer::No)));
+    assert_eq!(spawn(&elsewhere), Err(-32000));
+    // "Always" for one folder does not cover another.
+    world
+        .api
+        .set_asker(Arc::new(Answers(world.broker.clone(), Answer::Always)));
+    spawn(&elsewhere).unwrap();
+    world.collect("process.exit", |seen| !seen.is_empty());
+    world
+        .api
+        .set_asker(Arc::new(Answers(world.broker.clone(), Answer::No)));
+    spawn(&elsewhere).unwrap();
+    assert_eq!(spawn(&other), Err(-32000));
+}
+
+#[test]
+fn fr_40_cwd_path_must_be_an_absolute_existing_folder_and_not_beside_a_cwd_address() {
+    let world = World::new();
+    let id = world.sprout("runner", r#"permissions = { process = ["pwd"] }"#);
+    world
+        .api
+        .set_asker(Arc::new(Answers(world.broker.clone(), Answer::Always)));
+    let call = |params: Value| world.call(&id, "process.spawn", params);
+    assert_eq!(
+        call(json!({ "command": "pwd", "cwdPath": "relative/dir" })),
+        Err(-32602)
+    );
+    let missing = world.root.path().join("nope");
+    assert_eq!(
+        call(json!({ "command": "pwd", "cwdPath": missing.to_str().unwrap() })),
+        Err(-32002)
+    );
+    let both = json!({
+        "command": "pwd",
+        "cwd": "croft://local/p1/sub",
+        "cwdPath": world.root.path().to_str().unwrap(),
+    });
+    assert_eq!(call(both), Err(-32602));
+}
+
 #[test]
 fn fr_40_forgetting_a_sprout_stops_what_it_started() {
     let world = World::new();

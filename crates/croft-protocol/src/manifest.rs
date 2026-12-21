@@ -461,7 +461,7 @@ fn semantic_checks(report: &mut Report, manifest: &Value) {
         ),
         Ok(range) => {
             let served = crate::api_version();
-            if !range.matches(&served) {
+            if !crate::handshake::serves(&range, &served) {
                 report.warning("api", format!("`{}` doesn't match plugin API {served}, the version these tools serve, so a host that serves it would refuse this sprout", text("api")));
             }
         }
