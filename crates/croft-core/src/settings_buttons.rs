@@ -55,18 +55,8 @@ pub fn buttons(paths: &Paths, field: &str) -> Vec<SettingsButton> {
             else {
                 continue;
             };
-            let status = text("status").and_then(|key| {
-                let scope = Scope::SproutInField {
-                    field: field.to_owned(),
-                    sprout: enabled.id.clone(),
-                };
-                match settings.get(&scope, &key).ok().flatten()? {
-                    SettingValue::String(s) => Some(s),
-                    SettingValue::Bool(b) => Some(b.to_string()),
-                    SettingValue::Integer(i) => Some(i.to_string()),
-                    SettingValue::Float(f) => Some(f.to_string()),
-                }
-            });
+            let status =
+                text("status").and_then(|key| status_text(&settings, field, &enabled.id, &key));
             out.push(SettingsButton {
                 sprout: enabled.id.clone(),
                 sprout_name: installed.name.clone(),
@@ -78,4 +68,23 @@ pub fn buttons(paths: &Paths, field: &str) -> Vec<SettingsButton> {
         }
     }
     out
+}
+
+/// The value of a sprout's setting as the text shown beside a button or status item.
+pub(crate) fn status_text(
+    settings: &Settings,
+    field: &str,
+    sprout: &str,
+    key: &str,
+) -> Option<String> {
+    let scope = Scope::SproutInField {
+        field: field.to_owned(),
+        sprout: sprout.to_owned(),
+    };
+    match settings.get(&scope, key).ok().flatten()? {
+        SettingValue::String(s) => Some(s),
+        SettingValue::Bool(b) => Some(b.to_string()),
+        SettingValue::Integer(i) => Some(i.to_string()),
+        SettingValue::Float(f) => Some(f.to_string()),
+    }
 }

@@ -33,6 +33,7 @@ pub mod resources;
 pub mod serve;
 pub mod settings;
 pub mod settings_buttons;
+pub mod sidecar_items;
 pub mod sidecars;
 pub mod sprouts;
 pub mod usage;
