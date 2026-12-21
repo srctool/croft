@@ -181,6 +181,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             sidecar_cmd::sidecar_restart,
             sidecar_cmd::sidecar_turn_off,
             sidecar_cmd::sidecar_show_log,
+            sidecar_cmd::sidecar_status_items,
+            sidecar_cmd::sidecar_start,
+            sidecar_cmd::sidecar_stop,
             broker_cmd::permissions_answer,
             openers_cmd::openers_handled,
             ui_cmd::ui_answer,
@@ -279,6 +282,7 @@ pub fn run() {
             app.manage(broker);
             api_cmd::forward(app.handle());
             sidecar_cmd::forward(app.handle());
+            sidecar_cmd::start_at_launch(app.handle());
             app.manage(projects_cmd::ProjectsState::new(data_paths()?));
             mcp_cmd::start(app.handle(), &data_paths()?);
             devwatch_cmd::start(app.handle(), data_paths()?);

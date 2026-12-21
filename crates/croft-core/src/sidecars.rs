@@ -432,6 +432,8 @@ enum Cmd {
     Call(Queued),
     Cancel(u64),
     Restart,
+    /// Start a sidecar that isn't running; a running one is left alone.
+    Start,
     TurnOff,
     Stop,
 }
@@ -622,6 +624,11 @@ impl Actor {
                 Next::Stay
             }
             Cmd::Restart => Next::Start,
+            // A restart is already coming in a backoff; every other idle state starts now.
+            Cmd::Start => match phase {
+                Phase::Backoff(_) => Next::Stay,
+                _ => Next::Start,
+            },
             Cmd::TurnOff => {
                 for queued in waiting.drain(..) {
                     let _ = queued.reply.send(Err(rejected(Status::Off)));
@@ -763,6 +770,8 @@ impl Actor {
                     match cmd {
                         None | Some(Cmd::Stop) => break Ended::Stop,
                         Some(Cmd::Restart) => break Ended::Restart,
+                        // Already running: nothing to start.
+                        Some(Cmd::Start) => {}
                         Some(Cmd::TurnOff) => break Ended::TurnOff,
                         Some(Cmd::Call(queued)) => call(self, queued, &mut pending, &mut by_token),
                         Some(Cmd::Cancel(token)) => {
@@ -1128,6 +1137,13 @@ impl Sidecars {
     /// Restart (recovery panel): start it again now, even if it was turned off.
     pub fn restart(&self, key: &Key) {
         self.send(key, Cmd::Restart);
+    }
+
+    /// Starts the sidecar of `spec` without a call (a start action, the status bar's Start): a
+    /// sleeping, turned-off or given-up sidecar runs; a running one is left alone, unlike
+    /// [`Self::restart`].
+    pub fn start(&self, spec: &Spec) {
+        let _ = self.sender(spec).send(Cmd::Start);
     }
 
     /// Turn off (recovery panel): stop it; calls get `-32004` until it's restarted.
