@@ -3,6 +3,8 @@
 
 /** What the status bar shows: sprouts' items on the left, jobs and what is restarting on the right (FR-8). */
 
+import type { SidecarState } from "../sidecars.ts";
+
 export interface StatusItem {
   readonly id: string;
   readonly text: string;
@@ -18,14 +20,53 @@ export interface Job {
   readonly cancellable?: boolean;
 }
 
+/**
+ * A sprout's helper process in the status bar (`contributes.statusItems`, `kind = "sidecar"`,
+ * srctool/croft#217): its state, the text of the setting it names, and Start and Stop.
+ */
+export interface SidecarItem {
+  readonly sprout: string;
+  readonly sprout_name: string;
+  readonly part: string;
+  readonly id: string;
+  readonly label: string;
+  /** A declared command that pressing the label runs. */
+  readonly command: string | null;
+  /** The text of the setting the item names, when it has a value. */
+  readonly text: string | null;
+  readonly running: boolean;
+  readonly state: SidecarState;
+}
+
+/** The one button a row offers: Stop while the helper runs or is coming back, Start otherwise. */
+export function sidecarButton(item: SidecarItem): "Start" | "Stop" {
+  return item.state === "running" || item.state === "restarting" ? "Stop" : "Start";
+}
+
+/** Where the helper stands, in words. */
+export function sidecarStateText(item: SidecarItem): string {
+  switch (item.state) {
+    case "running":
+      return "Running";
+    case "restarting":
+      return "Restarting";
+    case "crashed":
+      return "Stopped, it kept failing";
+    default:
+      return "Stopped";
+  }
+}
+
 export interface StatusData {
   readonly items: readonly StatusItem[];
+  /** The helpers sprouts show with Start and Stop. */
+  readonly sidecars: readonly SidecarItem[];
   readonly jobs: readonly Job[];
   /** The name of a part that is restarting. */
   readonly restarting: string | null;
 }
 
-export const emptyStatus: StatusData = { items: [], jobs: [], restarting: null };
+export const emptyStatus: StatusData = { items: [], sidecars: [], jobs: [], restarting: null };
 
 /** Work shorter than this shows nothing, so quick jobs don't flicker. */
 export const SHOW_AFTER_MS = 300;

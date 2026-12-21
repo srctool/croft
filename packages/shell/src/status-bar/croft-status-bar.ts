@@ -5,7 +5,15 @@
 
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { dueJobs, emptyStatus, type Job, type StatusData } from "./model.ts";
+import {
+  dueJobs,
+  emptyStatus,
+  type Job,
+  type SidecarItem,
+  type StatusData,
+  sidecarButton,
+  sidecarStateText,
+} from "./model.ts";
 
 @customElement("croft-status-bar")
 export class CroftStatusBar extends LitElement {
@@ -32,6 +40,14 @@ export class CroftStatusBar extends LitElement {
       align-items: center;
       gap: 16px;
       margin-left: auto;
+    }
+    .sidecar {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sidecar .state {
+      opacity: 0.75;
     }
     .job {
       display: inline-flex;
@@ -89,10 +105,41 @@ export class CroftStatusBar extends LitElement {
     if (wait !== null) this.timer = setTimeout(() => this.refresh(), wait);
   }
 
+  private fire(name: string, detail: string): void {
+    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
+  }
+
+  /** A helper a sprout shows: its name (a button when it has a command), state, text and Start or Stop. */
+  private sidecar(item: SidecarItem) {
+    const action = sidecarButton(item);
+    return html`<span class="sidecar" data-sidecar=${item.sprout} data-state=${item.state}>
+      ${
+        item.command
+          ? html`<button
+              type="button"
+              @click=${() => this.fire("croft-sidecar-run", item.command ?? "")}
+            >
+              ${item.label}
+            </button>`
+          : html`<span>${item.label}</span>`
+      }
+      <span class="state" role="status">${sidecarStateText(item)}</span>
+      ${item.text ? html`<span>${item.text}</span>` : nothing}
+      <button
+        type="button"
+        aria-label=${`${action} ${item.label}`}
+        @click=${() => this.fire(`croft-sidecar-${action.toLowerCase()}`, item.sprout)}
+      >
+        ${action}
+      </button>
+    </span>`;
+  }
+
   override render() {
-    const { items, restarting } = this.status;
+    const { items, sidecars, restarting } = this.status;
     return html`<footer data-region="status-bar" tabindex="-1" aria-label="Status bar">
       ${items.map((item) => html`<span title=${item.tooltip ?? ""}>${item.text}</span>`)}
+      ${sidecars.map((item) => this.sidecar(item))}
       <div class="host">
         ${restarting ? html`<span role="status">Restarting ${restarting}…</span>` : nothing}
         ${this.shown.map(
