@@ -22,6 +22,7 @@ mod lifecycle_cmd;
 mod manage_cmd;
 mod mcp_cmd;
 mod menu_cmd;
+mod no_shell;
 mod notifications_cmd;
 pub mod openers_cmd;
 mod projects_cmd;
@@ -241,6 +242,7 @@ pub fn run() {
         })
         .setup(move |app| {
             builder.mount_events(app);
+            no_shell::watch(app.handle());
             let mut workspace = Workspace::new(data_paths()?);
             // A later start shows the field the main window had (Container › Startup).
             if let Some(folder) = smoke::requested() {
