@@ -65,6 +65,17 @@ export const commands = {
 	layoutSetStatusBar: (shown: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_status_bar", { shown }, options),
 	layoutStageSizes: (options?: InvokeOptions) => __TAURI_INVOKE<StageSizes_Serialize>("layout_stage_sizes", undefined, options),
 	layoutSetStageSize: (area: StageArea, size: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_stage_size", { area, size }, options),
+	/**  Whether Croft starts at login, and whether this computer offers the choice. */
+	loginState: (options?: InvokeOptions) => __TAURI_INVOKE<LoginStateDto>("login_state", undefined, options),
+	/**
+	 *  The user turned "Start Croft at login" on or off: the system's login item follows.
+	 * 
+	 *  # Errors
+	 * 
+	 *  `croft-host-login-unsupported` where there is no login item; `croft-host-login-set` when the
+	 *  system refuses (the setting is left as it was).
+	 */
+	loginSetStartAtLogin: (on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("login_set_start_at_login", { on }, options),
 	notificationsList: (options?: InvokeOptions) => __TAURI_INVOKE<NoticeDto_Serialize[]>("notifications_list", undefined, options),
 	/**  A notice from Croft's own shell. Sprouts post through the `ui` API, behind the broker (L2). */
 	notificationsPost: (level: LevelDto, title: string | null, message: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("notifications_post", { level, title, message }, options),
@@ -160,6 +171,20 @@ export const commands = {
 	sidecarTurnOff: (field: string, sprout: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("sidecar_turn_off", { field, sprout }, options),
 	/**  Show log (recovery panel): reveals the sidecar's log file in the file manager. */
 	sidecarShowLog: (field: string, sprout: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("sidecar_show_log", { field, sprout }, options),
+	/**  The status items the field's sprouts contribute, with where their sidecars stand now. */
+	sidecarStatusItems: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<SidecarStatusItemDto_Serialize[]>("sidecar_status_items", { field }, options),
+	/**
+	 *  Start (status bar): runs the sprout's sidecar, also after Stop or when it gave up; one that
+	 *  already runs is left alone.
+	 * 
+	 *  # Errors
+	 * 
+	 *  `croft-sidecars-spec-*` when the sprout is off in the field or has no sidecar for this
+	 *  computer.
+	 */
+	sidecarStart: (field: string, sprout: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("sidecar_start", { field, sprout }, options),
+	/**  Stop (status bar): the sidecar stops and stays stopped (calls get `-32004`) until Start. */
+	sidecarStop: (field: string, sprout: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("sidecar_stop", { field, sprout }, options),
 	permissionsAnswer: (id: number, answer: AnswerDto, options?: InvokeOptions) => __TAURI_INVOKE<null>("permissions_answer", { id, answer }, options),
 	/**  The shell's answer: whether the sprout took the resource. */
 	openersHandled: (id: number, handled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("openers_handled", { id, handled }, options),
@@ -660,6 +685,12 @@ export type LayoutDto = {
 
 export type LevelDto = "info" | "success" | "warning" | "error";
 
+/**  The checkbox: what the user chose, and whether this computer offers it. */
+export type LoginStateDto = {
+	on: boolean,
+	supported: boolean,
+};
+
 export type LookDto = {
 	skin: string,
 	density: string,
@@ -1023,6 +1054,58 @@ export type SidecarStatusDto_Serialize = {
 	attempt: number | null,
 	/**  While `restarting`: milliseconds until it starts again. */
 	retry_in_ms: number | null,
+};
+
+/**
+ *  A sidecar status item of the field's sprouts (srctool/croft#217): the status bar shows the
+ *  sidecar's state and the text of its setting, with Start and Stop.
+ */
+export type SidecarStatusItemDto = SidecarStatusItemDto_Serialize | SidecarStatusItemDto_Deserialize;
+
+/**
+ *  A sidecar status item of the field's sprouts (srctool/croft#217): the status bar shows the
+ *  sidecar's state and the text of its setting, with Start and Stop.
+ */
+export type SidecarStatusItemDto_Deserialize = {
+	sprout: string,
+	sprout_name: string,
+	part: string,
+	id: string,
+	label: string,
+	/**  A declared command the item runs when pressed. */
+	command?: string | null,
+	/**  The text of the setting the item names, when it has a value. */
+	text?: string | null,
+	/**  Whether the sidecar runs right now. */
+	running: boolean,
+	/**
+	 *  `sleeping` (not started yet or stopped for being idle), `running`, `restarting`,
+	 *  `crashed` or `off`.
+	 */
+	state: string,
+};
+
+/**
+ *  A sidecar status item of the field's sprouts (srctool/croft#217): the status bar shows the
+ *  sidecar's state and the text of its setting, with Start and Stop.
+ */
+export type SidecarStatusItemDto_Serialize = {
+	sprout: string,
+	sprout_name: string,
+	part: string,
+	id: string,
+	label: string,
+	/**  A declared command the item runs when pressed. */
+	command: string | null,
+	/**  The text of the setting the item names, when it has a value. */
+	text: string | null,
+	/**  Whether the sidecar runs right now. */
+	running: boolean,
+	/**
+	 *  `sleeping` (not started yet or stopped for being idle), `running`, `restarting`,
+	 *  `crashed` or `off`.
+	 */
+	state: string,
 };
 
 /**  A dev sprout was saved: reload its views (`sidecar`: its helper was restarted too). */

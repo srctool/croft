@@ -239,8 +239,69 @@ impl Api {
             "process.spawn" => self.process_spawn(origin, permissions, params),
             "process.write" => self.process_write(origin, params),
             "process.kill" => self.process_kill(origin, params),
+            "process.closeStdin" => self.process_close_stdin(origin, params),
             _ => Err(super::not_served(method)),
         }
+    }
+
+    /// The folder a program starts in: a folder of the open project (`cwd`), or, with `cwdPath`, an
+    /// absolute folder anywhere on this device that the user allows once per folder (run-time
+    /// prompt; Allow once, for this session, or always). The two are never given together.
+    fn spawn_dir(
+        &self,
+        origin: &Origin<'_>,
+        permissions: &[Value],
+        params: &Value,
+    ) -> Result<PathBuf, CallError> {
+        let Some(given) = params.get("cwdPath") else {
+            return project_dir(origin, params);
+        };
+        if params.get("cwd").is_some() {
+            return Err(invalid(
+                "croft-process-spawn-invalid",
+                "Give `cwd` or `cwdPath`, not both.",
+            ));
+        }
+        let path = Path::new(given.as_str().ok_or_else(|| {
+            invalid("croft-process-spawn-invalid", "`cwdPath` is a path string.")
+        })?);
+        if !path.is_absolute() {
+            return Err(invalid(
+                "croft-process-spawn-invalid",
+                "`cwdPath` is an absolute path.",
+            ));
+        }
+        // Links are followed so the user is asked about, and a grant is kept for, the real folder.
+        let real = std::fs::canonicalize(path)
+            .map_err(|_| missing("croft-process-spawn-notFound", "That folder doesn't exist."))?;
+        if !real.is_dir() {
+            return Err(invalid(
+                "croft-process-spawn-invalid",
+                "`cwdPath` isn't a folder.",
+            ));
+        }
+        self.allow(origin, permissions, &Request::ProcessCwd(real.clone()))?;
+        Ok(real)
+    }
+
+    /// Closes a program's input, so a program that reads until the end of its input can finish
+    /// by itself. Safe to repeat.
+    fn process_close_stdin(&self, origin: &Origin<'_>, params: &Value) -> Result<Value, CallError> {
+        let id = text(params, "processId")?;
+        let live = self.live();
+        let proc = live
+            .processes
+            .get(id)
+            .filter(|p| p.is(origin.field, origin.sprout))
+            .ok_or_else(|| missing("croft-process-call-notFound", "No such process."))?;
+        // Dropping the pipe is what closes it.
+        drop(
+            proc.stdin
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .take(),
+        );
+        Ok(Value::Null)
     }
 
     /// Resolves `bin/ffmpeg` under the sprout's storage root. The path is relative, has no `.`,
@@ -315,7 +376,7 @@ impl Api {
                 )
             })?
         };
-        let cwd = project_dir(origin, params)?;
+        let cwd = self.spawn_dir(origin, permissions, params)?;
         let args: Vec<OsString> = match params.get("args") {
             None | Some(Value::Null) => Vec::new(),
             Some(Value::Array(items)) => items

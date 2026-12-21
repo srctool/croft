@@ -54,7 +54,7 @@ fn fr_11_a_button_is_listed_with_its_status_and_other_kinds_are_not() {
     fs::write(
         folder.join("sprout.toml"),
         format!(
-            "id = \"test.keeper\"\nname = \"Keeper\"\nversion = \"1.0.0\"\napi = \"^0.6\"\n\
+            "id = \"test.keeper\"\nname = \"Keeper\"\nversion = \"1.0.0\"\napi = \"^0.7\"\n\
              license = \"Apache-2.0\"\n[[parts]]\nid = \"main\"\nrequired = true\n{TAIL}"
         ),
     )

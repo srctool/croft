@@ -529,7 +529,7 @@ impl Brokered {
         fs::write(
             dir.join("sprout.toml"),
             format!(
-                "id = \"test.sample\"\nname = \"Sample\"\nversion = \"1.0.0\"\napi = \"^0.6\"\n\
+                "id = \"test.sample\"\nname = \"Sample\"\nversion = \"1.0.0\"\napi = \"^0.7\"\n\
                  license = \"Apache-2.0\"\n\n[[parts]]\nid = \"main\"\nrequired = true\n{permissions}\n\
                  \n[sidecar]\ncommand = \"sidecar/bin\"\n"
             ),
@@ -614,7 +614,7 @@ impl Manifests {
         fs::write(
             dir.join("sprout.toml"),
             format!(
-                "id = \"test.sample\"\nname = \"Sample\"\nversion = \"1.0.0\"\napi = \"^0.6\"\n\
+                "id = \"test.sample\"\nname = \"Sample\"\nversion = \"1.0.0\"\napi = \"^0.7\"\n\
                  license = \"Apache-2.0\"\n\n[[parts]]\nid = \"main\"\nrequired = true\n{sidecar}\n"
             ),
         )
@@ -752,5 +752,52 @@ async fn fr_26_a_deleted_fields_sidecars_stop_and_the_others_stay() {
     sidecars.stop_field("field").await;
     assert_eq!(sidecars.status(&gone.key), None);
     assert_eq!(sidecars.status(&kept.key), Some(Status::Running));
+    sidecars.stop_all().await;
+}
+
+// --- starting without a call (Farmhand M2-8, FR-26) -------------------------------------------
+
+#[tokio::test]
+async fn fr_26_start_runs_a_stopped_sidecar_and_leaves_a_running_one_alone() {
+    let world = World::new();
+    let spec = world.spec(&[]);
+    let sidecars = Sidecars::with_timing(Arc::new(NoHost), fast());
+    let mut events = sidecars.subscribe();
+
+    // No call was made: start is what runs it.
+    sidecars.start(&spec);
+    until(&mut events, |s| *s == Status::Running).await;
+    let first = call(&sidecars, &spec, "pid", json!({})).await.unwrap();
+
+    // A second start of a running sidecar is not a restart.
+    sidecars.start(&spec);
+    let second = call(&sidecars, &spec, "pid", json!({})).await.unwrap();
+    assert_eq!(first, second, "start left the running process alone");
+
+    // Stop (the status bar's button) keeps it stopped; Start runs a new process.
+    sidecars.turn_off(&spec.key);
+    until(&mut events, |s| *s == Status::Off).await;
+    assert_eq!(sidecars.status(&spec.key), Some(Status::Off));
+    sidecars.start(&spec);
+    until(&mut events, |s| *s == Status::Running).await;
+    let third = call(&sidecars, &spec, "pid", json!({})).await.unwrap();
+    assert_ne!(first, third, "a stopped sidecar starts as a new process");
+    sidecars.stop_all().await;
+}
+
+#[tokio::test]
+async fn fr_26_start_runs_a_sidecar_that_gave_up_once_the_cause_is_fixed() {
+    let world = World::new();
+    let fixed = world.root.path().join("fixed");
+    let spec = world.spec(&["--exit-unless", fixed.to_str().unwrap()]);
+    let sidecars = Sidecars::with_timing(Arc::new(NoHost), fast());
+    let mut events = sidecars.subscribe();
+    sidecars.start(&spec);
+    until(&mut events, |s| *s == Status::Crashed).await;
+
+    fs::write(&fixed, "").unwrap();
+    sidecars.start(&spec);
+    until(&mut events, |s| *s == Status::Running).await;
+    assert!(call(&sidecars, &spec, "pid", json!({})).await.is_ok());
     sidecars.stop_all().await;
 }

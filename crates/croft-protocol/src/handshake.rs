@@ -121,6 +121,30 @@ fn to_params<T: Serialize>(params: &T) -> Value {
     serde_json::to_value(params).unwrap_or(Value::Null)
 }
 
+/// The oldest minor of the 0.x plugin API this host still serves.
+///
+/// Under 1.0 a minor bump normally counts as breaking, so `^0.6` would stop matching at 0.7. Every
+/// minor since 0.6 only added to the API, so a host serves the sprouts written for any minor from
+/// here up to its own. Raise this in the same change that makes a breaking change, and say so in the
+/// changelog; from 1.0 plain semver does the job and this no longer applies.
+pub const OLDEST_SERVED_MINOR: u64 = 6;
+
+/// Whether a host serving `served` can run a sprout that declared `requirement`.
+///
+/// That is plain semver, plus: under 1.0 the host also serves ranges written for an older minor,
+/// back to [`OLDEST_SERVED_MINOR`] (a `^0.6` sprout runs on a 0.7 host).
+pub fn serves(requirement: &VersionReq, served: &Version) -> bool {
+    if requirement.matches(served) {
+        return true;
+    }
+    if served.major != 0 {
+        return false;
+    }
+    // A range for an older minor matches that minor's newest patch, so `^0.6.2` and `0.6.*` pass.
+    (OLDEST_SERVED_MINOR..served.minor)
+        .any(|minor| requirement.matches(&Version::new(0, minor, u64::MAX)))
+}
+
 /// Checks a sprout's `api` range (from its manifest) against the version the host serves.
 ///
 /// The host refuses a sprout whose range it can't serve: `initialize` fails with `-32005`,
@@ -137,7 +161,7 @@ pub fn check_api_range(range: &str, served: &Version) -> Result<(), RpcError> {
             Some(err.to_string()),
         )
     })?;
-    if requirement.matches(served) {
+    if serves(&requirement, served) {
         return Ok(());
     }
     let mut error = RpcError::with_message(
@@ -285,6 +309,29 @@ mod tests {
             assert_eq!(data["served"], json!("0.1.2"));
             assert_eq!(data["code"], json!("croft-protocol-handshake-apiRange"));
         }
+    }
+
+    #[test]
+    fn fr40_a_host_serves_the_ranges_of_the_minors_since_the_oldest_it_still_serves() {
+        // The host is 0.7.0 and still serves 0.6 sprouts: nothing since 0.6 broke them.
+        let served = Version::new(0, OLDEST_SERVED_MINOR + 1, 0);
+        for range in ["^0.6", "^0.6.2", "~0.6.0", "^0.7", ">=0.6, <0.8", "0.6.*"] {
+            assert!(check_api_range(range, &served).is_ok(), "{range}");
+        }
+        // Older than the oldest served minor, newer than the host, or another major: refused.
+        for range in ["^0.5", "^0.8", "^1.0", "=0.5.9", ">=0.7.1"] {
+            let error = check_api_range(range, &served).expect_err(range);
+            assert_eq!(error.code, ErrorCode::ApiVersionTooOld, "{range}");
+        }
+    }
+
+    #[test]
+    fn fr40_a_range_after_one_point_oh_is_plain_semver() {
+        // From 1.0 a minor is additive by rule, so `^1.0` already serves 1.x and the oldest-minor
+        // rule above stops applying.
+        let served = Version::new(1, 3, 0);
+        assert!(check_api_range("^1.0", &served).is_ok());
+        assert!(check_api_range("^0.6", &served).is_err());
     }
 
     #[test]

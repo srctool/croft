@@ -100,7 +100,7 @@ mod tests {
         fs::create_dir_all(folder.join("views")).expect("mkdir");
         fs::write(
             folder.join("sprout.toml"),
-            "id = \"acme.notes\"\nname = \"Notes\"\nversion = \"0.1.0\"\napi = \"^0.6\"\nlicense = \"MIT\"\n",
+            "id = \"acme.notes\"\nname = \"Notes\"\nversion = \"0.1.0\"\napi = \"^0.7\"\nlicense = \"MIT\"\n",
         )
         .expect("manifest");
         fs::write(folder.join("views/index.html"), "<!doctype html>").expect("view");

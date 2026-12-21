@@ -39,6 +39,7 @@ const METHOD_PERMISSION: Record<string, Permission> = {
   "process.spawn": "process",
   "process.write": "process",
   "process.kill": "process",
+  "process.closeStdin": "process",
   "terminal.open": "terminal",
   "terminal.write": "terminal",
   "terminal.resize": "terminal",

@@ -1,10 +1,33 @@
 # Changelog: the plugin API
 
-Every change to the plugin API lands here, with a version bump, **before** the host or any sprout uses it (ADR-44). Until 1.0 a minor version may break; from 1.0 changes within a major are additive, and deprecations are announced one major ahead. The version is `croft_protocol::API_VERSION` and `@srctool/sprout`'s `API_VERSION`; sprouts declare the range they need as `api = "^0.6"` in `sprout.toml`.
+Every change to the plugin API lands here, with a version bump, **before** the host or any sprout uses it (ADR-44). Until 1.0 a minor version may break; from 1.0 changes within a major are additive, and deprecations are announced one major ahead. The version is `croft_protocol::API_VERSION` and `@srctool/sprout`'s `API_VERSION`; sprouts declare the range they need as `api = "^0.7"` in `sprout.toml`.
 
 A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION` has no entry below.
 
 ## [Unreleased]
+
+## [0.8.0], 2026-12-21
+
+### Added
+- **`process.spawn` takes `cwdPath`: an absolute folder outside the open project** (Farmhand srctool/farmhand#66; srctool/croft#237). Never together with `cwd`. The folder must exist; Croft follows links and asks about the real folder. The user is asked at run time, once per folder: **Allow once**, **Allow for this session** or **Always allow** (permission `process.cwd`, listed under Settings › Permissions with the folder). The sprout still needs `process` to name the program, and the project must be trusted as before. A "no", or nobody to ask, is `-32000` `croft-broker-call-denied`; a relative path or both `cwd` and `cwdPath` is `-32602` `croft-process-spawn-invalid`; a folder that doesn't exist is `-32002` `croft-process-spawn-notFound`.
+- **`process.closeStdin { processId }`** closes the program's input, so a program that reads until the end of its input finishes by itself (the old way was `process.kill`, a hard kill on Unix). Safe to repeat; `process.write` afterwards fails with `croft-process-write-closed`. Only the sprout that started the process may call it.
+
+### Changed
+- **The plugin API is `0.8.0`**, for `croft-protocol`, `srctool-sprout`, `@srctool/sprout` and `@srctool/fake-host`: two additions under 1.0 are a minor. `api = "^0.7"` and `"^0.6"` sprouts still load, because a host serves the ranges of every minor since 0.6 (see below); new calls need `^0.8`.
+- **A host serves the `api` ranges of the minors since 0.6, not only its own** (srctool/croft#235). Under 1.0 a minor bump counts as breaking in plain semver, so a 0.7 host refused `api = "^0.6"` even though 0.7 only added to 0.6. `croft_protocol::handshake::serves` now also matches a range against every 0.x minor from `OLDEST_SERVED_MINOR` (6) up to the host's own, in the installer, the package check and the `initialize` handshake. A range for a minor below that, or above the host's, is still refused. No API version bump: the contract sprouts see is unchanged. A breaking change under 1.0 must raise `OLDEST_SERVED_MINOR` in the same change and say so here.
+
+## [0.7.0], 2026-12-21
+
+### Added
+- **`contributes.startActions` entry `{ part, kind = "sidecar" }`** (srctool/croft#217). Croft starts the sprout's sidecar when it starts, while the sprout and the part are on. The sidecar keeps its own `keepAlive`; nothing implies one. `kind` is required and must be `sidecar`.
+- **`contributes.statusItems` entry `{ part, kind = "sidecar", id, label, status?, command? }`** (srctool/croft#217). The status bar shows the sidecar's running state, with Start and Stop buttons the host runs on the sidecar (no command needed from the sprout). `status` is a settings key shown as text; `command` must name a declared `contributes.commands` entry (validation says which is unknown).
+- Both need a `[sidecar]` table in the manifest (the sidecar is one per sprout); without it validation reports `kind = "sidecar"` needs a `[sidecar]` table. No new permission: the sidecar runs the command the sprout already declares.
+
+### Changed
+- **The plugin API is `0.7.0`**, for `croft-protocol`, `srctool-sprout`, `@srctool/sprout` and `@srctool/fake-host`: two additions under 1.0 are a minor. Sprouts declare `api = "^0.7"`; `"^0.6"` no longer matches.
+
+### Documented
+- **Event topic names are a convention, not a new rule.** A topic is `<full sprout id>.<name>` (for example `srctool.bloom.thumbs`, never `bloom.thumbs`), made of letters, digits and `.`, `-`, `_`, at most 128 characters. The host already refused anything else: `croft-api-events-topic-invalid` (`-32602`) for a bad topic, and `croft-api-events-publish-namespace` (`-32000`) for publishing outside the sprout's own id. Subscribing to any topic stays allowed. The fake host and the contract suite now enforce the character rule the way the real host does. No version change.
 
 ## [0.6.0], 2026-12-21
 
