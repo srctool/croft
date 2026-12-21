@@ -1,0 +1,30 @@
+# A sidecar Croft starts at its own start, and a status item that shows and controls it.
+id = "acme.helper"
+name = "Helper"
+version = "0.1.0"
+api = "^0.7"
+license = "Apache-2.0"
+
+[sidecar]
+command = "bin/helper"
+keepAlive = true
+
+[[parts]]
+id = "main"
+
+[[contributes.commands]]
+id = "helper.open"
+part = "main"
+title = "Open the helper"
+
+[[contributes.startActions]]
+kind = "sidecar"
+part = "main"
+
+[[contributes.statusItems]]
+kind = "sidecar"
+id = "helper"
+part = "main"
+label = "Helper"
+status = "helperStatus"
+command = "helper.open"
