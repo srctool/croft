@@ -102,6 +102,15 @@ function fromBase64(text: string): Uint8Array {
 const invalid = (message: string) =>
   new RpcError(ErrorCode.InvalidParams, message, { code: "croft-fake-host-params-invalid" });
 
+/** The real host's rule for a topic: letters, digits and `.`, `-`, `_`, at most 128 characters. */
+function topicOf(params: Record<string, unknown>): string {
+  const topic = str(params, "topic");
+  if (topic.length > 128 || !/^[A-Za-z0-9._-]+$/.test(topic)) {
+    throw invalid("A topic is letters, digits and `.`, `-`, `_`.");
+  }
+  return topic;
+}
+
 function str(params: Record<string, unknown>, key: string): string {
   const value = params[key];
   if (typeof value !== "string" || value === "")
@@ -512,16 +521,16 @@ export class FakeHost {
 
       "events.subscribe": (context, params) => {
         const topics = this.#subscriptions.get(context.endpoint) ?? new Set<string>();
-        topics.add(str(params, "topic"));
+        topics.add(topicOf(params));
         this.#subscriptions.set(context.endpoint, topics);
         return null;
       },
       "events.unsubscribe": (context, params) => {
-        this.#subscriptions.get(context.endpoint)?.delete(str(params, "topic"));
+        this.#subscriptions.get(context.endpoint)?.delete(topicOf(params));
         return null;
       },
       "events.publish": (_context, params) => {
-        const topic = str(params, "topic");
+        const topic = topicOf(params);
         // Topics are namespaced by sprout id, so a sprout can't speak for the host or another sprout.
         if (!topic.startsWith(`${this.manifest.id}.`)) {
           throw new RpcError(ErrorCode.PermissionDenied, "Permission denied", {

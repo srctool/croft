@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://croft.srctool.dev/schema/api/v0/events.json",
   "title": "events",
-  "description": "Topics are namespaced by sprout id; schemas are declared in the manifest. Delivery is the events.event notification. The host's own topics are in x-topics.",
+  "description": "A topic is `<full sprout id>.<name>` (for example `srctool.bloom.thumbs`): letters, digits and `.`, `-`, `_`, at most 128 characters. A sprout publishes only topics that start with its own full id plus a dot, so a short name (`bloom.thumbs`) is refused; it may subscribe to any topic. Schemas are declared in the manifest. Delivery is the events.event notification. The host's own topics are in x-topics.",
   "x-methods": {
     "events.subscribe": { "kind": "request", "direction": "sprout-to-host", "params": "EventsTopicParams", "result": "Null" },
     "events.unsubscribe": { "kind": "request", "direction": "sprout-to-host", "params": "EventsTopicParams", "result": "Null" },

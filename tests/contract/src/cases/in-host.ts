@@ -45,6 +45,26 @@ export const events: Case[] = [
       await fails("events.publish", { topic: "other.sprout.ping", payload: 1 }, -32000);
     },
   },
+  {
+    // The convention: a topic is `<full sprout id>.<name>`. A short name that leaves the id's first
+    // part out (`sample.ping` for `test.sample`) is another sprout's namespace, so it is refused.
+    name: "FR-40 a topic starts with the sprout's full id, not a short name of it",
+    async run({ fails }) {
+      const short = ID.split(".").slice(1).join(".");
+      await fails("events.publish", { topic: `${short}.ping`, payload: 1 }, -32000);
+      await fails("events.publish", { topic: ID, payload: 1 }, -32000);
+    },
+  },
+  {
+    name: "FR-40 a topic is letters, digits and . - _, at most 128 characters",
+    async run({ fails }) {
+      const bad = [`${ID}.has space`, `${ID}.slash/x`, `${ID}.${"a".repeat(130)}`, ""];
+      for (const topic of bad) {
+        await fails("events.subscribe", { topic }, -32602);
+        await fails("events.publish", { topic, payload: 1 }, -32602);
+      }
+    },
+  },
 ];
 
 export const settings: Case[] = [
