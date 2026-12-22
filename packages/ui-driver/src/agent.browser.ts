@@ -166,6 +166,13 @@ test("FR-26 wait ends when the element is there, and names the target when it is
   );
 });
 
+test("FR-26 info says how big the window looks to the script", async () => {
+  const info = await run({ op: "info" });
+  assert.equal(info.ok, true);
+  const seen = JSON.parse(String(info.text)) as { inner: number[]; elements: number };
+  assert.ok((seen.inner[0] ?? 0) > 0 && seen.elements > 0);
+});
+
 test("FR-26 the snapshot lists roles and names, shadow roots and all", async () => {
   const shot = await run({ op: "snapshot" });
   assert.equal(shot.ok, true);

@@ -322,6 +322,9 @@ pub fn self_test(app: &AppHandle) {
                         let head: Vec<&str> = text.lines().take(40).collect();
                         eprintln!("croft: the window showed:\n{}", head.join("\n"));
                     }
+                    if let Ok(seen) = run(&app, &json!({ "op": "info" })) {
+                        eprintln!("croft: the window is {}", seen["text"]);
+                    }
                     app.exit(1);
                     return;
                 }

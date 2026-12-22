@@ -67,11 +67,19 @@
 
   const parentOf = (el) => el.parentElement || (el.getRootNode() instanceof ShadowRoot ? el.getRootNode().host : null);
 
+  /**
+   * A window nobody is looking at may have no layout at all (every rectangle is 0), and the CI
+   * run of this agent saw exactly that: then the styles are all there is to go by.
+   */
+  const layoutless = () => document.documentElement.getBoundingClientRect().width === 0;
+
   function visible(el) {
+    for (let at = el; at; at = parentOf(at)) {
+      if (getComputedStyle(at).display === "none") return false;
+    }
+    if (getComputedStyle(el).visibility === "hidden") return false;
     const rect = el.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return false;
-    const style = getComputedStyle(el);
-    return style.visibility !== "hidden" && style.display !== "none";
+    return (rect.width > 0 && rect.height > 0) || layoutless();
   }
 
   const squash = (text) => (text || "").replace(/\s+/g, " ").trim();
@@ -268,7 +276,23 @@
     return { ok: true, text: lines.join("\n") + (lines.length >= MAX_LINES ? "\n… (cut)" : "") };
   }
 
-  const OPERATIONS = { click, type, wait, snapshot };
+  /** What the window looks like to the script, for the self-test's log when a step fails. */
+  function info() {
+    const body = document.body.getBoundingClientRect();
+    return {
+      ok: true,
+      text: JSON.stringify({
+        inner: [window.innerWidth, window.innerHeight],
+        body: [body.width, body.height],
+        visibility: document.visibilityState,
+        elements: [...elements()].length,
+        roots: [...roots()].length,
+        title: document.title,
+      }),
+    };
+  }
+
+  const OPERATIONS = { click, type, wait, snapshot, info };
 
   async function runHere(op) {
     const operation = OPERATIONS[op.op];
