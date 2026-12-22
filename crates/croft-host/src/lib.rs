@@ -91,7 +91,7 @@ fn smoke_requested() -> bool {
 
 /// Where Croft keeps its files: `CROFT_HOME` puts everything under one folder (for tests and a
 /// portable setup), otherwise the OS's own folders.
-fn data_paths() -> Result<Paths, Box<dyn std::error::Error>> {
+pub(crate) fn data_paths() -> Result<Paths, Box<dyn std::error::Error>> {
     match std::env::var_os("CROFT_HOME") {
         Some(root) => Ok(Paths::under(std::path::Path::new(&root))),
         None => Ok(Paths::detect()?),
