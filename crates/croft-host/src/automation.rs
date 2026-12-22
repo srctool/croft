@@ -4,7 +4,7 @@
 //! The automation bridge (headless Croft, H4, srctool/croft#221). `CROFT_AUTOMATION=1 croft`
 //! starts the real app with its main window hidden and an agent script in every frame; the agent
 //! socket (`croft mcp`) then offers the tools `croft_ui_snapshot`, `croft_ui_click`,
-//! `croft_ui_type` and `croft_ui_wait`, which run in the shell and in sprouts' view frames.
+//! `croft_ui_type`, `croft_ui_wait` and `croft_ui_screenshot` (macOS), which run in the shell and in sprouts' view frames.
 //!
 //! WebKit has no DevTools protocol, so this is Croft's own: the host `eval`s a call of the agent
 //! (`automation_agent.js`) and the agent answers through the `automation_result` command. Nothing
@@ -40,6 +40,7 @@ pub fn enabled() -> bool {
 #[derive(Default)]
 pub struct Bridge {
     next: Mutex<u64>,
+    shots: Mutex<u64>,
     waiting: Mutex<HashMap<u64, Sender<String>>>,
 }
 
@@ -120,6 +121,11 @@ pub fn tools() -> Vec<Tool> {
             ),
         ),
         tool(
+            "ui_screenshot",
+            "A PNG of the real window, saved to a file whose path comes back (macOS only so far)",
+            json!({ "type": "object", "properties": {} }),
+        ),
+        tool(
             "ui_wait",
             "Wait until an element is visible, hidden, attached or detached",
             schema(
@@ -195,6 +201,13 @@ pub fn operation(tool: &str, input: &Value) -> Result<Value, Failure> {
 }
 
 impl Bridge {
+    /// The number of the next screenshot file.
+    fn shots(&self) -> u64 {
+        let mut shots = self.shots.lock().unwrap_or_else(PoisonError::into_inner);
+        *shots += 1;
+        *shots
+    }
+
     /// Runs `op` through `send`, which hands it to the window under the id it is given, and waits
     /// for the answer [`Bridge::deliver`] brings back.
     ///
@@ -273,7 +286,48 @@ impl Bridge {
 ///
 /// See [`Bridge::run`] and [`operation`].
 pub fn call(app: &AppHandle, tool: &Tool, input: &Value) -> Result<Value, Failure> {
+    if tool.name == "ui_screenshot" {
+        if input.as_object().is_none_or(|o| !o.is_empty()) {
+            return Err(refused(-32602, "ui_screenshot takes no input."));
+        }
+        return screenshot(app);
+    }
     run(app, &operation(&tool.name, input)?)
+}
+
+/// Where a screenshot goes: a folder of the data folder only this user can open.
+fn shot_path(counter: u64) -> Result<std::path::PathBuf, Failure> {
+    let dir = crate::data_paths()
+        .map_err(|e| refused(-32603, e.to_string()))?
+        .data()
+        .join("automation");
+    std::fs::create_dir_all(&dir).map_err(|e| refused(-32603, e.to_string()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))
+            .map_err(|e| refused(-32603, e.to_string()))?;
+    }
+    Ok(dir.join(format!("screenshot-{counter}.png")))
+}
+
+/// The real window as a PNG file (H4b). The picture comes from the OS webview itself.
+fn screenshot(app: &AppHandle) -> Result<Value, Failure> {
+    let window = app
+        .get_webview_window("main")
+        .ok_or_else(|| refused(-32603, "There is no main window."))?;
+    let (tx, rx) = channel();
+    croft_snapshot::png(&window, move |result| {
+        let _ = tx.send(result);
+    });
+    let png = rx
+        .recv_timeout(SLACK)
+        .map_err(|_| refused(-32603, "The window gave no picture."))?
+        .map_err(|e| refused(-32603, e.to_string()))?;
+    let counter = app.state::<Bridge>().shots();
+    let path = shot_path(counter)?;
+    std::fs::write(&path, &png).map_err(|e| refused(-32603, e.to_string()))?;
+    Ok(json!({ "path": path.display().to_string(), "bytes": png.len() }))
 }
 
 fn run(app: &AppHandle, op: &Value) -> Result<Value, Failure> {
@@ -330,6 +384,28 @@ pub fn self_test(app: &AppHandle) {
                 }
             }
         }
+        // The picture comes from the OS webview, so only macOS has one so far.
+        match screenshot(&app) {
+            Ok(shot) => {
+                let bytes = shot["path"]
+                    .as_str()
+                    .and_then(|path| std::fs::read(path).ok())
+                    .unwrap_or_default();
+                if !bytes.starts_with(&[0x89, b'P', b'N', b'G']) || bytes.len() < 1000 {
+                    eprintln!(
+                        "croft: automation self-test: the screenshot isn't a picture: {shot}"
+                    );
+                    app.exit(1);
+                    return;
+                }
+            }
+            Err(_) if cfg!(not(target_os = "macos")) => {}
+            Err(e) => {
+                eprintln!("croft: automation self-test: no screenshot: {}", e.message);
+                app.exit(1);
+                return;
+            }
+        }
         println!("croft: automation self-test ok");
         app.exit(0);
     });
@@ -369,6 +445,7 @@ mod tests {
                 "croft_ui_snapshot",
                 "croft_ui_click",
                 "croft_ui_type",
+                "croft_ui_screenshot",
                 "croft_ui_wait"
             ]
         );
@@ -414,7 +491,7 @@ mod tests {
             ),
             ("ui_wait", json!({ "timeoutMs": 0 }), Err(-32602)),
             ("ui_wait", json!({ "timeoutMs": 60001 }), Err(-32602)),
-            ("ui_screenshot", json!({}), Err(-32004)),
+            ("ui_nothing", json!({}), Err(-32004)),
         ];
         for (tool, input, expected) in rows {
             let got = operation(tool, &input).map_err(|f| f.code);
