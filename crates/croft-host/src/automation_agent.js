@@ -288,6 +288,14 @@
         elements: [...elements()].length,
         roots: [...roots()].length,
         title: document.title,
+        // What shell this is, when a wait finds nothing: which of its own parts are there at all.
+        parts: [...new Set([...elements()].map((el) => el.localName).filter((tag) => tag.includes("-")))].slice(0, 60),
+        sproutButtons: bySelector("croft-sprout-button").length,
+        fabs: bySelector("croft-sprout-button .fab").length,
+        hiddenCustom: [...elements()]
+          .filter((el) => el.localName.includes("-") && !visible(el))
+          .map((el) => el.localName)
+          .slice(0, 20),
       }),
     };
   }

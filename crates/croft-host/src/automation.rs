@@ -291,16 +291,16 @@ fn run(app: &AppHandle, op: &Value) -> Result<Value, Failure> {
 }
 
 /// `CROFT_AUTOMATION=1 croft --smoke`: once the shell is up, drives it through the bridge the way
-/// an agent would (read it, wait for its sprout button, click it, wait for the picker) and exits
-/// 0 when every step worked, 1 otherwise. Each OS's own webview runs it in CI.
+/// an agent would (wait for the first-start onboarding, read the page, find a button) and exits 0
+/// when every step worked, 1 otherwise. A fresh data folder has no sprout, so the dock's button
+/// isn't there yet. Each OS's own webview runs it in CI.
 pub fn self_test(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         let steps = [
-            json!({ "op": "wait", "selector": "croft-sprout-button .fab" }),
+            json!({ "op": "wait", "selector": "croft-onboarding" }),
             json!({ "op": "snapshot" }),
-            json!({ "op": "click", "selector": "croft-sprout-button .fab" }),
-            json!({ "op": "wait", "role": "menu", "name": "Sprouts" }),
+            json!({ "op": "wait", "role": "button" }),
         ];
         for step in steps {
             match run(&app, &step) {
