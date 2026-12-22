@@ -3,14 +3,15 @@
 
 /**
  * The real host, as the suite sees it: `croft-core`'s plugin API behind the `contract_host`
- * example, which reads one JSON request per line and answers one per line.
+ * example, which reads one JSON request per line and answers one per line. The example runs it
+ * two ways: the API on its own (the app's), and inside the headless host (`croft serve --headless`).
  */
 
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import type { Endpoint, Host, OpenHost, Received } from "./host.js";
+import type { Endpoint, Fixture, Host, OpenHost, Received } from "./host.js";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const binary = fileURLToPath(
@@ -51,8 +52,16 @@ interface Reply {
   error?: { code: number; message: string; data?: { code: string } };
 }
 
-export const openReal: OpenHost = async (fixture) => {
-  const child = spawn(executable(), [JSON.stringify(fixture)], {
+/** `app` is `croft-core`'s API alone; `headless` is the same API behind `croft serve --headless`'s host. */
+function opener(mode: "app" | "headless"): OpenHost {
+  return (fixture) => open(fixture, mode);
+}
+
+export const openReal: OpenHost = opener("app");
+export const openHeadless: OpenHost = opener("headless");
+
+const open = async (fixture: Fixture, mode: "app" | "headless"): Promise<Host> => {
+  const child = spawn(executable(), [JSON.stringify(fixture), mode], {
     stdio: ["pipe", "pipe", "inherit"],
   });
   const waiting = new Map<number, (reply: Reply) => void>();
