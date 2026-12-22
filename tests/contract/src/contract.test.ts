@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { openFake } from "./fake.js";
 import { NAMESPACES } from "./namespaces.js";
-import { openReal } from "./real.js";
+import { openHeadless, openReal } from "./real.js";
 import { methods, namespaces } from "./schemas.js";
 import { runSuite } from "./suite.js";
 
@@ -25,3 +25,4 @@ test("FR-40 the suite has a place for every namespace in the schemas", () => {
 
 runSuite("fake host", openFake);
 runSuite("real host", openReal);
+runSuite("headless host", openHeadless);
