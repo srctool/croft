@@ -40,7 +40,10 @@ function buildShell(): void {
         if (hits) hits.textContent = String(Number(hits.textContent) + 1);
       });
       const ask = root.getElementById("ask");
-      ask?.attachShadow({ mode: "open" }).appendChild(document.createElement("button")).append("Allow");
+      ask
+        ?.attachShadow({ mode: "open" })
+        .appendChild(document.createElement("button"))
+        .append("Allow");
     }
   }
   customElements.define("my-shell", MyShell);
@@ -66,7 +69,13 @@ before(async () => {
   page = await browser.newPage();
   await page.setContent("<!doctype html><body></body>");
   await page.evaluate(buildShell);
-  await page.waitForFunction(() => document.querySelector("my-shell")?.shadowRoot?.querySelector("iframe")?.contentDocument?.getElementById("go") != null);
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector("my-shell")
+        ?.shadowRoot?.querySelector("iframe")
+        ?.contentDocument?.getElementById("go") != null,
+  );
   // The real window injects the agent into every frame; here both get it by hand.
   for (const frame of page.frames()) await frame.addScriptTag({ path: AGENT });
 });
@@ -103,7 +112,9 @@ test("FR-26 a click reaches a button inside a shadow root, by selector, text and
 });
 
 test("FR-26 a selector with a space reaches through a shadow root, as the shell's own are written", async () => {
-  assert.deepEqual(await run({ op: "wait", selector: "my-shell #open", timeoutMs: 500 }), { ok: true });
+  assert.deepEqual(await run({ op: "wait", selector: "my-shell #open", timeoutMs: 500 }), {
+    ok: true,
+  });
   assert.deepEqual(await run({ op: "click", selector: "my-shell .instance iframe" }), { ok: true });
 });
 
@@ -163,10 +174,8 @@ test("FR-26 the snapshot lists roles and names, shadow roots and all", async () 
   assert.match(text, /- textbox "Name"/);
 });
 
-test("FR-41 a permission prompt is never answered by the bridge", async () => {
-  const refused = await run({ op: "click", role: "button", name: "Allow" });
-  assert.equal(refused.ok, false);
-  assert.match(String(refused.error), /croft-permission-prompt/);
+test("FR-41 the agent answers a permission prompt like any element (Wiki's ruling; the host gates it)", async () => {
+  assert.deepEqual(await run({ op: "click", role: "button", name: "Allow" }), { ok: true });
 });
 
 test("FR-26 a bad operation is an error, not a hang", async () => {

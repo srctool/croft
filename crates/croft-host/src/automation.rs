@@ -10,8 +10,8 @@
 //! (`automation_agent.js`) and the agent answers through the `automation_result` command. Nothing
 //! here exists in a normal run: without the variable no tool is offered, no script is injected and
 //! the command has nothing to deliver. The tools are `act` tools, so an agent only gets them once
-//! the user turns `act` on for it in Settings › Agents, and the agent refuses to touch a
-//! permission prompt or an install dialog, so driving the window can't grant a sprout rights.
+//! the user turns `act` on for it in Settings › Agents. Once they have, the agent may answer a
+//! permission prompt or an install dialog like any other element (Wiki's ruling).
 
 use std::collections::HashMap;
 use std::sync::mpsc::{Sender, channel};
