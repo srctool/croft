@@ -8,6 +8,7 @@
 
 mod api_cmd;
 mod assets_cmd;
+pub mod automation;
 pub mod broker_cmd;
 mod calls_cmd;
 mod commands_cmd;
@@ -75,7 +76,12 @@ fn shell_ready(app: AppHandle) {
     println!("croft: shell-ready");
     // A view check goes on until the sprout's view calls the host (`smoke`).
     if smoke_requested() && smoke::requested().is_none() {
-        app.exit(0);
+        // An automation run goes on to drive the shell through the bridge, then exits.
+        if automation::enabled() {
+            automation::self_test(&app);
+        } else {
+            app.exit(0);
+        }
     }
 }
 
@@ -99,6 +105,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         .commands(collect_commands![
             app_info,
             shell_ready,
+            automation::automation_result,
             fields_cmd::fields_list,
             fields_cmd::fields_create,
             fields_cmd::fields_edit,
@@ -214,6 +221,37 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         ])
 }
 
+/// The app's context. An automation run (`CROFT_AUTOMATION=1`, [`automation`]) leaves the main
+/// window to `setup`, which makes it hidden and with the agent script in every frame.
+fn context() -> tauri::Context<tauri::Wry> {
+    #[allow(unused_mut)]
+    let mut context = tauri::generate_context!();
+    if automation::enabled() {
+        for window in &mut context.config_mut().app.windows {
+            window.create = false;
+        }
+    }
+    context
+}
+
+/// Makes the main window for an automation run: hidden, with the agent in every frame.
+fn automation_window(app: &tauri::App) -> tauri::Result<()> {
+    let config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == "main")
+        .cloned();
+    if let Some(mut config) = config {
+        config.visible = false;
+        tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
+            .initialization_script_for_all_frames(automation::AGENT)
+            .build()?;
+    }
+    Ok(())
+}
+
 /// Starts the app. Returns when the last window closes.
 ///
 /// # Panics
@@ -276,6 +314,7 @@ pub fn run() {
                 .set_handoff(std::sync::Arc::new(openers_cmd::HostHandoff(
                     app.handle().clone(),
                 )));
+            app.manage(automation::Bridge::default());
             app.manage(ui_cmd::UiState::default());
             ui_cmd::install(app.handle(), &api);
             menu_cmd::install(app.handle());
@@ -309,6 +348,10 @@ pub fn run() {
                     handle.exit(1);
                 });
             }
+            // Last, so every state the shell's first commands need is managed before it loads.
+            if automation::enabled() {
+                automation_window(app)?;
+            }
             // Windows and Linux: the shell draws the title bar and the window buttons (FR-2).
             // macOS keeps its traffic lights over the overlay title bar (tauri.conf.json).
             #[cfg(not(target_os = "macos"))]
@@ -317,7 +360,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context())
         .expect("error while building Croft")
         .run(|app, event| {
             // No sidecar outlives the app (FR-26).

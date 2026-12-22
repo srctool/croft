@@ -12,6 +12,11 @@ export const commands = {
 	 *  which is what the three-OS CI job waits for (NFR-9).
 	 */
 	shellReady: (options?: InvokeOptions) => __TAURI_INVOKE<void>("shell_ready", undefined, options),
+	/**
+	 *  The window's answer to a bridge call, from the agent script. Nothing is waiting in a normal
+	 *  run, so there it only ever says no.
+	 */
+	automationResult: (id: number, result: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("automation_result", { id, result }, options),
 	fieldsList: (options?: InvokeOptions) => __TAURI_INVOKE<FieldDto[]>("fields_list", undefined, options),
 	fieldsCreate: (spec: FieldSpecDto, options?: InvokeOptions) => __TAURI_INVOKE<FieldDto>("fields_create", { spec }, options),
 	fieldsEdit: (id: string, patch: FieldPatchDto_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<FieldDto>("fields_edit", { id, patch }, options),

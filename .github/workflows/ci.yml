@@ -97,6 +97,15 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then target/debug/croft.exe --smoke; else target/debug/croft --smoke; fi
+      # H4 (headless Croft): the automation bridge drives the real window's own webview.
+      - name: Automation self-test (Linux, under a virtual display)
+        if: runner.os == 'Linux'
+        run: CROFT_AUTOMATION=1 xvfb-run -a target/debug/croft --smoke
+      - name: Automation self-test
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then CROFT_AUTOMATION=1 target/debug/croft.exe --smoke; else CROFT_AUTOMATION=1 target/debug/croft --smoke; fi
 
   # L2-14b: a sample sprout's view loads in the real app on all three OSes. The app starts on a
   # seeded data folder (a field with the Notes sample, a project, the sprout focused) and exits 0
