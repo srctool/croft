@@ -77,7 +77,10 @@
     for (let at = el; at; at = parentOf(at)) {
       if (getComputedStyle(at).display === "none") return false;
     }
-    if (getComputedStyle(el).visibility === "hidden") return false;
+    const style = getComputedStyle(el);
+    if (style.visibility === "hidden") return false;
+    // `display: contents` has no box, so its rectangle is 0 while its children show.
+    if (style.display === "contents") return true;
     const rect = el.getBoundingClientRect();
     return (rect.width > 0 && rect.height > 0) || layoutless();
   }

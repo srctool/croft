@@ -291,7 +291,7 @@ fn run(app: &AppHandle, op: &Value) -> Result<Value, Failure> {
 }
 
 /// `CROFT_AUTOMATION=1 croft --smoke`: once the shell is up, drives it through the bridge the way
-/// an agent would (wait for the first-start onboarding, read the page, find a button) and exits 0
+/// an agent would (wait for the first-start onboarding, read the page, find its heading text) and exits 0
 /// when every step worked, 1 otherwise. A fresh data folder has no sprout, so the dock's button
 /// isn't there yet. Each OS's own webview runs it in CI.
 pub fn self_test(app: &AppHandle) {
@@ -300,7 +300,7 @@ pub fn self_test(app: &AppHandle) {
         let steps = [
             json!({ "op": "wait", "selector": "croft-onboarding" }),
             json!({ "op": "snapshot" }),
-            json!({ "op": "wait", "role": "button" }),
+            json!({ "op": "wait", "text": "Get started" }),
         ];
         for step in steps {
             match run(&app, &step) {

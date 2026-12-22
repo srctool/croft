@@ -32,6 +32,7 @@ function buildShell(): void {
       const root = this.attachShadow({ mode: "open" });
       root.innerHTML =
         '<button id="open">Open picker</button><p id="hits">0</p><input aria-label="Name">' +
+        '<div style="display:contents"><div style="display:contents"><span>Wrapped words</span></div></div>' +
         '<div class="instance" data-sprout="test.sprout"><iframe></iframe></div>' +
         '<croft-permission-prompt id="ask"></croft-permission-prompt>';
       root.querySelector("iframe")?.setAttribute("srcdoc", view);
@@ -179,6 +180,8 @@ test("FR-26 the snapshot lists roles and names, shadow roots and all", async () 
   const text = String(shot.text);
   assert.match(text, /- button "Open picker"/);
   assert.match(text, /- textbox "Name"/);
+  // A wrapper with `display: contents` has no box of its own, and the shell is full of them.
+  assert.match(text, /Wrapped words/);
 });
 
 test("FR-41 the agent answers a permission prompt like any element (Wiki's ruling; the host gates it)", async () => {
