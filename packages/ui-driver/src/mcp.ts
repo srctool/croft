@@ -196,7 +196,7 @@ export async function handle(tools: UiTools, message: Json): Promise<Json | null
       return reply({
         protocolVersion: PROTOCOL,
         capabilities: { tools: {} },
-        serverInfo: { name: "croft-ui", version: "0.8.0" },
+        serverInfo: { name: "croft-ui", version: "0.8.1" },
       });
     case "ping":
       return reply({});

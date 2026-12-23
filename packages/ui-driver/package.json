@@ -1,6 +1,6 @@
 {
   "name": "@srctool/ui-driver",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Drives the Croft shell in headless Chromium for AI dev and debugging (headless Croft, H3)",
   "license": "Apache-2.0",
   "type": "module",
