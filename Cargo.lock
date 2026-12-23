@@ -1019,6 +1019,7 @@ version = "0.8.0"
 dependencies = [
  "croft-core",
  "croft-protocol",
+ "croft-snapshot",
  "serde",
  "serde_json",
  "specta",
@@ -1051,6 +1052,18 @@ dependencies = [
  "tokio",
  "tokio-util",
  "toml",
+]
+
+[[package]]
+name = "croft-snapshot"
+version = "0.8.0"
+dependencies = [
+ "block2",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "objc2-web-kit",
+ "tauri",
 ]
 
 [[package]]

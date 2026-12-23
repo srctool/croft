@@ -5,6 +5,7 @@ members = [
     "crates/croft-core",
     "crates/croft-cli",
     "crates/croft-host",
+    "crates/croft-snapshot",
     "crates/sprout",
     "crates/sprout-cli",
     "tools/codegen",
