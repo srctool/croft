@@ -1,0 +1,31 @@
+[package]
+name = "croft-snapshot"
+description = "A PNG of the app's real window (headless Croft, H4b): the one place that calls the OS webview directly"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# Not `workspace = true`: the workspace forbids `unsafe` everywhere, and Wiki ruled (srctool/croft#221,
+# H4b) that this crate may have it in one module, `macos`, which calls WKWebView. Everything
+# else here, and every other crate, stays without it.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+
+[dependencies]
+tauri = { version = "2.13", features = [] }
+
+# What the macOS snapshot calls (all MIT or Apache-2.0, and already in the build through wry and
+# tauri): objc2 and block2 for the calls, WebKit for `takeSnapshot`, AppKit to encode a PNG.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSBitmapImageRep", "NSImage", "NSImageRep"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSData", "NSDictionary", "NSError", "NSObject"] }
+objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "block2", "WKSnapshotConfiguration", "WKWebView"] }

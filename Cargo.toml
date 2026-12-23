@@ -5,6 +5,7 @@ members = [
     "crates/croft-core",
     "crates/croft-cli",
     "crates/croft-host",
+    "crates/croft-snapshot",
     "crates/sprout",
     "crates/sprout-cli",
     "tools/codegen",
@@ -12,7 +13,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.8.0"
+version = "0.8.1"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/srctool/croft"

@@ -61,6 +61,25 @@ impl Host for HostSide {
     fn approve(&self, _field: &str, _agent: &str, _tool: &Tool) -> bool {
         false
     }
+
+    /// The window-driving tools, only in an automation run (`CROFT_AUTOMATION=1`).
+    fn host_tools(&self) -> Vec<Tool> {
+        if crate::automation::enabled() {
+            crate::automation::tools()
+        } else {
+            Vec::new()
+        }
+    }
+
+    fn host_call(&self, _field: &str, tool: &Tool, input: &Value) -> Result<Value, Failure> {
+        if !crate::automation::enabled() {
+            return Err(Failure {
+                code: -32004,
+                message: format!("{} isn't served here.", tool.exposed),
+            });
+        }
+        crate::automation::call(&self.0, tool, input)
+    }
 }
 
 /// Starts listening. A failure is logged and leaves the app running without agents.

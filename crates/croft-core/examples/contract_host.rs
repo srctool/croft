@@ -8,7 +8,9 @@
 //! uses, so the suite that runs on the fake host runs here too.
 //!
 //! Argument: the fixture as JSON, `{ "permissions": ["fs.read"], "project": { "id", "name" },
-//! "files": { "path": "text" } }`. Input lines: `{ "id", "method", "params", "endpoint" }`
+//! "files": { "path": "text" } }`. Optional second argument `headless`: the API is then the one of
+//! the headless host (`croft serve --headless`), so the suite runs on the fake host, the app's
+//! API and the headless host alike (srctool/croft#221, H5). Input lines: `{ "id", "method", "params", "endpoint" }`
 //! (endpoint `view` or `sidecar`) or `{ "id", "received": true }`. Output lines: `{ "id",
 //! "result" }` or `{ "id", "error": { "code", "message", "data": { "code" } } }`.
 
@@ -17,10 +19,12 @@
 use std::fs;
 use std::io::{BufRead, Write};
 use std::sync::Arc;
+use std::time::Duration;
 
 use croft_core::api::{Api, Endpoint, Notice, Origin};
 use croft_core::broker::Broker;
 use croft_core::fields::{FieldSpec, Fields};
+use croft_core::headless::Headless;
 use croft_core::paths::Paths;
 use croft_core::projects::Project;
 use croft_core::sprouts::Sprouts;
@@ -104,7 +108,17 @@ fn main() {
     sprouts.add_dev(&sprout).unwrap();
     sprouts.enable(&field, SPROUT).unwrap();
 
-    let api = Api::new(paths.clone(), Arc::new(Broker::new(paths)));
+    let headless = (std::env::args().nth(2).as_deref() == Some("headless"))
+        .then(|| Headless::new(paths.clone(), &field, Duration::from_millis(50)));
+    let own;
+    let api: &Api = if let Some(headless) = &headless {
+        // The dev folder was loaded: a host that skipped it would answer the suite for nothing.
+        assert_eq!(headless.dev_sprouts().unwrap(), [SPROUT]);
+        headless.api()
+    } else {
+        own = Api::new(paths.clone(), Arc::new(Broker::new(paths)));
+        &own
+    };
     // Never the real keychain: a run of the suite leaves nothing behind.
     api.set_vault(Arc::new(croft_core::api::MemoryVault::default()));
     api.set_clipboard(Arc::new(croft_core::api::MemoryClipboard::default()));
