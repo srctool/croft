@@ -6,6 +6,13 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ## [Unreleased]
 
+## [0.8.1], 2026-12-23
+
+No change to the plugin API: a patch release of the host and tooling (srctool/croft#221, headless development).
+
+### Changed
+- **The plugin API is `0.8.1`**, for `croft-protocol`, `srctool-sprout`, `@srctool/sprout` and `@srctool/fake-host`. The contract sprouts see is unchanged; `api = "^0.8"` sprouts load as before.
+
 ## [0.8.0], 2026-12-21
 
 ### Added
