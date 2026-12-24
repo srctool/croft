@@ -207,7 +207,18 @@ fn layouts(manifest: &Value, on: &[String]) -> Vec<Layout> {
         .collect()
 }
 
-/// One sprout's views in one window. A sprout whose state follows the project has one per
+/// Which part of a sprout's views an instance is: its workbench, or one of its companions
+/// (ADR-52). Each is shown, hidden and frozen on its own, so a hidden companion can be reclaimed
+/// while its sprout's workbench stays live, and the reverse.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+pub enum Surface {
+    #[default]
+    Workbench,
+    /// The companion's id inside its sprout.
+    Companion(String),
+}
+
+/// One surface of one sprout in one window. A sprout whose state follows the project has one per
 /// project, so views that can't be frozen stay with the project they were made for.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Instance {
@@ -215,6 +226,13 @@ pub struct Instance {
     pub sprout: String,
     /// `None` for state that follows the field, or when no project is open.
     pub project: Option<String>,
+    pub surface: Surface,
+}
+
+impl Instance {
+    fn is_workbench(&self) -> bool {
+        self.surface == Surface::Workbench
+    }
 }
 
 /// What the instance was before it got the focus.
@@ -276,7 +294,9 @@ impl Lifecycle {
     /// Gives an instance the focus of its window. Call it before the view is made, so the
     /// budget counts what is about to be opened.
     pub fn focus(&mut self, instance: Instance, expected_mb: u32, keep_alive: bool) -> Was {
-        self.blur(&instance.window);
+        // Focusing a workbench hides the other workbench, not the companion beside it, and the
+        // other way round: each kind of surface has one shown at a time.
+        self.hide_shown(&instance.window, instance.is_workbench());
         self.clock += 1;
         let mb = self
             .measured
@@ -307,10 +327,23 @@ impl Lifecycle {
         was
     }
 
-    /// No sprout has the window's focus: the one that had it is hidden.
+    /// No sprout has the window's focus: the workbench that had it is hidden. A companion that
+    /// is shown stays shown.
     pub fn blur(&mut self, window: &str) {
+        self.hide_shown(window, true);
+    }
+
+    /// No companion is shown in the window (collapsed, or none beside the focused sprout).
+    pub fn blur_companions(&mut self, window: &str) {
+        self.hide_shown(window, false);
+    }
+
+    fn hide_shown(&mut self, window: &str, workbench: bool) {
         for (instance, entry) in &mut self.entries {
-            if instance.window == window && entry.state == LiveState::Active {
+            if instance.window == window
+                && instance.is_workbench() == workbench
+                && entry.state == LiveState::Active
+            {
                 entry.state = LiveState::Hidden;
             }
         }
@@ -416,6 +449,14 @@ mod tests {
             window: "main".into(),
             sprout: sprout.into(),
             project: None,
+            surface: Surface::Workbench,
+        }
+    }
+
+    fn companion(sprout: &str, id: &str) -> Instance {
+        Instance {
+            surface: Surface::Companion(id.into()),
+            ..at(sprout)
         }
     }
 
@@ -579,5 +620,42 @@ mod tests {
         ] {
             assert_eq!(megabytes(size), mb, "{size}");
         }
+    }
+
+    #[test]
+    fn fr27_a_hidden_companion_freezes_while_its_workbench_stays_live_and_the_reverse() {
+        let mut lifecycle = Lifecycle::new();
+        lifecycle.focus(companion("graft", "changes"), 100, false);
+        lifecycle.focus(at("graft"), 100, false);
+        // Focusing the workbench left the shown companion shown: both are live, neither hidden.
+        assert_eq!(lifecycle.next_freeze("main", 150), None);
+        // The companion is replaced (collapsed): it is hidden, and over budget it goes first.
+        lifecycle.blur_companions("main");
+        assert_eq!(
+            lifecycle.next_freeze("main", 150),
+            Some(companion("graft", "changes"))
+        );
+        lifecycle.freeze(&companion("graft", "changes"));
+        assert_eq!(lifecycle.live_mb(), 100);
+        // Beside another sprout's workbench the companion is shown again and the old workbench
+        // is what is hidden and reclaimed.
+        lifecycle.focus(at("tend"), 100, false);
+        lifecycle.focus(companion("graft", "changes"), 100, false);
+        assert_eq!(lifecycle.next_freeze("main", 300), None, "all three fit");
+        assert_eq!(lifecycle.next_freeze("main", 250), Some(at("graft")));
+    }
+
+    #[test]
+    fn fr27_keeping_one_surface_does_not_keep_the_other() {
+        let mut lifecycle = Lifecycle::new();
+        lifecycle.focus(companion("graft", "changes"), 100, false);
+        lifecycle.focus(at("graft"), 100, false);
+        lifecycle.blur("main");
+        lifecycle.blur_companions("main");
+        lifecycle.keep(&at("graft"), Kept::NoHooks);
+        assert_eq!(
+            lifecycle.next_freeze("main", 100),
+            Some(companion("graft", "changes"))
+        );
     }
 }

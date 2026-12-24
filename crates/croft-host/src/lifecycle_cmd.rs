@@ -9,7 +9,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use croft_core::installer::InstallerError;
 use croft_core::lifecycle::{
-    Area, Instance, Kept, Lifecycle, LiveState, Was, Workbench, workbench,
+    Area, Instance, Kept, Lifecycle, LiveState, Surface, Was, Workbench, workbench,
 };
 use croft_core::paths::Paths;
 use croft_core::projects::{ProjectsError, StateScope, StateStore};
@@ -80,6 +80,9 @@ fn state_error(e: ProjectsError) -> CommandError {
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct InstanceDto {
     pub sprout: String,
+    /// `null` for the workbench, or a companion's id (ADR-52).
+    #[serde(default)]
+    pub companion: Option<String>,
     /// `null` for state that follows the field, or when no project is open.
     pub project: Option<String>,
 }
@@ -90,12 +93,20 @@ impl InstanceDto {
             window: window.label().to_string(),
             sprout: self.sprout.clone(),
             project: self.project.clone(),
+            surface: match &self.companion {
+                Some(id) => Surface::Companion(id.clone()),
+                None => Surface::Workbench,
+            },
         }
     }
 
     fn of(instance: Instance) -> Self {
         Self {
             sprout: instance.sprout,
+            companion: match instance.surface {
+                Surface::Workbench => None,
+                Surface::Companion(id) => Some(id),
+            },
             project: instance.project,
         }
     }
@@ -168,6 +179,7 @@ fn open(
             StateScope::Project => project.map(str::to_string),
             StateScope::Field => None,
         },
+        surface: Surface::Workbench,
     };
     let was = state
         .lifecycle()?
