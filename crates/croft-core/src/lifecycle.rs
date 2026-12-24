@@ -156,9 +156,9 @@ pub fn workbench(sprouts: &Sprouts, field: &str, id: &str) -> Result<Workbench, 
         sprout: sprout.id,
         name: sprout.name,
         version: sprout.version,
-        // `window` state has no store of its own yet; it follows the field, not the project.
         scope: match manifest.pointer("/scope/state").and_then(Value::as_str) {
-            Some("field" | "window") => StateScope::Field,
+            Some("field") => StateScope::Field,
+            Some("window") => StateScope::Window,
             _ => StateScope::Project,
         },
         keep_alive: manifest

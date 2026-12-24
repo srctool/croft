@@ -160,6 +160,9 @@ pub struct OpeningDto {
     pub version: String,
     /// The views' frames may use picture-in-picture (the sprout asked, `ui.pictureInPicture`).
     pub picture_in_picture: bool,
+    /// `[scope] state = "window"`: the sprout belongs to the window and stays across field
+    /// switches (ADR-62).
+    pub window_scoped: bool,
     pub views: Vec<ViewDto>,
     /// The layouts the manifest declares (ADR-68); none for a sprout with a fixed workbench.
     pub layouts: Vec<LayoutDto>,
@@ -179,6 +182,15 @@ pub struct RunningDto {
     pub mb: u32,
     /// Never frozen: no `saveState`, or `keepAlive`.
     pub always_live: bool,
+}
+
+/// What the store's "project" argument names: the window for a window-scoped sprout (ADR-62),
+/// else the project, or a placeholder when there is none.
+fn state_key<'a>(scope: StateScope, window: &'a str, project: Option<&'a str>) -> &'a str {
+    match scope {
+        StateScope::Window => window,
+        _ => project.unwrap_or(NO_PROJECT),
+    }
 }
 
 fn open(
@@ -202,7 +214,7 @@ fn open(
         sprout: sprout.to_string(),
         project: match bench.scope {
             StateScope::Project => project.map(str::to_string),
-            StateScope::Field => None,
+            StateScope::Field | StateScope::Window => None,
         },
         surface: Surface::Workbench,
     };
@@ -214,7 +226,7 @@ fn open(
     let saved = store
         .sprout(
             field,
-            instance.project.as_deref().unwrap_or(NO_PROJECT),
+            state_key(bench.scope, window.label(), instance.project.as_deref()),
             sprout,
             bench.scope,
         )
@@ -250,6 +262,7 @@ fn open(
         name: bench.name,
         version: bench.version,
         picture_in_picture: bench.picture_in_picture,
+        window_scoped: bench.scope == StateScope::Window,
         views: bench
             .views
             .into_iter()
@@ -343,6 +356,7 @@ pub async fn lifecycle_next_freeze(
 #[tauri::command]
 #[specta::specta]
 pub fn lifecycle_save(
+    window: Window,
     state: State<'_, LifecycleState>,
     field: String,
     instance: InstanceDto,
@@ -363,7 +377,7 @@ pub fn lifecycle_save(
         .store()
         .save_sprout(
             &field,
-            instance.project.as_deref().unwrap_or(NO_PROJECT),
+            state_key(scope, window.label(), instance.project.as_deref()),
             &surface.state_key(&instance.sprout),
             scope,
             value,

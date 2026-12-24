@@ -257,3 +257,43 @@ describe("FR-48 companions are frozen on their own", () => {
     expect((await core.running()).some((r) => r.instance.companion === "changes")).toBe(false);
   });
 });
+
+describe("FR-5 a window-scoped sprout stays through a field switch (ADR-62)", () => {
+  const withWindowSprout = () => {
+    const core = createFakeLifecycle({ chat: { scope: "window" } }, 600);
+    const stage = new FakeStage();
+    const controller = new Controller(core, stage);
+    return { core, stage, controller };
+  };
+
+  it("keeps its views, and the field it was opened under, when the window shows another field", async () => {
+    const { stage, controller } = withWindowSprout();
+    await controller.show("work", "p1", "chat");
+    const view = stage.views.get(keyOf({ sprout: "chat", project: null }));
+    if (view) view.text = "a running task";
+    // The window switches to the other field and focuses another sprout there.
+    await controller.show("home", "p9", "notes");
+    expect(stage.views.has(keyOf({ sprout: "chat", project: null }))).toBe(true);
+    expect(stage.log).toEqual(["open chat", "open notes"]);
+    // It is still shown when focus comes back, under the field it started in, with no second open.
+    await controller.show("home", "p9", "chat");
+    expect(stage.views.get(keyOf({ sprout: "chat", project: null }))).toEqual({
+      text: "a running task",
+      shown: true,
+    });
+    expect(stage.log).toEqual(["open chat", "open notes"]);
+    expect(controller.focused?.field).toBe("work");
+  });
+
+  it("stays when the new field's dock doesn't list it, and a sprout of the old field still goes", async () => {
+    const { stage, controller } = withWindowSprout();
+    await controller.show("work", "p1", "chat");
+    await controller.show("work", "p1", "notes");
+    await controller.show("home", "p9", "tasks");
+    // `notes` belonged to the old field and is dropped; `chat` is the window's.
+    expect(stage.log).toContain("unload notes");
+    // The new field's dock lists neither.
+    await controller.sync(new Map([["tasks", "1:"]]));
+    expect(stage.views.has(keyOf({ sprout: "chat", project: null }))).toBe(true);
+  });
+});

@@ -25,6 +25,8 @@ export interface Opening {
   readonly version: string;
   /** The views' frames may show video in a picture-in-picture window (`ui.pictureInPicture`). */
   readonly picture_in_picture: boolean;
+  /** `[scope] state = "window"`: the sprout belongs to the window and stays across field switches (ADR-62). */
+  readonly window_scoped?: boolean;
   readonly views: readonly ViewInfo[];
   /** The layouts the manifest declares (ADR-68); none for a fixed workbench. */
   readonly layouts: readonly { id: string; title: string; views: readonly string[] }[];

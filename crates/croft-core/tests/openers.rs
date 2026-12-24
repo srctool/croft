@@ -245,6 +245,48 @@ fn fr_43_an_opener_is_handed_the_resource_and_gets_access_to_exactly_it() {
 }
 
 #[test]
+fn fr_43_an_address_with_a_query_opens_by_its_path_and_the_opener_gets_the_query() {
+    let world = World::new();
+    let shell = world.shell();
+    world.file("a.png", "png");
+    world.file("b.png", "other");
+    let caller = world.sprout("caller", "");
+    let bloom = world.sprout_with("bloom", "", &opener("image", "viewer", PNG, ""));
+
+    // The query names more files; they are data for the opener, not part of the path.
+    let with_query = format!("{URI}?review=b.png&review=src/../c.png");
+    assert_eq!(
+        world.open(&caller, json!({ "uri": with_query })),
+        Ok(json!({ "opened": true, "sproutId": bloom }))
+    );
+    assert_eq!(
+        shell.handled.lock().unwrap()[0],
+        (
+            bloom.clone(),
+            json!({ "uris": [with_query], "openerId": "image", "viewId": "viewer", "reason": "open" })
+        )
+    );
+    // What it was handed is the file the path names, read by that address; the query grants
+    // nothing and is no address for reading.
+    let read = |uri: &str| world.call(&bloom, "fs.read", json!({ "uri": uri }));
+    assert_eq!(read(URI).unwrap()["content"], "png");
+    assert_eq!(read("croft://local/p1/b.png"), Err(-32000));
+    assert_eq!(read(&with_query), Err(-32000));
+}
+
+#[test]
+fn fr_43_a_query_is_refused_where_an_address_must_name_one_file_or_folder() {
+    let world = World::new();
+    world.file("a.png", "png");
+    let caller = world.sprout("caller", "");
+    let with_query = format!("{URI}?x=1");
+    assert_eq!(
+        world.call(&caller, "fs.read", json!({ "uri": with_query })),
+        Err(-32000)
+    );
+}
+
+#[test]
 fn fr_43_an_editing_opener_may_write_what_it_was_handed_but_not_delete_it() {
     let world = World::new();
     world.shell();
