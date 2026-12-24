@@ -426,7 +426,8 @@ export class FakeHost {
   /** `fs` is scoped to the open project. */
   #key(uri: string): string {
     const parsed = parseUri(uri);
-    if (parsed.device !== "local" || parsed.project !== this.project.id) {
+    // A query names no file of its own: only an opener is handed one (the real host's rule).
+    if (parsed.device !== "local" || parsed.project !== this.project.id || parsed.query) {
       throw new RpcError(ErrorCode.PermissionDenied, "Permission denied", {
         code: "croft-fake-host-broker-scope",
         detail: `${uri} is outside the project ${this.project.id}`,
@@ -499,7 +500,8 @@ export class FakeHost {
           let inside = false;
           try {
             const parsed = parseUri(uri);
-            inside = parsed.device === "local" && parsed.project === this.project.id;
+            inside =
+              parsed.device === "local" && parsed.project === this.project.id && !parsed.query;
           } catch {
             // Not an address at all.
           }

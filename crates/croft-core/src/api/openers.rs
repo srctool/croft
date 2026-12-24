@@ -211,7 +211,10 @@ impl Api {
         found: &[Candidate],
         reason: &str,
     ) -> Result<Value, CallError> {
+        // The opener gets the address as written, query and all; what it may read is the file the
+        // path names, so the grant is keyed on the address without the query.
         let uri = address.to_string();
+        let granted = address.without_query().to_string();
         let handoff = self
             .handoff
             .lock()
@@ -227,13 +230,13 @@ impl Api {
                 .lock()
                 .handed
                 .get(&key)
-                .and_then(|m| m.get(&uri))
+                .and_then(|m| m.get(&granted))
                 .copied();
             self.lock()
                 .handed
                 .entry(key.clone())
                 .or_default()
-                .insert(uri.clone(), before.unwrap_or(false) || candidate.edit);
+                .insert(granted.clone(), before.unwrap_or(false) || candidate.edit);
             let mut handle =
                 json!({ "uris": [uri], "openerId": candidate.opener, "reason": reason });
             if let Some(view) = &candidate.view {
@@ -248,8 +251,8 @@ impl Api {
             let mut state = self.lock();
             if let Some(map) = state.handed.get_mut(&key) {
                 match before {
-                    Some(edit) => map.insert(uri.clone(), edit),
-                    None => map.remove(&uri),
+                    Some(edit) => map.insert(granted.clone(), edit),
+                    None => map.remove(&granted),
                 };
             }
         }

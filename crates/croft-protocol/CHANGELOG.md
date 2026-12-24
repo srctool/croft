@@ -6,6 +6,9 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ## [Unreleased]
 
+### Changed
+- **`openers.open` takes an address with a query** (Farmhand's Review in Graft; srctool/croft#253). `croft://<device>/<project>/<path>?<query>`: the host finds the file by the path alone, access checks and opener matching never see the query, and `openers.handle` receives the address as written, query included, so one call can hand an opener several files (`?review=a.rs&review=b.rs`). The handed access is still for the file the path names: reading the others needs the opener's own `fs` permission. Every other call that takes an address (`fs.*`, `process.spawn` `cwd`, `projects` selections) refuses one with a query (`-32000`). A change to the wording of the contract, so no version bump on its own.
+
 ## [0.8.1], 2026-12-23
 
 No change to the plugin API: a patch release of the host and tooling (srctool/croft#221, headless development).
