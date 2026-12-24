@@ -175,6 +175,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             dock_cmd::sprouts_uninstall,
             lifecycle_cmd::lifecycle_focus,
             lifecycle_cmd::lifecycle_blur,
+            lifecycle_cmd::lifecycle_companion_show,
+            lifecycle_cmd::lifecycle_companion_hide,
             lifecycle_cmd::lifecycle_remembered,
             lifecycle_cmd::lifecycle_next_freeze,
             lifecycle_cmd::lifecycle_save,
