@@ -240,4 +240,20 @@ describe("FR-48 companions are frozen on their own", () => {
     await controller.companionGone("graft", "changes");
     expect(await core.running()).toEqual([]);
   });
+
+  it("the Memory page can freeze and stop a hidden companion by its own row", async () => {
+    const { core, controller, companions } = withCompanion();
+    await controller.show("work", "p1", "graft");
+    companions.frames.set("graft/changes", { text: "typing" });
+    await controller.showCompanion("work", "graft", "changes");
+    await controller.hideCompanions();
+    const key = keyOf({ sprout: "graft", project: null, companion: "changes" });
+    expect(key).not.toBe(keyOf({ sprout: "graft", project: null }));
+    await controller.freeze(key);
+    expect(companions.frames.has("graft/changes")).toBe(false);
+    const row = (await core.running()).find((r) => r.instance.companion === "changes");
+    expect(row?.state).toBe("frozen");
+    await controller.stop(key);
+    expect((await core.running()).some((r) => r.instance.companion === "changes")).toBe(false);
+  });
 });
