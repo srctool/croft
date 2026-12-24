@@ -161,7 +161,8 @@ impl Files<'_> {
             .ok_or_else(|| invalid("croft-fs-call-invalid", format!("`{key}` is missing.")))?
             .parse()
             .map_err(|_| outside())?;
-        if !address.is_local() || address.project() != project.id {
+        // A query names no file of its own: only an opener is handed one (`openers.open`).
+        if !address.is_local() || address.project() != project.id || address.query().is_some() {
             return Err(outside());
         }
         let mut relative = PathBuf::new();

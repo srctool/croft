@@ -7,7 +7,7 @@ import type { Instance, Lifecycle, Running, ViewInfo } from "../lifecycle.ts";
 export interface FakeSprout {
   /** `false` plays a sprout without `saveState`. */
   readonly hooks?: boolean;
-  readonly scope?: "project" | "field";
+  readonly scope?: "project" | "field" | "window";
   /** The sprout asks for `ui.pictureInPicture`. */
   readonly pictureInPicture?: boolean;
   /** A real sprout's folder under `sprouts/`, whose views are loaded instead of the stand-in. */
@@ -61,7 +61,10 @@ export function createFakeLifecycle(
     budget,
     focus: async (field, project, sprout) => {
       const like = sprouts[sprout] ?? {};
-      const instance = { sprout, project: like.scope === "field" ? null : project };
+      const instance = {
+        sprout,
+        project: like.scope === "field" || like.scope === "window" ? null : project,
+      };
       if (project) focused.set(`${field}/${project}`, sprout);
       const before = entries.get(key(instance));
       blur();
@@ -79,6 +82,7 @@ export function createFakeLifecycle(
         name: name.charAt(0).toUpperCase() + name.slice(1),
         version: "0.2.0",
         picture_in_picture: like.pictureInPicture ?? false,
+        window_scoped: like.scope === "window",
         layouts: [],
         layout: null,
         views: like.folder

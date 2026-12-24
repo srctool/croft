@@ -219,6 +219,79 @@ fn fr6_a_field_scoped_sprout_keeps_one_state_across_projects() {
 }
 
 #[test]
+fn fr6_a_window_scoped_sprout_keeps_its_state_per_window_across_fields_and_projects() {
+    let f = fixture();
+    let store = StateStore::new(f.paths.clone());
+    // For this scope the third argument is the window, not a project.
+    store
+        .save_sprout("software", "main", "chat", StateScope::Window, json!("one"))
+        .unwrap();
+    store
+        .save_sprout(
+            "software",
+            "window-2",
+            "chat",
+            StateScope::Window,
+            json!("two"),
+        )
+        .unwrap();
+    // The other field of the same window sees it, which is the point of the scope (ADR-62).
+    assert_eq!(
+        store
+            .sprout("personal", "main", "chat", StateScope::Window)
+            .unwrap(),
+        Some(json!("one"))
+    );
+    assert_eq!(
+        store
+            .sprout("software", "window-2", "chat", StateScope::Window)
+            .unwrap(),
+        Some(json!("two"))
+    );
+    // Not the project's state and not the field's.
+    assert_eq!(
+        store
+            .sprout("software", "main", "chat", StateScope::Field)
+            .unwrap(),
+        None
+    );
+    assert_eq!(
+        store
+            .sprout("software", "main", "chat", StateScope::Project)
+            .unwrap(),
+        None
+    );
+    // A window id is one safe file name.
+    assert!(
+        store
+            .save_sprout("software", "../x", "chat", StateScope::Window, json!(1))
+            .is_err()
+    );
+    // A closed window forgets its state; the others keep theirs.
+    store.forget_window("window-2").unwrap();
+    assert_eq!(
+        store
+            .sprout("software", "window-2", "chat", StateScope::Window)
+            .unwrap(),
+        None
+    );
+    assert!(
+        store
+            .sprout("software", "main", "chat", StateScope::Window)
+            .unwrap()
+            .is_some()
+    );
+    // Uninstalling a sprout drops what it saved in every window.
+    store.forget_sprout("software", "chat").unwrap();
+    assert_eq!(
+        store
+            .sprout("software", "main", "chat", StateScope::Window)
+            .unwrap(),
+        None
+    );
+}
+
+#[test]
 fn fr4_the_tree_lists_folders_first_and_hides_ignored_files() {
     let f = fixture();
     let root = f.folder("p");

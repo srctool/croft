@@ -570,6 +570,10 @@ pub enum StateScope {
     Project,
     /// One state across projects, as for a chat overlay.
     Field,
+    /// One state for the window, across fields and projects (ADR-62). Saved by window id, so for
+    /// this scope the "project" argument of [`StateStore::sprout`] and
+    /// [`StateStore::save_sprout`] names the window.
+    Window,
 }
 
 /// Where you were in a project (Container › Per-project state).
@@ -590,6 +594,9 @@ pub struct ProjectState {
     pub companion: crate::companions::CompanionState,
 }
 
+/// The folder under `state/` that holds window state; not a field id (those are made by Croft).
+const WINDOWS_DIR: &str = "_windows";
+
 /// `state/<field>/<project>.json`; the same folder in two fields has two states.
 pub struct StateStore {
     paths: Paths,
@@ -606,6 +613,46 @@ impl StateStore {
             return Err(ProjectsError::NotOpen(name.to_string()));
         }
         Ok(self.paths.state_dir(field)?.join(format!("{name}.json")))
+    }
+
+    /// `state/_windows/<window>.json`: a sprout's state for each window it lives in, whatever
+    /// field that window shows. The folder name can't clash with a field id.
+    fn window_file(&self, window: &str) -> Result<PathBuf, ProjectsError> {
+        let safe = !window.is_empty()
+            && window
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'));
+        if !safe {
+            return Err(ProjectsError::NotOpen(window.to_string()));
+        }
+        Ok(self
+            .paths
+            .state_dir(WINDOWS_DIR)?
+            .join(format!("{window}.json")))
+    }
+
+    fn read_window(
+        &self,
+        window: &str,
+    ) -> Result<BTreeMap<String, serde_json::Value>, ProjectsError> {
+        match fs::read(self.window_file(window)?) {
+            Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_default()),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(BTreeMap::new()),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// A window closed for good: what its sprouts saved for it goes with it.
+    ///
+    /// # Errors
+    ///
+    /// When the id isn't safe or the file can't be removed.
+    pub fn forget_window(&self, window: &str) -> Result<(), ProjectsError> {
+        match fs::remove_file(self.window_file(window)?) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(e.into()),
+        }
     }
 
     fn read<T: Default + serde::de::DeserializeOwned>(
@@ -651,6 +698,7 @@ impl StateStore {
     ///
     /// When a state file can't be read or written.
     pub fn forget_sprout(&self, field: &str, sprout: &str) -> Result<(), ProjectsError> {
+        self.forget_sprout_in_windows(sprout)?;
         let dir = self.paths.state_dir(field)?;
         let entries = match fs::read_dir(&dir) {
             Ok(entries) => entries,
@@ -687,6 +735,33 @@ impl StateStore {
         Ok(())
     }
 
+    fn forget_sprout_in_windows(&self, sprout: &str) -> Result<(), ProjectsError> {
+        let dir = self.paths.state_dir(WINDOWS_DIR)?;
+        let entries = match fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(e) => return Err(e.into()),
+        };
+        for entry in entries {
+            let path = entry?.path();
+            let Some(window) = path.file_stem().and_then(|name| name.to_str()) else {
+                continue;
+            };
+            if path.extension().is_none_or(|ext| ext != "json") || self.window_file(window).is_err()
+            {
+                continue;
+            }
+            let mut all = self.read_window(window)?;
+            if all.remove(sprout).is_some() {
+                atomic::write(
+                    &self.window_file(window)?,
+                    &serde_json::to_vec(&all).map_err(|e| ProjectsError::Encode(e.to_string()))?,
+                )?;
+            }
+        }
+        Ok(())
+    }
+
     /// # Errors
     ///
     /// As [`StateStore::load`].
@@ -702,6 +777,7 @@ impl StateStore {
             StateScope::Field => self
                 .read::<BTreeMap<String, serde_json::Value>>(field, "_field")?
                 .remove(sprout),
+            StateScope::Window => self.read_window(project)?.remove(sprout),
         })
     }
 
@@ -726,6 +802,13 @@ impl StateStore {
                 let mut all: BTreeMap<String, serde_json::Value> = self.read(field, "_field")?;
                 all.insert(sprout.to_string(), value);
                 self.write(field, "_field", &all)
+            }
+            StateScope::Window => {
+                let mut all = self.read_window(project)?;
+                all.insert(sprout.to_string(), value);
+                let bytes =
+                    serde_json::to_vec(&all).map_err(|e| ProjectsError::Encode(e.to_string()))?;
+                Ok(atomic::write(&self.window_file(project)?, &bytes)?)
             }
         }
     }

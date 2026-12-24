@@ -84,7 +84,7 @@ pub(super) fn project_dir(origin: &Origin<'_>, params: &Value) -> Result<PathBuf
         return Ok(root);
     };
     let address: Address = uri.parse().map_err(|_| outside())?;
-    if !address.is_local() || address.project() != project.id {
+    if !address.is_local() || address.project() != project.id || address.query().is_some() {
         return Err(outside());
     }
     let mut dir = root.clone();
