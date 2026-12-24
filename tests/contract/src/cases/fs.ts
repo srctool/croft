@@ -59,6 +59,18 @@ export const fs: Case[] = [
     },
   },
   {
+    name: "FR-80 an address with a query names no file: fs refuses it, only an opener is handed one",
+    permissions: BOTH,
+    async run({ fails }) {
+      for (const query of ["?review=b.md", "?x=1&review=src/../b.md"]) {
+        const uri = `croft://local/p1/notes/a.md${query}`;
+        await fails("fs.read", { uri }, -32000);
+        await fails("fs.write", { uri, content: "x" }, -32000);
+        await fails("fs.list", { uri }, -32000);
+      }
+    },
+  },
+  {
     name: "FR-80 an address that climbs out of the project is denied, like any address outside it",
     permissions: BOTH,
     async run({ fails }) {

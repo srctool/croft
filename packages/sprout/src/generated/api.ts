@@ -34,7 +34,7 @@ export type DeviceId = string
  */
 export type FieldId = string
 /**
- * A resource address: croft://<device>/<project>/<path>, with the local device implied (ADR-58). Views never see OS paths.
+ * A resource address: croft://<device>/<project>/<path>, with the local device implied (ADR-58). Views never see OS paths. An address may end in a query (?review=a.rs&review=b.rs): it is meant for `openers.open`, which hands it to the opener unchanged and finds the file by the path alone; every other call refuses an address with a query.
  * 
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "Uri".
@@ -928,7 +928,7 @@ kind: string
  */
 offset?: number
 /**
- * A resource address: croft://<device>/<project>/<path>, with the local device implied (ADR-58). Views never see OS paths.
+ * A resource address: croft://<device>/<project>/<path>, with the local device implied (ADR-58). Views never see OS paths. An address may end in a query (?review=a.rs&review=b.rs): it is meant for `openers.open`, which hands it to the opener unchanged and finds the file by the path alone; every other call refuses an address with a query.
  */
 uri?: string
 }

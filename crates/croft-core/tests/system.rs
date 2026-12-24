@@ -328,6 +328,9 @@ fn nfr_5_a_program_needs_its_name_declared_and_a_trusted_project() {
     assert_eq!(world.call(&runner, "process.spawn", outside), Err(-32000));
     let other = json!({ "command": "hostname", "cwd": "croft://local/p2/sub" });
     assert_eq!(world.call(&runner, "process.spawn", other), Err(-32000));
+    // A query names no folder.
+    let queried = json!({ "command": "hostname", "cwd": "croft://local/p1/sub?x=1" });
+    assert_eq!(world.call(&runner, "process.spawn", queried), Err(-32000));
     // An untrusted project runs nothing.
     world.broker.set_trusted("p1", false).unwrap();
     assert_eq!(spawn(&runner, "hostname"), Err(-32000));

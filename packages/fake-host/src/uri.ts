@@ -9,10 +9,16 @@ export interface ParsedUri {
   project: string;
   /** Path inside the project, without a leading or trailing slash; "" for the root. */
   path: string;
+  /** What follows a `?`, kept as written: data for an opener, never part of the path. */
+  query?: string;
 }
 
 export function parseUri(uri: string): ParsedUri {
-  const match = /^croft:\/\/([^/]+)\/([^/]+)(?:\/(.*))?$/.exec(uri);
+  // The query comes off first, so a `/` or `..` inside it is data, not a path to check.
+  const at = uri.indexOf("?");
+  const query = at < 0 ? "" : uri.slice(at + 1);
+  const withoutQuery = at < 0 ? uri : uri.slice(0, at);
+  const match = /^croft:\/\/([^/]+)\/([^/]+)(?:\/(.*))?$/.exec(withoutQuery);
   if (!match) {
     throw new RpcError(ErrorCode.InvalidParams, `Not a croft:// address: ${uri}`, {
       code: "croft-fake-host-uri-invalid",
@@ -35,7 +41,13 @@ export function parseUri(uri: string): ParsedUri {
     if (part === "" || part === ".") continue;
     parts.push(part);
   }
-  return { device: device ?? "local", project: project ?? "", path: parts.join("/") };
+  const parsed: ParsedUri = {
+    device: device ?? "local",
+    project: project ?? "",
+    path: parts.join("/"),
+  };
+  if (query && !query.includes("\0")) parsed.query = query;
+  return parsed;
 }
 
 export function makeUri(project: string, path: string, device = "local"): string {

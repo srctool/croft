@@ -97,7 +97,7 @@ impl Api {
                         .ok_or_else(|| invalid("croft-api-call-invalid", "A uri is text."))?;
                     let inside = uri
                         .parse::<Address>()
-                        .is_ok_and(|a| a.is_local() && a.project() == id);
+                        .is_ok_and(|a| a.is_local() && a.project() == id && a.query().is_none());
                     if !inside {
                         return Err(invalid(
                             "croft-api-projects-selection-outside",
