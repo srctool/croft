@@ -33,8 +33,15 @@ export interface CompanionSurface {
   unload(key: string): void;
 }
 
+/** A workbench is `sprout\nproject`; a companion adds `\ncompanion`, so the two never collide. */
 export const keyOf = (instance: Instance): string =>
-  `${instance.sprout}\n${instance.project ?? ""}`;
+  `${instance.sprout}\n${instance.project ?? ""}${instance.companion ? `\n${instance.companion}` : ""}`;
+
+/** The companion a key names, if it names one. */
+const companionOf = (key: string): Instance | null => {
+  const [sprout, , companion] = key.split("\n");
+  return sprout && companion ? { sprout, project: null, companion } : null;
+};
 
 export interface Open {
   readonly instance: Instance;
@@ -126,7 +133,9 @@ export class Controller {
   /** The Memory page's Freeze. */
   freeze(key: string): Promise<void> {
     return this.#then(async () => {
-      if (key !== this.#focused) await this.#freeze(key);
+      const companion = companionOf(key);
+      if (companion?.companion) await this.#freezeCompanion(companion, companion.companion);
+      else if (key !== this.#focused) await this.#freeze(key);
       this.changed();
     });
   }
@@ -134,7 +143,19 @@ export class Controller {
   /** The Memory page's Stop: saves what it can, then unloads. */
   stop(key: string): Promise<void> {
     return this.#then(async () => {
-      if (key !== this.#focused) await this.#drop(key);
+      const companion = companionOf(key);
+      if (companion?.companion) {
+        // Saved if it can be, then unloaded and forgotten by the lifecycle.
+        const frame = `${companion.sprout}/${companion.companion}`;
+        if (this.#companions?.has(frame)) {
+          const saved = await this.#companions.save(frame);
+          if (saved.kind === "saved") {
+            await this.core.save(this.#companionField, companion, saved.state).catch(() => {});
+          }
+          this.#companions.unload(frame);
+        }
+        await this.core.close(companion);
+      } else if (key !== this.#focused) await this.#drop(key);
       this.changed();
     });
   }
