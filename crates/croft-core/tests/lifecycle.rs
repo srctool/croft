@@ -179,6 +179,18 @@ fn fr27_a_sprout_that_declares_no_memory_is_counted_per_view() {
 }
 
 #[test]
+fn fr6_the_manifests_window_scope_is_honoured_not_read_as_field() {
+    let world = World::new();
+    let manifest = PARTS.replace("state = \"field\"", "state = \"window\"");
+    let id = world.sprout("windowed", &manifest);
+    let sprouts = Sprouts::new(world.paths.clone());
+    assert_eq!(
+        workbench(&sprouts, &world.field, &id).unwrap().scope,
+        StateScope::Window
+    );
+}
+
+#[test]
 fn fr23_uninstalling_drops_the_state_the_sprout_saved() {
     let world = World::new();
     let gone = world.sprout("gone", "");
