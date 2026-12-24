@@ -6,6 +6,9 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ## [Unreleased]
 
+### Changed
+- **`[scope] state = "window"` is honoured** (Farmhand; ADR-62; srctool/croft#254). The manifest already accepted it, but the host kept such a sprout's saved state per field. It is now one state per window, whatever field or project the window shows: `lifecycle.saveState` is stored under the window, restored for that window, and dropped when the window closes (the first window's stays across restarts). No API method or schema change, so no version bump on its own.
+
 ## [0.8.1], 2026-12-23
 
 No change to the plugin API: a patch release of the host and tooling (srctool/croft#221, headless development).

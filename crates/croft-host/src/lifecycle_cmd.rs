@@ -145,6 +145,15 @@ pub struct RunningDto {
     pub always_live: bool,
 }
 
+/// What the store's "project" argument names: the window for a window-scoped sprout (ADR-62),
+/// else the project, or a placeholder when there is none.
+fn state_key<'a>(scope: StateScope, window: &'a str, project: Option<&'a str>) -> &'a str {
+    match scope {
+        StateScope::Window => window,
+        _ => project.unwrap_or(NO_PROJECT),
+    }
+}
+
 fn open(
     state: &LifecycleState,
     window: &Window,
@@ -166,7 +175,7 @@ fn open(
         sprout: sprout.to_string(),
         project: match bench.scope {
             StateScope::Project => project.map(str::to_string),
-            StateScope::Field => None,
+            StateScope::Field | StateScope::Window => None,
         },
     };
     let was = state
@@ -177,7 +186,7 @@ fn open(
     let saved = store
         .sprout(
             field,
-            instance.project.as_deref().unwrap_or(NO_PROJECT),
+            state_key(bench.scope, window.label(), instance.project.as_deref()),
             sprout,
             bench.scope,
         )
@@ -304,6 +313,7 @@ pub async fn lifecycle_next_freeze(
 #[tauri::command]
 #[specta::specta]
 pub fn lifecycle_save(
+    window: Window,
     state: State<'_, LifecycleState>,
     field: String,
     instance: InstanceDto,
@@ -318,7 +328,7 @@ pub fn lifecycle_save(
         .store()
         .save_sprout(
             &field,
-            instance.project.as_deref().unwrap_or(NO_PROJECT),
+            state_key(scope, window.label(), instance.project.as_deref()),
             &instance.sprout,
             scope,
             value,
