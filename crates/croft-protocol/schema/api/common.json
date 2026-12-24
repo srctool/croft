@@ -18,7 +18,7 @@
       "oneOf": [{ "type": "integer" }, { "type": "string" }]
     },
     "Uri": {
-      "description": "A resource address: croft://<device>/<project>/<path>, with the local device implied (ADR-58). Views never see OS paths.",
+      "description": "A resource address: croft://<device>/<project>/<path>, with the local device implied (ADR-58). Views never see OS paths. An address may end in a query (?review=a.rs&review=b.rs): it is meant for `openers.open`, which hands it to the opener unchanged and finds the file by the path alone; every other call refuses an address with a query.",
       "type": "string",
       "minLength": 1
     },
