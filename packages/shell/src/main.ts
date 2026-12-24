@@ -1050,6 +1050,7 @@ export class CroftApp extends LitElement {
                 .project=${this.projectsState.active}
                 .collapsed=${this.companions.mode === "collapsed"}
                 .keepOpen=${this.companions.keep_open}
+                .lifecycle=${this.controller ?? null}
                 .width=${this.companions.width}
                 .calls=${this.calls}
                 @croft-companion-change=${(e: CustomEvent<CompanionChange>) =>

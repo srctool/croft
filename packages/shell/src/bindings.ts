@@ -141,6 +141,17 @@ export const commands = {
 	/**  Focuses a sprout. The shell then asks what to freeze, before it makes the views. */
 	lifecycleFocus: (field: string, project: string | null, sprout: string, options?: InvokeOptions) => __TAURI_INVOKE<OpeningDto_Serialize>("lifecycle_focus", { field, project, sprout }, options),
 	lifecycleBlur: (options?: InvokeOptions) => __TAURI_INVOKE<null>("lifecycle_blur", undefined, options),
+	/**
+	 *  A companion is shown beside the focused sprout (FR-48): it is live now, and the other
+	 *  companions are hidden. Gives back what `saveState` returned last time, as JSON, if the
+	 *  companion was frozen or never shown in this field before.
+	 */
+	lifecycleCompanionShow: (field: string, sprout: string, companion: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("lifecycle_companion_show", { field, sprout, companion }, options),
+	/**
+	 *  No companion is shown (collapsed, or none beside the focused sprout): the one that was is
+	 *  hidden, and may be frozen like any hidden view.
+	 */
+	lifecycleCompanionHide: (options?: InvokeOptions) => __TAURI_INVOKE<null>("lifecycle_companion_hide", undefined, options),
 	/**  The sprout that had the focus in this project, last time. */
 	lifecycleRemembered: (field: string, project: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("lifecycle_remembered", { field, project }, options),
 	/**  Async: the memory is read to find the default budget. */

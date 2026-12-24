@@ -25,6 +25,14 @@ export interface Stage {
   unload(key: string): void;
 }
 
+/** The companion area's side of freezing: it owns the companions' frames (ADR-52). */
+export interface CompanionSurface {
+  /** Whether the companion (`sprout/id`) has a frame loaded. */
+  has(key: string): boolean;
+  save(key: string): Promise<Saved>;
+  unload(key: string): void;
+}
+
 export const keyOf = (instance: Instance): string =>
   `${instance.sprout}\n${instance.project ?? ""}`;
 
@@ -45,6 +53,9 @@ export class Controller {
   /** Each sprout's version and parts, as last told. */
   #shapes: ReadonlyMap<string, string> = new Map();
   #queue: Promise<unknown> = Promise.resolve();
+  #companions: CompanionSurface | null = null;
+  /** The field the companions were last shown in: where their state is kept. */
+  #companionField = "";
 
   constructor(
     private readonly core: Lifecycle,
@@ -128,6 +139,42 @@ export class Controller {
     });
   }
 
+  /** The companion area says it holds the companions' frames. */
+  attachCompanions(surface: CompanionSurface): void {
+    this.#companions = surface;
+  }
+
+  /**
+   * A companion is shown (FR-48). Gives back its saved state, to restore if its frame has to be
+   * made; then makes room, which may freeze a hidden view of any kind.
+   */
+  showCompanion(field: string, sprout: string, companion: string): Promise<string | null> {
+    return this.#thenValue(async () => {
+      this.#companionField = field;
+      const state = await this.core.companionShow(field, sprout, companion);
+      await this.#fit();
+      this.changed();
+      return state;
+    });
+  }
+
+  /** No companion is shown: the one that was is hidden, and may be frozen. */
+  hideCompanions(): Promise<void> {
+    return this.#then(async () => {
+      await this.core.companionHide();
+      await this.#fit();
+      this.changed();
+    });
+  }
+
+  /** A companion left the rail: its views are gone, so it stops counting. */
+  companionGone(sprout: string, companion: string): Promise<void> {
+    return this.#then(async () => {
+      await this.core.close({ sprout, project: null, companion });
+      this.changed();
+    });
+  }
+
   /** The window is closing. */
   saveAll(): Promise<void> {
     return this.#then(async () => {
@@ -177,6 +224,10 @@ export class Controller {
   }
 
   #then(step: () => Promise<void>): Promise<void> {
+    return this.#thenValue(step);
+  }
+
+  #thenValue<T>(step: () => Promise<T>): Promise<T> {
     const next = this.#queue.then(step);
     // A failed step is reported to its caller and doesn't stop the later ones.
     this.#queue = next.catch(() => {});
@@ -188,9 +239,37 @@ export class Controller {
     for (let turn = 0; turn < 100; turn++) {
       const next = await this.core.nextFreeze();
       if (!next) return;
+      if (next.companion) {
+        await this.#freezeCompanion(next, next.companion);
+        continue;
+      }
       const key = keyOf(next);
       if (this.#open.has(key)) await this.#freeze(key);
       else await this.core.close(next);
+    }
+  }
+
+  /** A hidden companion: saved and unloaded like a workbench, or kept if it can't be saved. */
+  async #freezeCompanion(instance: Instance, companion: string): Promise<void> {
+    const key = `${instance.sprout}/${companion}`;
+    const surface = this.#companions;
+    if (!surface?.has(key)) {
+      await this.core.close(instance);
+      return;
+    }
+    const saved = await surface.save(key);
+    if (saved.kind === "saved") {
+      try {
+        await this.core.save(this.#companionField, instance, saved.state);
+      } catch (error) {
+        console.error("croft: couldn't keep a companion's state", error);
+        await this.core.kept(instance, false);
+        return;
+      }
+      await this.core.frozen(instance);
+      surface.unload(key);
+    } else {
+      await this.core.kept(instance, saved.kind === "no-hooks");
     }
   }
 

@@ -229,6 +229,18 @@ pub struct Instance {
     pub surface: Surface,
 }
 
+impl Surface {
+    /// The name a surface's saved state is kept under: the sprout's own for the workbench, and
+    /// `<sprout>#companion/<id>` for a companion (`#` can't be in a sprout id).
+    #[must_use]
+    pub fn state_key(&self, sprout: &str) -> String {
+        match self {
+            Self::Workbench => sprout.to_owned(),
+            Self::Companion(id) => format!("{sprout}#companion/{id}"),
+        }
+    }
+}
+
 impl Instance {
     fn is_workbench(&self) -> bool {
         self.surface == Surface::Workbench
@@ -693,5 +705,17 @@ mod tests {
         assert!(lifecycle.has_live("b"));
         lifecycle.close_window("main");
         assert!(!lifecycle.has_live("b"));
+    }
+
+    #[test]
+    fn fr48_a_companions_state_has_its_own_key_beside_its_sprouts() {
+        assert_eq!(
+            Surface::Workbench.state_key("srctool.graft"),
+            "srctool.graft"
+        );
+        assert_eq!(
+            Surface::Companion("changes".into()).state_key("srctool.graft"),
+            "srctool.graft#companion/changes"
+        );
     }
 }

@@ -109,15 +109,19 @@ pub struct InstanceDto {
 }
 
 impl InstanceDto {
+    fn surface(&self) -> Surface {
+        match &self.companion {
+            Some(id) => Surface::Companion(id.clone()),
+            None => Surface::Workbench,
+        }
+    }
+
     fn in_window(&self, window: &Window) -> Instance {
         Instance {
             window: window.label().to_string(),
             sprout: self.sprout.clone(),
             project: self.project.clone(),
-            surface: match &self.companion {
-                Some(id) => Surface::Companion(id.clone()),
-                None => Surface::Workbench,
-            },
+            surface: self.surface(),
         }
     }
 
@@ -348,17 +352,71 @@ pub fn lifecycle_save(
         code: "croft-host-lifecycle-state".into(),
         message: e.to_string(),
     })?;
-    let scope = state.workbench(&field, &instance.sprout)?.scope;
+    let surface = instance.surface();
+    // A companion follows the field, like a sprout whose state does.
+    let scope = if instance.companion.is_some() {
+        StateScope::Field
+    } else {
+        state.workbench(&field, &instance.sprout)?.scope
+    };
     state
         .store()
         .save_sprout(
             &field,
             instance.project.as_deref().unwrap_or(NO_PROJECT),
-            &instance.sprout,
+            &surface.state_key(&instance.sprout),
             scope,
             value,
         )
         .map_err(state_error)
+}
+
+/// A companion is shown beside the focused sprout (FR-48): it is live now, and the other
+/// companions are hidden. Gives back what `saveState` returned last time, as JSON, if the
+/// companion was frozen or never shown in this field before.
+#[tauri::command]
+#[specta::specta]
+pub fn lifecycle_companion_show(
+    window: Window,
+    state: State<'_, LifecycleState>,
+    field: String,
+    sprout: String,
+    companion: String,
+) -> Result<Option<String>, CommandError> {
+    let bench = state.workbench(&field, &sprout)?;
+    let instance = Instance {
+        window: window.label().to_string(),
+        sprout: sprout.clone(),
+        project: None,
+        surface: Surface::Companion(companion),
+    };
+    let saved = state
+        .store()
+        .sprout(
+            &field,
+            NO_PROJECT,
+            &instance.surface.state_key(&sprout),
+            StateScope::Field,
+        )
+        .map_err(state_error)?
+        .map(|value| value.to_string());
+    state
+        .lifecycle()?
+        .focus(instance, bench.expected_mb, bench.keep_alive);
+    state.sync_sidecars(&sprout);
+    Ok(saved)
+}
+
+/// No companion is shown (collapsed, or none beside the focused sprout): the one that was is
+/// hidden, and may be frozen like any hidden view.
+#[tauri::command]
+#[specta::specta]
+pub fn lifecycle_companion_hide(
+    window: Window,
+    state: State<'_, LifecycleState>,
+) -> Result<(), CommandError> {
+    state.lifecycle()?.blur_companions(window.label());
+    Ok(())
 }
 
 /// The views were saved and unloaded.
