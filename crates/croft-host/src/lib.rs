@@ -334,7 +334,10 @@ pub fn run() {
             // Only reads the setting here: nothing is registered until the user turns it on.
             app.manage(login_cmd::LoginState::new(data_paths()?, app.handle()));
             app.manage(usage_cmd::UsageState::new(data_paths()?));
-            app.manage(lifecycle_cmd::LifecycleState::new(data_paths()?));
+            app.manage(lifecycle_cmd::LifecycleState::new(
+                data_paths()?,
+                app.state::<sidecar_cmd::SidecarState>().sidecars.clone(),
+            ));
             app.manage(notifications_cmd::NotificationsState::default());
             notifications_cmd::forward(app.handle());
             app.manage(commands_cmd::CommandsState(Mutex::new(

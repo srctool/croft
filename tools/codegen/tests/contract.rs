@@ -148,6 +148,9 @@ const NOTE_TOPICS: &[&str] = &[
     "fs.rescan",
     "theme.changed",
     "keymap.changed",
+    // Not in the Plugin API note yet: added for srctool/croft#266 (see the changelog's
+    // Unreleased entry); the note needs it listed.
+    "sidecar.restarted",
 ];
 
 fn names() -> BTreeSet<&'static str> {

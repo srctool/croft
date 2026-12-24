@@ -6,6 +6,12 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ## [Unreleased]
 
+### Added
+- **Host topic `sidecar.restarted { sproutId, after }`** (srctool/croft#266, Graft's report: a sidecar stopped for being idle came back without its open repository). Sent to the sprout's views that subscribed (`events.subscribe`), once the new sidecar process is up, whenever a process starts after an earlier one in this run ended. `after` says why the earlier one ended: `idle`, `crash` or `restart`. The first start of a run is not a restart. The sprout reopens what it kept in the sidecar from the state it saved itself. No new method; an event a sprout doesn't subscribe to costs it nothing.
+
+### Changed
+- **A sidecar is not stopped for being idle while any view of its sprout is loaded** (shown or hidden, not frozen); the five idle minutes count from the moment the last view froze. A sprout's `keepAlive` is unchanged. No API change: it only makes the idle stop rarer.
+
 ## [0.8.1], 2026-12-23
 
 No change to the plugin API: a patch release of the host and tooling (srctool/croft#221, headless development).

@@ -326,6 +326,28 @@ impl Lifecycle {
             .sum()
     }
 
+    /// Whether any surface of the sprout, in any window, has views loaded (not frozen).
+    #[must_use]
+    pub fn has_live(&self, sprout: &str) -> bool {
+        self.entries
+            .iter()
+            .any(|(instance, entry)| instance.sprout == sprout && entry.state != LiveState::Frozen)
+    }
+
+    /// The sprouts that have views loaded in any window.
+    #[must_use]
+    pub fn live_sprouts(&self) -> Vec<String> {
+        let mut sprouts: Vec<String> = self
+            .entries
+            .iter()
+            .filter(|(_, entry)| entry.state != LiveState::Frozen)
+            .map(|(instance, _)| instance.sprout.clone())
+            .collect();
+        sprouts.sort();
+        sprouts.dedup();
+        sprouts
+    }
+
     /// The instance of this window to freeze next: the least recently used hidden one, while
     /// the live views don't fit the budget. Never a focused one.
     #[must_use]
@@ -579,5 +601,19 @@ mod tests {
         ] {
             assert_eq!(megabytes(size), mb, "{size}");
         }
+    }
+
+    #[test]
+    fn fr27_a_sprout_has_live_views_until_it_froze_or_closed() {
+        let mut lifecycle = Lifecycle::new();
+        assert!(!lifecycle.has_live("a"));
+        lifecycle.focus(at("a"), 100, false);
+        lifecycle.focus(at("b"), 100, false);
+        assert!(lifecycle.has_live("a"), "hidden still counts");
+        lifecycle.freeze(&at("a"));
+        assert!(!lifecycle.has_live("a"));
+        assert!(lifecycle.has_live("b"));
+        lifecycle.close_window("main");
+        assert!(!lifecycle.has_live("b"));
     }
 }
