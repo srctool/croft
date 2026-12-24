@@ -615,6 +615,73 @@ pub struct EventsKeymapPayload {
         ::std::vec::Vec<::std::string::String>,
     >,
 }
+///The sprout's sidecar started again after an earlier process in this run ended, so whatever the sprout kept in the sidecar's memory (an open repository) is gone: open it again from the state you saved. Sent to the sprout's views that subscribed, after the new process is up; the first start of a run is not a restart. `after` is why the earlier process ended: it was stopped for being idle, it died, or it was restarted or turned off and on again.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct EventsSidecarRestartedPayload {
+    pub after: EventsSidecarRestartedPayloadAfter,
+    #[serde(rename = "sproutId")]
+    pub sprout_id: SproutId,
+}
+///`EventsSidecarRestartedPayloadAfter`
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum EventsSidecarRestartedPayloadAfter {
+    #[serde(rename = "idle")]
+    Idle,
+    #[serde(rename = "crash")]
+    Crash,
+    #[serde(rename = "restart")]
+    Restart,
+}
+impl ::std::fmt::Display for EventsSidecarRestartedPayloadAfter {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Idle => f.write_str("idle"),
+            Self::Crash => f.write_str("crash"),
+            Self::Restart => f.write_str("restart"),
+        }
+    }
+}
+impl ::std::str::FromStr for EventsSidecarRestartedPayloadAfter {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "idle" => Ok(Self::Idle),
+            "crash" => Ok(Self::Crash),
+            "restart" => Ok(Self::Restart),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for EventsSidecarRestartedPayloadAfter {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for EventsSidecarRestartedPayloadAfter {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
 ///`EventsSproutPayload`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct EventsSproutPayload {
@@ -5631,6 +5698,10 @@ pub const TOPICS: &[TopicInfo] = &[
     TopicInfo {
         topic: "selection.changed",
         payload: "Selection",
+    },
+    TopicInfo {
+        topic: "sidecar.restarted",
+        payload: "EventsSidecarRestartedPayload",
     },
     TopicInfo {
         topic: "sprout.focused",

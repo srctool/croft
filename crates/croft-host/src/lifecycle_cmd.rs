@@ -13,6 +13,7 @@ use croft_core::lifecycle::{
 };
 use croft_core::paths::Paths;
 use croft_core::projects::{ProjectsError, StateScope, StateStore};
+use croft_core::sidecars::Sidecars;
 use croft_core::sprouts::Sprouts;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -27,14 +28,27 @@ const NO_PROJECT: &str = "_none";
 pub struct LifecycleState {
     paths: Paths,
     lifecycle: Mutex<Lifecycle>,
+    /// Told which sprouts have views loaded, so a sidecar isn't stopped for being idle while one
+    /// does (FR-26).
+    sidecars: Sidecars,
 }
 
 impl LifecycleState {
-    pub fn new(paths: Paths) -> Self {
+    pub fn new(paths: Paths, sidecars: Sidecars) -> Self {
         Self {
             paths,
             lifecycle: Mutex::new(Lifecycle::new()),
+            sidecars,
         }
+    }
+
+    /// Passes on whether any window still has a view of `sprout` loaded.
+    fn sync_sidecars(&self, sprout: &str) {
+        let live = self
+            .lifecycle
+            .lock()
+            .is_ok_and(|lifecycle| lifecycle.has_live(sprout));
+        self.sidecars.set_views_live(sprout, live);
     }
 
     fn lifecycle(&self) -> Result<MutexGuard<'_, Lifecycle>, CommandError> {
@@ -55,7 +69,12 @@ pub fn window_closed(app: &AppHandle, label: &str) {
     if let Some(state) = app.try_state::<LifecycleState>()
         && let Ok(mut lifecycle) = state.lifecycle()
     {
+        let sprouts = lifecycle.live_sprouts();
         lifecycle.close_window(label);
+        drop(lifecycle);
+        for sprout in sprouts {
+            state.sync_sidecars(&sprout);
+        }
     }
 }
 
@@ -66,6 +85,8 @@ pub fn forget(app: &AppHandle, sprout: &str) {
         && let Ok(mut lifecycle) = state.lifecycle()
     {
         lifecycle.forget(sprout);
+        drop(lifecycle);
+        state.sync_sidecars(sprout);
     }
 }
 
@@ -269,7 +290,9 @@ pub fn lifecycle_focus(
     {
         crate::assets_cmd::reconcile(&found.root);
     }
-    open(&state, &window, &field, project.as_deref(), &sprout)
+    let opening = open(&state, &window, &field, project.as_deref(), &sprout)?;
+    state.sync_sidecars(&sprout);
+    Ok(opening)
 }
 
 #[tauri::command]
@@ -347,6 +370,7 @@ pub fn lifecycle_frozen(
     instance: InstanceDto,
 ) -> Result<(), CommandError> {
     state.lifecycle()?.freeze(&instance.in_window(&window));
+    state.sync_sidecars(&instance.sprout);
     Ok(())
 }
 
@@ -377,6 +401,7 @@ pub fn lifecycle_close(
     instance: InstanceDto,
 ) -> Result<(), CommandError> {
     state.lifecycle()?.close(&instance.in_window(&window));
+    state.sync_sidecars(&instance.sprout);
     Ok(())
 }
 

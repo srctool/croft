@@ -133,9 +133,38 @@ pub enum Status {
     Off,
 }
 
+/// Why the process before a new one ended: what the sprout lost with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum After {
+    /// It was stopped for being idle.
+    Idle,
+    /// It died.
+    Crash,
+    /// It was restarted on purpose, or turned off and on again.
+    Restart,
+}
+
+impl After {
+    /// The name in the `sidecar.restarted` event's payload.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Idle => "idle",
+            Self::Crash => "crash",
+            Self::Restart => "restart",
+        }
+    }
+}
+
 /// What a sidecar did that something else cares about.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
+    /// A process started after an earlier one in this run ended: whatever the sprout kept in the
+    /// sidecar's memory (an open repository) is gone, so its views are told.
+    Restarted {
+        key: Key,
+        after: After,
+    },
     Status {
         key: Key,
         status: Status,
@@ -476,6 +505,11 @@ struct Actor {
     events: broadcast::Sender<Event>,
     status: watch::Sender<Status>,
     rx: mpsc::UnboundedReceiver<Cmd>,
+    /// Whether a view of the sprout is live (shown or hidden, not frozen): then the sidecar is
+    /// not stopped for being idle, because its views may hold what it holds.
+    views: watch::Receiver<bool>,
+    /// Why the process before this one ended; `None` before the first.
+    after: Option<After>,
     log: Log,
     wire: i64,
 }
@@ -551,18 +585,22 @@ impl Actor {
                         Ended::Stop => return,
                         Ended::Idle => {
                             attempts = 0;
+                            self.after = Some(After::Idle);
                             self.set(Status::Sleeping);
                             phase = Phase::Sleeping;
                         }
                         Ended::Restart => {
                             attempts = 0;
+                            self.after = Some(After::Restart);
                             phase = Phase::Start;
                         }
                         Ended::TurnOff => {
+                            self.after = Some(After::Restart);
                             self.set(Status::Off);
                             phase = Phase::Off;
                         }
                         Ended::Crashed(why) => {
+                            self.after = Some(After::Crash);
                             self.log.line(&format!("-- stopped: {why}"));
                             if began.elapsed() >= self.timing.stable_after {
                                 attempts = 0;
@@ -728,6 +766,12 @@ impl Actor {
         }
         let _ = send(&Message::Notification(handshake::initialized()));
         self.set(Status::Running);
+        if let Some(after) = self.after {
+            let _ = self.events.send(Event::Restarted {
+                key: self.spec.key.clone(),
+                after,
+            });
+        }
 
         let (replies_tx, mut replies) = mpsc::unbounded_channel::<Response>();
         let mut pending: HashMap<Id, InFlight> = HashMap::new();
@@ -763,7 +807,10 @@ impl Actor {
         }
 
         let ended = loop {
-            let idle_for = !self.spec.keep_alive && pending.is_empty() && host_calls == 0;
+            let idle_for = !self.spec.keep_alive
+                && pending.is_empty()
+                && host_calls == 0
+                && !*self.views.borrow();
             tokio::select! {
                 cmd = self.rx.recv() => {
                     last = Instant::now();
@@ -822,6 +869,10 @@ impl Actor {
                         Ok(status) => format!("exited ({status})"),
                         Err(error) => format!("lost: {}", error.kind()),
                     });
+                }
+                // The last view froze (or the first one came): the idle time counts from now.
+                Ok(()) = self.views.changed() => {
+                    last = Instant::now();
                 }
                 () = tokio::time::sleep_until(last + self.timing.idle), if idle_for => {
                     break Ended::Idle;
@@ -989,6 +1040,11 @@ struct Inner {
     timing: Timing,
     events: broadcast::Sender<Event>,
     slots: Mutex<HashMap<Key, Slot>>,
+    /// Per sprout, whether a view of it is live in any window. Kept apart from the slots so the
+    /// answer survives a sidecar being replaced, and is known before one starts. Coarse on
+    /// purpose: a sprout live in one field also holds its other fields' sidecars, which only
+    /// delays their idle stop.
+    views: Mutex<HashMap<String, watch::Sender<bool>>>,
     token: AtomicU64,
 }
 
@@ -1027,6 +1083,7 @@ impl Sidecars {
                 timing,
                 events: broadcast::channel(256).0,
                 slots: Mutex::default(),
+                views: Mutex::default(),
                 token: AtomicU64::new(0),
             }),
         }
@@ -1038,6 +1095,23 @@ impl Sidecars {
             .slots
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn views_of(&self, sprout: &str) -> watch::Sender<bool> {
+        self.inner
+            .views
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .entry(sprout.to_owned())
+            .or_insert_with(|| watch::channel(false).0)
+            .clone()
+    }
+
+    /// Says whether a view of the sprout is live (Active or Hidden, any surface, any window).
+    /// While one is, its sidecars aren't stopped for being idle; the idle time starts when the
+    /// last one froze. A sprout's `keepAlive` still wins.
+    pub fn set_views_live(&self, sprout: &str, live: bool) {
+        self.views_of(sprout).send_replace(live);
     }
 
     /// What sidecars do that others care about: status changes, `events.publish`, `$/progress`.
@@ -1060,6 +1134,7 @@ impl Sidecars {
         }
         let (tx, rx) = mpsc::unbounded_channel();
         let (status_tx, status) = watch::channel(Status::Sleeping);
+        let views = self.views_of(&spec.key.sprout).subscribe();
         let actor = Actor {
             log: Log {
                 path: spec.log.clone(),
@@ -1070,6 +1145,8 @@ impl Sidecars {
             events: self.inner.events.clone(),
             status: status_tx,
             rx,
+            views,
+            after: None,
             wire: 0,
         };
         let task = tokio::spawn(actor.run());
