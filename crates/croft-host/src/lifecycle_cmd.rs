@@ -124,6 +124,9 @@ pub struct OpeningDto {
     pub version: String,
     /// The views' frames may use picture-in-picture (the sprout asked, `ui.pictureInPicture`).
     pub picture_in_picture: bool,
+    /// `[scope] state = "window"`: the sprout belongs to the window and stays across field
+    /// switches (ADR-62).
+    pub window_scoped: bool,
     pub views: Vec<ViewDto>,
     /// The layouts the manifest declares (ADR-68); none for a sprout with a fixed workbench.
     pub layouts: Vec<LayoutDto>,
@@ -222,6 +225,7 @@ fn open(
         name: bench.name,
         version: bench.version,
         picture_in_picture: bench.picture_in_picture,
+        window_scoped: bench.scope == StateScope::Window,
         views: bench
             .views
             .into_iter()

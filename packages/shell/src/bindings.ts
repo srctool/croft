@@ -813,6 +813,11 @@ export type OpeningDto_Deserialize = {
 	version: string,
 	/**  The views' frames may use picture-in-picture (the sprout asked, `ui.pictureInPicture`). */
 	picture_in_picture: boolean,
+	/**
+	 *  `[scope] state = "window"`: the sprout belongs to the window and stays across field
+	 *  switches (ADR-62).
+	 */
+	window_scoped: boolean,
 	views: ViewDto[],
 	/**  The layouts the manifest declares (ADR-68); none for a sprout with a fixed workbench. */
 	layouts: LayoutDto[],
@@ -830,6 +835,11 @@ export type OpeningDto_Serialize = {
 	version: string,
 	/**  The views' frames may use picture-in-picture (the sprout asked, `ui.pictureInPicture`). */
 	picture_in_picture: boolean,
+	/**
+	 *  `[scope] state = "window"`: the sprout belongs to the window and stays across field
+	 *  switches (ADR-62).
+	 */
+	window_scoped: boolean,
 	views: ViewDto[],
 	/**  The layouts the manifest declares (ADR-68); none for a sprout with a fixed workbench. */
 	layouts: LayoutDto[],

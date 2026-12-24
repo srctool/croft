@@ -30,8 +30,11 @@ export const keyOf = (instance: Instance): string =>
 
 export interface Open {
   readonly instance: Instance;
+  /** The field the views were opened under: a window-scoped sprout keeps it across switches. */
   readonly field: string;
   readonly name: string;
+  /** Belongs to the window, not to a field (ADR-62): a field switch leaves it running. */
+  readonly windowScoped: boolean;
 }
 
 export class Controller {
@@ -56,6 +59,12 @@ export class Controller {
     return (this.#focused === null ? null : this.#open.get(this.#focused)) ?? null;
   }
 
+  /** The sprout of this window that stays across field switches and has the focus, if any. */
+  get focusedWindowSprout(): string | null {
+    const open = this.focused;
+    return open?.windowScoped ? open.instance.sprout : null;
+  }
+
   get liveCount(): number {
     return this.#open.size;
   }
@@ -76,13 +85,13 @@ export class Controller {
     this.#asked = { field, project, sprout };
     const leaving = [...this.#open].filter(
       ([, open]) =>
-        open.field !== field ||
+        (!open.windowScoped && open.field !== field) ||
         (open.instance.project !== null && open.instance.project !== project),
     );
     // The focused views are among them: only a hidden instance can be frozen.
     if (leaving.length) await this.core.blur();
     for (const [key, open] of leaving) {
-      if (open.field !== field) await this.#drop(key);
+      if (open.field !== field && !open.windowScoped) await this.#drop(key);
       else await this.#freeze(key);
     }
     const before = this.#focused;
@@ -91,7 +100,16 @@ export class Controller {
       this.stage.show(null);
       await this.core.blur();
     } else {
-      const opening = await this.core.focus(field, project, sprout);
+      // A window-scoped sprout that is already open is shown under the field it started in: it
+      // may be off in the field the window shows now (ADR-62).
+      const window = [...this.#open.values()].find(
+        (open) => open.windowScoped && open.instance.sprout === sprout,
+      );
+      const opening = await this.core.focus(
+        window?.field ?? field,
+        window ? null : project,
+        sprout,
+      );
       const key = keyOf(opening.instance);
       this.#focused = key;
       this.#names.set(key, opening.name);
@@ -102,6 +120,7 @@ export class Controller {
           instance: opening.instance,
           field,
           name: opening.name,
+          windowScoped: opening.window_scoped ?? false,
         });
         this.stage.open(key, opening, field);
       }
@@ -147,6 +166,8 @@ export class Controller {
       const changed = new Set<string>();
       for (const [key, open] of [...this.#open]) {
         const { sprout } = open.instance;
+        // A window-scoped sprout isn't part of any field's dock, so its absence means nothing.
+        if (open.windowScoped) continue;
         if (!shapes.has(sprout)) {
           this.#unload(key);
           await this.core.close(open.instance);
