@@ -7,7 +7,7 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 ## [Unreleased]
 
 ### Changed
-- **`[scope] state = "window"` is honoured** (Farmhand; ADR-62; srctool/croft#254). The manifest already accepted it, but the host kept such a sprout's saved state per field. It is now one state per window, whatever field or project the window shows: `lifecycle.saveState` is stored under the window, restored for that window, and dropped when the window closes (the first window's stays across restarts). No API method or schema change, so no version bump on its own.
+- **`[scope] state = "window"` is honoured** (Farmhand; ADR-62; srctool/croft#254). The manifest already accepted it, but the host kept such a sprout's saved state per field. It is now one state per window, whatever field or project the window shows: `lifecycle.saveState` is stored under the window, restored for that window, and dropped when the window closes (the first window's stays across restarts). No API method or schema change, so no version bump on its own. A window-scoped sprout's views and sidecar also stay running across a field switch in that window (srctool/croft#255, #256): its views stay mounted under the field they were opened under, and its sidecar calls keep carrying that field. It is not part of any field's dock, so a field that doesn't enable it shows it only while it has the focus.
 
 ## [0.8.1], 2026-12-23
 

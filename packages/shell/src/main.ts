@@ -454,7 +454,12 @@ export class CroftApp extends LitElement {
     this.sprouts = sprouts;
     this.dockField = field ?? "";
     this.dock = dock;
-    if (!dock.items.some((i) => i.id === this.focused)) this.focused = null;
+    if (
+      !dock.items.some((i) => i.id === this.focused) &&
+      this.focused !== this.controller?.focusedWindowSprout
+    ) {
+      this.focused = null;
+    }
     this.revision += 1;
     this.shapes = new Map(
       sprouts
@@ -1215,7 +1220,9 @@ export class CroftApp extends LitElement {
           }}
           @croft-field-changed=${(e: CustomEvent<FieldDto | null>) => {
             if (e.detail?.id !== this.field?.id) {
-              this.focused = null;
+              // A window-scoped sprout (ADR-62) keeps the focus across the switch.
+              const stays = this.controller?.focusedWindowSprout ?? null;
+              this.focused = stays;
               this.lastFocused = null;
               this.dock = emptyDock;
             }
