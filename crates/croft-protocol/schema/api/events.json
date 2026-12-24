@@ -20,7 +20,8 @@
     "fs.changed": "EventsFsChangedPayload",
     "fs.rescan": "EventsFsRescanPayload",
     "theme.changed": "EventsThemePayload",
-    "keymap.changed": "EventsKeymapPayload"
+    "keymap.changed": "EventsKeymapPayload",
+    "sidecar.restarted": "EventsSidecarRestartedPayload"
   },
   "definitions": {
     "EventsTopicParams": {
@@ -37,6 +38,15 @@
       "type": "object",
       "required": ["sproutId"],
       "properties": { "sproutId": { "$ref": "common.json#/definitions/SproutId" } }
+    },
+    "EventsSidecarRestartedPayload": {
+      "description": "The sprout's sidecar started again after an earlier process in this run ended, so whatever the sprout kept in the sidecar's memory (an open repository) is gone: open it again from the state you saved. Sent to the sprout's views that subscribed, after the new process is up; the first start of a run is not a restart. `after` is why the earlier process ended: it was stopped for being idle, it died, or it was restarted or turned off and on again.",
+      "type": "object",
+      "required": ["sproutId", "after"],
+      "properties": {
+        "sproutId": { "$ref": "common.json#/definitions/SproutId" },
+        "after": { "type": "string", "enum": ["idle", "crash", "restart"] }
+      }
     },
     "EventsFieldPayload": {
       "type": "object",

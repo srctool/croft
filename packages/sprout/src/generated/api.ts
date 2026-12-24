@@ -206,6 +206,16 @@ bindings: {
 }
 }
 /**
+ * The sprout's sidecar started again after an earlier process in this run ended, so whatever the sprout kept in the sidecar's memory (an open repository) is gone: open it again from the state you saved. Sent to the sprout's views that subscribed, after the new process is up; the first start of a run is not a restart. `after` is why the earlier process ended: it was stopped for being idle, it died, or it was restarted or turned off and on again.
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "EventsSidecarRestartedPayload".
+ */
+export interface EventsSidecarRestartedPayload {
+after: ("idle" | "crash" | "restart")
+sproutId: SproutId
+}
+/**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "EventsSproutPayload".
  */
@@ -1540,6 +1550,7 @@ export interface TopicPayloads {
   "project.closed": Project;
   "project.opened": Project;
   "selection.changed": Selection;
+  "sidecar.restarted": EventsSidecarRestartedPayload;
   "sprout.focused": EventsSproutPayload;
   "sprout.hidden": EventsSproutPayload;
   "theme.changed": EventsThemePayload;
