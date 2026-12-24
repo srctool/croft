@@ -685,7 +685,9 @@ export class CroftApp extends LitElement {
     const focused = this.controller.focused;
     this.running = (await this.lifecycle.running()).map((row) => {
       const companion = row.instance.companion
-        ? this.companions.rail.find((c) => c.key === `${row.instance.sprout}/${row.instance.companion}`)
+        ? this.companions.rail.find(
+            (c) => c.key === `${row.instance.sprout}/${row.instance.companion}`,
+          )
         : undefined;
       return {
         id: keyOf(row.instance),
