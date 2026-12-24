@@ -175,6 +175,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             dock_cmd::sprouts_uninstall,
             lifecycle_cmd::lifecycle_focus,
             lifecycle_cmd::lifecycle_blur,
+            lifecycle_cmd::lifecycle_companion_show,
+            lifecycle_cmd::lifecycle_companion_hide,
             lifecycle_cmd::lifecycle_remembered,
             lifecycle_cmd::lifecycle_next_freeze,
             lifecycle_cmd::lifecycle_save,
@@ -334,7 +336,10 @@ pub fn run() {
             // Only reads the setting here: nothing is registered until the user turns it on.
             app.manage(login_cmd::LoginState::new(data_paths()?, app.handle()));
             app.manage(usage_cmd::UsageState::new(data_paths()?));
-            app.manage(lifecycle_cmd::LifecycleState::new(data_paths()?));
+            app.manage(lifecycle_cmd::LifecycleState::new(
+                data_paths()?,
+                app.state::<sidecar_cmd::SidecarState>().sidecars.clone(),
+            ));
             app.manage(notifications_cmd::NotificationsState::default());
             notifications_cmd::forward(app.handle());
             app.manage(commands_cmd::CommandsState(Mutex::new(

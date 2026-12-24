@@ -14,22 +14,35 @@ import type { Calls } from "../calls.ts";
 import { type Companion, type CompanionChange, WIDTH } from "../companions.ts";
 import type { BridgedMessage, FrameTarget } from "../frames/bridge.ts";
 import { FrameHost } from "../frames/host.ts";
+import type { CompanionSurface, Controller, Saved } from "../lifecycle/controller.ts";
 
 /** The plugin API the shell speaks (`croft-protocol`). */
 const API_VERSION = "0.8.1";
 const START_TIMEOUT_MS = 5000;
 const METHOD_NOT_FOUND = -32601;
+const SAVE_TIMEOUT_MS = 3000;
+
+/** The companion's id inside its sprout: its key is `sprout/id`. */
+const idOf = (companion: Companion): string => companion.key.slice(companion.sprout.length + 1);
+
+/** What the area asks of the lifecycle: the controller, or nothing in a test of the area alone. */
+export type CompanionLifecycle = Pick<
+  Controller,
+  "attachCompanions" | "showCompanion" | "hideCompanions" | "companionGone"
+>;
 
 interface Mounted {
   readonly box: HTMLElement;
   readonly companion: Companion;
   readonly target: FrameTarget;
   readonly frame: HTMLIFrameElement;
+  /** Whether the view started: only then can it be asked for its state. */
+  readonly ready: Promise<boolean>;
   shown: boolean;
 }
 
 @customElement("croft-companion-area")
-export class CroftCompanionArea extends LitElement {
+export class CroftCompanionArea extends LitElement implements CompanionSurface {
   static override styles = css`
     :host {
       position: relative;
@@ -133,7 +146,15 @@ export class CroftCompanionArea extends LitElement {
     throw { code: METHOD_NOT_FOUND, message: "Not available yet" };
   };
 
+  /** Frozen and shown companions are reported here, so the memory budget counts them (ADR-25). */
+  @property({ attribute: false }) lifecycle: CompanionLifecycle | null = null;
+
   private readonly mounted = new Map<string, Mounted>();
+  /** The companion the lifecycle was last told is shown, or `null` for none. */
+  private reported: string | null = null;
+  /** Companions whose frame is being made, while their saved state is read. */
+  private readonly opening = new Set<string>();
+  private attached: CompanionLifecycle | null = null;
   private host_: FrameHost | null = null;
 
   private get frameHost(): FrameHost {
@@ -160,7 +181,7 @@ export class CroftCompanionArea extends LitElement {
     this.host_?.theme.update();
   }
 
-  private open(companion: Companion): Mounted {
+  private open(companion: Companion, restore: string | null = null): Mounted {
     const box = document.createElement("div");
     box.hidden = true;
     this.shadowRoot?.querySelector(".views")?.append(box);
@@ -168,7 +189,11 @@ export class CroftCompanionArea extends LitElement {
       { sproutId: companion.sprout, viewId: companion.key, entry: companion.entry },
       box,
     );
-    const mounted: Mounted = { box, companion, target, frame, shown: false };
+    let ready: (ok: boolean) => void = () => {};
+    const started = new Promise<boolean>((resolve) => {
+      ready = resolve;
+    });
+    const mounted: Mounted = { box, companion, target, frame, ready: started, shown: false };
     this.mounted.set(companion.key, mounted);
     frame.addEventListener(
       "load",
@@ -189,9 +214,24 @@ export class CroftCompanionArea extends LitElement {
             START_TIMEOUT_MS,
           );
           target.post({ jsonrpc: "2.0", method: "initialized" });
+          if (restore !== null) {
+            // What it saved before it was frozen; a companion that can't take it starts fresh.
+            await bridge
+              .request(
+                target,
+                "lifecycle.restoreState",
+                { state: JSON.parse(restore) },
+                START_TIMEOUT_MS,
+              )
+              .catch((error) => console.warn("croft: restoreState failed", error));
+          }
           if (mounted.shown) target.post({ jsonrpc: "2.0", method: "lifecycle.shown" });
+          ready(true);
         };
-        run().catch((error) => console.warn("croft: the companion didn't start", error));
+        run().catch((error) => {
+          ready(false);
+          console.warn("croft: the companion didn't start", error);
+        });
       },
       { once: true },
     );
@@ -202,16 +242,52 @@ export class CroftCompanionArea extends LitElement {
   forget(keys: ReadonlySet<string>): void {
     for (const [key, mounted] of this.mounted) {
       if (keys.has(key)) continue;
-      this.frameHost.bridge.remove(mounted.frame.contentWindow);
-      mounted.box.remove();
-      this.mounted.delete(key);
+      this.unload(key);
+      void this.lifecycle?.companionGone(mounted.companion.sprout, idOf(mounted.companion));
     }
+  }
+
+  has(key: string): boolean {
+    return this.mounted.has(key);
+  }
+
+  /** Asks the companion for its state before it is frozen. */
+  async save(key: string): Promise<Saved> {
+    const mounted = this.mounted.get(key);
+    if (!mounted || !(await mounted.ready)) return { kind: "failed" };
+    try {
+      const answer = (await this.frameHost.bridge.request(
+        mounted.target,
+        "lifecycle.saveState",
+        undefined,
+        SAVE_TIMEOUT_MS,
+      )) as { state?: unknown } | null;
+      if (!answer || answer.state === undefined) return { kind: "failed" };
+      return { kind: "saved", state: JSON.stringify(answer.state) };
+    } catch (error) {
+      const code = (error as { code?: number }).code;
+      return { kind: code === METHOD_NOT_FOUND ? "no-hooks" : "failed" };
+    }
+  }
+
+  /** Drops the frame; the companion's state stays with the lifecycle. */
+  unload(key: string): void {
+    const mounted = this.mounted.get(key);
+    if (!mounted) return;
+    this.frameHost.bridge.remove(mounted.frame.contentWindow);
+    mounted.box.remove();
+    this.mounted.delete(key);
   }
 
   /** A companion pauses when collapsed, hidden or minimized (ADR-52). */
   private apply(): void {
     const live = this.shown && !this.collapsed ? this.shown : null;
-    if (live && !this.mounted.has(live.key)) this.open(live);
+    if (this.lifecycle && this.attached !== this.lifecycle) {
+      this.attached = this.lifecycle;
+      this.lifecycle.attachCompanions(this);
+    }
+    this.report(live);
+    if (live && !this.mounted.has(live.key) && !this.lifecycle) this.open(live);
     for (const [key, mounted] of this.mounted) {
       const show = live?.key === key;
       mounted.box.hidden = !show;
@@ -225,6 +301,38 @@ export class CroftCompanionArea extends LitElement {
     this.hidden = this.shown === null;
     this.toggleAttribute("data-collapsed", this.collapsed);
     this.style.setProperty("--croft-companion-width", `${this.width ?? WIDTH.initial}px`);
+  }
+
+  /**
+   * Tells the lifecycle which companion is shown, so the budget counts it and may freeze the
+   * others. A companion whose frame is gone is made once its saved state has come back.
+   */
+  private report(live: Companion | null): void {
+    const lifecycle = this.lifecycle;
+    if (!lifecycle) return;
+    const key = live?.key ?? null;
+    if (key === this.reported && (!live || this.mounted.has(key as string))) return;
+    if (key !== null && this.opening.has(key)) return;
+    this.reported = key;
+    if (!live) {
+      void lifecycle.hideCompanions().catch((e) => console.warn("croft: companion hide", e));
+      return;
+    }
+    this.opening.add(live.key);
+    lifecycle
+      .showCompanion(this.field, live.sprout, idOf(live))
+      .then((state) => {
+        // It may have been replaced while the state was read.
+        if (this.reported === live.key && !this.mounted.has(live.key)) this.open(live, state);
+      })
+      .catch((error) => {
+        console.warn("croft: companion show", error);
+        if (!this.mounted.has(live.key)) this.open(live);
+      })
+      .finally(() => {
+        this.opening.delete(live.key);
+        this.requestUpdate();
+      });
   }
 
   protected override updated(): void {

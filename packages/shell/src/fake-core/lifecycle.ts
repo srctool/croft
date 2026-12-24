@@ -52,11 +52,17 @@ export function createFakeLifecycle(
   const entries = new Map<string, Entry>();
   const saved = new Map<string, string>();
   const focused = new Map<string, string>();
-  const key = (i: Instance): string => `${i.sprout}\n${i.project ?? ""}`;
+  const key = (i: Instance): string => `${i.sprout}\n${i.project ?? ""}\n${i.companion ?? ""}`;
   let clock = 0;
-  const blur = (): void => {
-    for (const entry of entries.values()) if (entry.state === "active") entry.state = "hidden";
+  /** Hides what is shown of one kind: the workbench, or the companions. */
+  const hideShown = (companions: boolean): void => {
+    for (const entry of entries.values()) {
+      if (entry.state === "active" && Boolean(entry.instance.companion) === companions) {
+        entry.state = "hidden";
+      }
+    }
   };
+  const blur = (): void => hideShown(false);
   const fake: FakeLifecycle = {
     budget,
     focus: async (field, project, sprout) => {
@@ -120,6 +126,14 @@ export function createFakeLifecycle(
       };
     },
     blur: async () => blur(),
+    companionShow: async (field, sprout, companion) => {
+      const instance: Instance = { sprout, project: null, companion };
+      hideShown(true);
+      clock += 1;
+      entries.set(key(instance), { instance, state: "active", kept: null, used: clock });
+      return saved.get(`${field}/${key(instance)}`) ?? null;
+    },
+    companionHide: async () => hideShown(true),
     remembered: async (field, project) => focused.get(`${field}/${project}`) ?? null,
     nextFreeze: async () => {
       const live = [...entries.values()].filter((e) => e.state !== "frozen");

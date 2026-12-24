@@ -688,14 +688,27 @@ export class CroftApp extends LitElement {
   private async stageChanged(): Promise<void> {
     this.liveSprouts = this.controller.liveCount;
     const focused = this.controller.focused;
-    this.running = (await this.lifecycle.running()).map((row) => ({
-      id: keyOf(row.instance),
-      name: this.controller.nameOf(row.instance),
-      state: row.state === "frozen" ? "frozen" : "live",
-      mb: row.mb,
-      alwaysLive: row.always_live,
-      focused: focused !== null && keyOf(focused.instance) === keyOf(row.instance),
-    }));
+    this.running = (await this.lifecycle.running()).map((row) => {
+      const companion = row.instance.companion
+        ? this.companions.rail.find(
+            (c) => c.key === `${row.instance.sprout}/${row.instance.companion}`,
+          )
+        : undefined;
+      return {
+        id: keyOf(row.instance),
+        // A companion is its own row: the sprout's name and the companion's title.
+        name: row.instance.companion
+          ? `${companion?.sprout_name ?? row.instance.sprout}: ${companion?.title ?? row.instance.companion}`
+          : this.controller.nameOf(row.instance),
+        state: row.state === "frozen" ? "frozen" : "live",
+        mb: row.mb,
+        alwaysLive: row.always_live,
+        // The shown companion can't be frozen or stopped from here, like the focused sprout.
+        focused: row.instance.companion
+          ? row.state === "active"
+          : focused !== null && keyOf(focused.instance) === keyOf(row.instance),
+      };
+    });
   }
 
   override updated(changed: Map<PropertyKey, unknown>): void {
@@ -1055,6 +1068,7 @@ export class CroftApp extends LitElement {
                 .project=${this.projectsState.active}
                 .collapsed=${this.companions.mode === "collapsed"}
                 .keepOpen=${this.companions.keep_open}
+                .lifecycle=${this.controller ?? null}
                 .width=${this.companions.width}
                 .calls=${this.calls}
                 @croft-companion-change=${(e: CustomEvent<CompanionChange>) =>

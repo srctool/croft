@@ -17,7 +17,7 @@ use croft_core::fields::{FieldSpec, Fields};
 use croft_core::paths::Paths;
 use croft_core::projects::Project;
 use croft_core::sidecars::{
-    BrokeredHost, Event, Host, Key, Sidecars, Spec, Status, Timing, spec_for_target,
+    After, BrokeredHost, Event, Host, Key, Sidecars, Spec, Status, Timing, spec_for_target,
 };
 use croft_core::sprouts::Sprouts;
 use croft_protocol::{ErrorCode, RpcError};
@@ -214,6 +214,71 @@ async fn fr_26_an_idle_sidecar_stops_after_five_minutes_and_the_next_call_starts
 
     let second = call(&sidecars, &spec, "pid", json!({})).await.unwrap();
     assert_ne!(first, second, "a new process");
+    sidecars.stop_all().await;
+}
+
+#[tokio::test]
+async fn fr_26_a_sidecar_is_not_stopped_for_being_idle_while_a_view_of_its_sprout_is_live() {
+    let world = World::new();
+    let spec = world.spec(&[]);
+    let sidecars = Sidecars::new(Arc::new(NoHost));
+    let mut events = sidecars.subscribe();
+    let first = call(&sidecars, &spec, "pid", json!({})).await.unwrap();
+    sidecars.set_views_live(&spec.key.sprout, true);
+
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(30 * 60)).await;
+    tokio::task::yield_now().await;
+    assert_eq!(sidecars.status(&spec.key), Some(Status::Running));
+
+    // The last view froze: the idle time counts from now, not from the last call.
+    sidecars.set_views_live(&spec.key.sprout, false);
+    tokio::task::yield_now().await;
+    tokio::time::advance(Duration::from_secs(4 * 60 + 59)).await;
+    tokio::task::yield_now().await;
+    assert_eq!(sidecars.status(&spec.key), Some(Status::Running), "not yet");
+    tokio::time::advance(Duration::from_secs(2)).await;
+    tokio::time::resume();
+    until(&mut events, |s| *s == Status::Sleeping).await;
+
+    let second = call(&sidecars, &spec, "pid", json!({})).await.unwrap();
+    assert_ne!(first, second, "a fresh process after the idle stop");
+    sidecars.stop_all().await;
+}
+
+#[tokio::test]
+async fn fr_26_a_sidecar_that_starts_again_says_why_the_last_process_ended() {
+    let world = World::new();
+    let spec = world.spec(&[]);
+    let sidecars = Sidecars::new(Arc::new(NoHost));
+    let mut events = sidecars.subscribe();
+    call(&sidecars, &spec, "pid", json!({})).await.unwrap();
+    let restarted = |events: &mut Receiver<Event>| {
+        while let Ok(event) = events.try_recv() {
+            if let Event::Restarted { after, .. } = event {
+                return Some(after);
+            }
+        }
+        None
+    };
+    assert_eq!(
+        restarted(&mut events),
+        None,
+        "the first start is no restart"
+    );
+
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(5 * 60 + 1)).await;
+    tokio::time::resume();
+    until(&mut events, |s| *s == Status::Sleeping).await;
+    call(&sidecars, &spec, "pid", json!({})).await.unwrap();
+    let mut seen = None;
+    for _ in 0..50 {
+        // Events that were skipped while waiting for the status are gone: look at what's left.
+        seen = seen.or(restarted(&mut events));
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(seen, Some(After::Idle));
     sidecars.stop_all().await;
 }
 

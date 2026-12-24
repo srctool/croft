@@ -9,10 +9,11 @@ use std::sync::{Mutex, MutexGuard};
 
 use croft_core::installer::InstallerError;
 use croft_core::lifecycle::{
-    Area, Instance, Kept, Lifecycle, LiveState, Was, Workbench, workbench,
+    Area, Instance, Kept, Lifecycle, LiveState, Surface, Was, Workbench, workbench,
 };
 use croft_core::paths::Paths;
 use croft_core::projects::{ProjectsError, StateScope, StateStore};
+use croft_core::sidecars::Sidecars;
 use croft_core::sprouts::Sprouts;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -27,14 +28,27 @@ const NO_PROJECT: &str = "_none";
 pub struct LifecycleState {
     paths: Paths,
     lifecycle: Mutex<Lifecycle>,
+    /// Told which sprouts have views loaded, so a sidecar isn't stopped for being idle while one
+    /// does (FR-26).
+    sidecars: Sidecars,
 }
 
 impl LifecycleState {
-    pub fn new(paths: Paths) -> Self {
+    pub fn new(paths: Paths, sidecars: Sidecars) -> Self {
         Self {
             paths,
             lifecycle: Mutex::new(Lifecycle::new()),
+            sidecars,
         }
+    }
+
+    /// Passes on whether any window still has a view of `sprout` loaded.
+    fn sync_sidecars(&self, sprout: &str) {
+        let live = self
+            .lifecycle
+            .lock()
+            .is_ok_and(|lifecycle| lifecycle.has_live(sprout));
+        self.sidecars.set_views_live(sprout, live);
     }
 
     fn lifecycle(&self) -> Result<MutexGuard<'_, Lifecycle>, CommandError> {
@@ -55,7 +69,12 @@ pub fn window_closed(app: &AppHandle, label: &str) {
     if let Some(state) = app.try_state::<LifecycleState>()
         && let Ok(mut lifecycle) = state.lifecycle()
     {
+        let sprouts = lifecycle.live_sprouts();
         lifecycle.close_window(label);
+        drop(lifecycle);
+        for sprout in sprouts {
+            state.sync_sidecars(&sprout);
+        }
     }
 }
 
@@ -66,6 +85,8 @@ pub fn forget(app: &AppHandle, sprout: &str) {
         && let Ok(mut lifecycle) = state.lifecycle()
     {
         lifecycle.forget(sprout);
+        drop(lifecycle);
+        state.sync_sidecars(sprout);
     }
 }
 
@@ -80,22 +101,37 @@ fn state_error(e: ProjectsError) -> CommandError {
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct InstanceDto {
     pub sprout: String,
+    /// `null` for the workbench, or a companion's id (ADR-52).
+    #[serde(default)]
+    pub companion: Option<String>,
     /// `null` for state that follows the field, or when no project is open.
     pub project: Option<String>,
 }
 
 impl InstanceDto {
+    fn surface(&self) -> Surface {
+        match &self.companion {
+            Some(id) => Surface::Companion(id.clone()),
+            None => Surface::Workbench,
+        }
+    }
+
     fn in_window(&self, window: &Window) -> Instance {
         Instance {
             window: window.label().to_string(),
             sprout: self.sprout.clone(),
             project: self.project.clone(),
+            surface: self.surface(),
         }
     }
 
     fn of(instance: Instance) -> Self {
         Self {
             sprout: instance.sprout,
+            companion: match instance.surface {
+                Surface::Workbench => None,
+                Surface::Companion(id) => Some(id),
+            },
             project: instance.project,
         }
     }
@@ -180,6 +216,7 @@ fn open(
             StateScope::Project => project.map(str::to_string),
             StateScope::Field | StateScope::Window => None,
         },
+        surface: Surface::Workbench,
     };
     let was = state
         .lifecycle()?
@@ -270,7 +307,9 @@ pub fn lifecycle_focus(
     {
         crate::assets_cmd::reconcile(&found.root);
     }
-    open(&state, &window, &field, project.as_deref(), &sprout)
+    let opening = open(&state, &window, &field, project.as_deref(), &sprout)?;
+    state.sync_sidecars(&sprout);
+    Ok(opening)
 }
 
 #[tauri::command]
@@ -327,17 +366,71 @@ pub fn lifecycle_save(
         code: "croft-host-lifecycle-state".into(),
         message: e.to_string(),
     })?;
-    let scope = state.workbench(&field, &instance.sprout)?.scope;
+    let surface = instance.surface();
+    // A companion follows the field, like a sprout whose state does.
+    let scope = if instance.companion.is_some() {
+        StateScope::Field
+    } else {
+        state.workbench(&field, &instance.sprout)?.scope
+    };
     state
         .store()
         .save_sprout(
             &field,
             state_key(scope, window.label(), instance.project.as_deref()),
-            &instance.sprout,
+            &surface.state_key(&instance.sprout),
             scope,
             value,
         )
         .map_err(state_error)
+}
+
+/// A companion is shown beside the focused sprout (FR-48): it is live now, and the other
+/// companions are hidden. Gives back what `saveState` returned last time, as JSON, if the
+/// companion was frozen or never shown in this field before.
+#[tauri::command]
+#[specta::specta]
+pub fn lifecycle_companion_show(
+    window: Window,
+    state: State<'_, LifecycleState>,
+    field: String,
+    sprout: String,
+    companion: String,
+) -> Result<Option<String>, CommandError> {
+    let bench = state.workbench(&field, &sprout)?;
+    let instance = Instance {
+        window: window.label().to_string(),
+        sprout: sprout.clone(),
+        project: None,
+        surface: Surface::Companion(companion),
+    };
+    let saved = state
+        .store()
+        .sprout(
+            &field,
+            NO_PROJECT,
+            &instance.surface.state_key(&sprout),
+            StateScope::Field,
+        )
+        .map_err(state_error)?
+        .map(|value| value.to_string());
+    state
+        .lifecycle()?
+        .focus(instance, bench.expected_mb, bench.keep_alive);
+    state.sync_sidecars(&sprout);
+    Ok(saved)
+}
+
+/// No companion is shown (collapsed, or none beside the focused sprout): the one that was is
+/// hidden, and may be frozen like any hidden view.
+#[tauri::command]
+#[specta::specta]
+pub fn lifecycle_companion_hide(
+    window: Window,
+    state: State<'_, LifecycleState>,
+) -> Result<(), CommandError> {
+    state.lifecycle()?.blur_companions(window.label());
+    Ok(())
 }
 
 /// The views were saved and unloaded.
@@ -349,6 +442,7 @@ pub fn lifecycle_frozen(
     instance: InstanceDto,
 ) -> Result<(), CommandError> {
     state.lifecycle()?.freeze(&instance.in_window(&window));
+    state.sync_sidecars(&instance.sprout);
     Ok(())
 }
 
@@ -379,6 +473,7 @@ pub fn lifecycle_close(
     instance: InstanceDto,
 ) -> Result<(), CommandError> {
     state.lifecycle()?.close(&instance.in_window(&window));
+    state.sync_sidecars(&instance.sprout);
     Ok(())
 }
 
