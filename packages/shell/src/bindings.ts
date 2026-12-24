@@ -550,6 +550,8 @@ export type InstanceDto = InstanceDto_Serialize | InstanceDto_Deserialize;
 /**  One sprout's views in the calling window. */
 export type InstanceDto_Deserialize = {
 	sprout: string,
+	/**  `null` for the workbench, or a companion's id (ADR-52). */
+	companion?: string | null,
 	/**  `null` for state that follows the field, or when no project is open. */
 	project?: string | null,
 };
@@ -557,6 +559,8 @@ export type InstanceDto_Deserialize = {
 /**  One sprout's views in the calling window. */
 export type InstanceDto_Serialize = {
 	sprout: string,
+	/**  `null` for the workbench, or a companion's id (ADR-52). */
+	companion: string | null,
 	/**  `null` for state that follows the field, or when no project is open. */
 	project: string | null,
 };
