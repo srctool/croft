@@ -306,4 +306,11 @@ pub fn window_closed(app: &AppHandle, label: &str) {
     {
         w.windows.close(label);
     }
+    // A window other than the first is gone for good: what its window-scoped sprouts saved for it
+    // goes too (ADR-62). `main` keeps its state: it is the window that comes back at launch.
+    if label != "main"
+        && let Some(state) = app.try_state::<AppState>()
+    {
+        let _ = croft_core::projects::StateStore::new(state.paths.clone()).forget_window(label);
+    }
 }
