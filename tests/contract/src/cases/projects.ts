@@ -62,12 +62,19 @@ export const projects: Case[] = [
   },
   {
     name: "FR-26 projects.worktrees answers a list, and only for a project that is open",
+    permissions: ["fs.read"],
     async run({ call, fails, project }) {
       // Which worktrees a repository has depends on the folder, so the contract pins the shape.
       const reply = (await call("projects.worktrees", {})) as { worktrees: unknown[] };
       if (!Array.isArray(reply.worktrees)) throw new Error("worktrees is a list");
       await call("projects.worktrees", { projectId: project.id });
       await fails("projects.worktrees", { projectId: "no-such-project" }, -32002);
+    },
+  },
+  {
+    name: "FR-26 projects.worktrees without fs.read is denied",
+    async run({ fails }) {
+      await fails("projects.worktrees", {}, -32000);
     },
   },
   {

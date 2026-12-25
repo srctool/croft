@@ -29,6 +29,7 @@ const METHOD_PERMISSION: Record<string, Permission> = {
   "fs.unwatch": "fs.read",
   "fs.streamUrl": "fs.read",
   "fs.imageUrl": "fs.read",
+  "projects.worktrees": "fs.read",
   "fs.reveal": "fs.read",
   "fs.localPath": "fs.direct",
   "clipboard.write": "clipboard.write",
