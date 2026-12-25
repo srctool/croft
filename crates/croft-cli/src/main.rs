@@ -26,7 +26,6 @@ fn main() -> ExitCode {
 }
 
 /// `--field <id>` and `--agent <name>`, or `CROFT_FIELD` and `CROFT_AGENT`.
-#[cfg(unix)]
 fn option(args: &[String], name: &str, env: &str) -> Option<String> {
     args.windows(2)
         .find(|pair| pair[0] == name)
@@ -35,13 +34,66 @@ fn option(args: &[String], name: &str, env: &str) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
+/// What `croft mcp` talks to: the host's agent socket (a Unix socket, or a Windows named pipe),
+/// as a reader and a writer, and what to do when the agent has said everything.
+struct Connection {
+    read: Box<dyn std::io::Read + Send>,
+    write: Box<dyn std::io::Write + Send>,
+    /// Tells the host nothing more is coming (a half-close), or leaves.
+    finish: Box<dyn FnOnce() + Send>,
+}
+
 #[cfg(unix)]
-fn mcp(args: Vec<String>) -> ExitCode {
-    use std::io::{BufRead, BufReader, Write};
+fn connect(paths: &croft_core::paths::Paths) -> std::io::Result<Connection> {
     use std::os::unix::net::UnixStream;
 
+    let stream = UnixStream::connect(croft_core::mcp::socket_path(paths))?;
+    let write = stream.try_clone()?;
+    let closer = stream.try_clone()?;
+    Ok(Connection {
+        read: Box::new(stream),
+        write: Box::new(write),
+        finish: Box::new(move || {
+            let _ = closer.shutdown(std::net::Shutdown::Write);
+        }),
+    })
+}
+
+/// The pipe is a file to the standard library. While the host is between two instances of the
+/// pipe the open says "all pipe instances are busy" (231); it is tried again for a moment.
+#[cfg(windows)]
+fn connect(paths: &croft_core::paths::Paths) -> std::io::Result<Connection> {
+    const PIPE_BUSY: i32 = 231;
+    let name = croft_core::mcp::pipe_name(paths);
+    let mut tries = 0;
+    let pipe = loop {
+        match std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&name)
+        {
+            Ok(pipe) => break pipe,
+            Err(e) if e.raw_os_error() == Some(PIPE_BUSY) && tries < 50 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            Err(e) => return Err(e),
+        }
+    };
+    let write = pipe.try_clone()?;
+    Ok(Connection {
+        read: Box::new(pipe),
+        write: Box::new(write),
+        // A pipe has no half-close: the agent is gone, so is the shim.
+        finish: Box::new(|| std::process::exit(0)),
+    })
+}
+
+fn mcp(args: Vec<String>) -> ExitCode {
+    use std::io::{BufRead, BufReader, Write};
+
     use croft_core::api::{Keychain, Vault};
-    use croft_core::mcp::{TOKEN_ACCOUNT, socket_path};
+    use croft_core::mcp::TOKEN_ACCOUNT;
     use croft_core::paths::Paths;
 
     let fail = |message: &str| {
@@ -55,7 +107,12 @@ fn mcp(args: Vec<String>) -> ExitCode {
     let Ok(Some(token)) = Keychain.get(TOKEN_ACCOUNT) else {
         return fail("Croft hasn't made its token yet. Open Croft once, then try again.");
     };
-    let Ok(stream) = UnixStream::connect(socket_path(&paths)) else {
+    let Ok(Connection {
+        read,
+        mut write,
+        finish,
+    }) = connect(&paths)
+    else {
         return fail("Croft isn't running. Open Croft, then try again.");
     };
     let hello = serde_json::json!({ "hello": {
@@ -63,11 +120,8 @@ fn mcp(args: Vec<String>) -> ExitCode {
         "agent": option(&args, "--agent", "CROFT_AGENT"),
         "field": option(&args, "--field", "CROFT_FIELD"),
     } });
-    let Ok(mut write) = stream.try_clone() else {
-        return fail("couldn't use the socket.");
-    };
-    let mut read = BufReader::new(stream);
-    if writeln!(write, "{hello}").is_err() {
+    let mut read = BufReader::new(read);
+    if writeln!(write, "{hello}").is_err() || write.flush().is_err() {
         return fail("Croft closed the connection.");
     }
     let mut answer = String::new();
@@ -81,11 +135,11 @@ fn mcp(args: Vec<String>) -> ExitCode {
     // Agent to Croft on a thread, Croft to the agent here; either side closing ends both.
     let upstream = std::thread::spawn(move || {
         for line in std::io::stdin().lock().lines().map_while(Result::ok) {
-            if writeln!(write, "{line}").is_err() {
+            if writeln!(write, "{line}").is_err() || write.flush().is_err() {
                 break;
             }
         }
-        let _ = write.shutdown(std::net::Shutdown::Write);
+        finish();
     });
     let mut out = std::io::stdout().lock();
     for line in read.lines().map_while(Result::ok) {
@@ -97,19 +151,71 @@ fn mcp(args: Vec<String>) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-#[cfg(not(unix))]
-fn mcp(_args: Vec<String>) -> ExitCode {
-    eprintln!("croft mcp: Windows needs the named pipe, which isn't built yet.");
-    ExitCode::FAILURE
+/// Listens for agents: a Unix socket private to the user, or a Windows named pipe. `Err` is what
+/// `croft serve` tells the user.
+struct Listening {
+    serving: tokio::task::JoinHandle<()>,
+    /// Removes what was made (the socket file) when `croft serve` stops.
+    cleanup: Box<dyn FnOnce()>,
+}
+
+#[cfg(unix)]
+async fn listen<H: croft_core::mcp::Host>(
+    server: std::sync::Arc<croft_core::mcp::Server<H>>,
+    paths: &croft_core::paths::Paths,
+    token: String,
+) -> Result<Listening, &'static str> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let socket = croft_core::mcp::socket_path(paths);
+    // A running Croft owns the socket; a socket left by a crash only refuses the bind.
+    if tokio::net::UnixStream::connect(&socket).await.is_ok() {
+        return Err("Croft is already running here.");
+    }
+    let bound = (|| -> std::io::Result<tokio::net::UnixListener> {
+        if let Some(dir) = socket.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let _ = std::fs::remove_file(&socket);
+        let listener = tokio::net::UnixListener::bind(&socket)?;
+        // Only this user may connect, whatever the token says.
+        std::fs::set_permissions(&socket, std::fs::Permissions::from_mode(0o600))?;
+        Ok(listener)
+    })();
+    let Ok(listener) = bound else {
+        return Err("couldn't make the agent socket.");
+    };
+    Ok(Listening {
+        serving: tokio::spawn(server.serve(listener, token)),
+        cleanup: Box::new(move || {
+            let _ = std::fs::remove_file(&socket);
+        }),
+    })
+}
+
+/// The first instance of a pipe can only be made once, so it doubles as the "already running"
+/// check.
+#[cfg(windows)]
+async fn listen<H: croft_core::mcp::Host>(
+    server: std::sync::Arc<croft_core::mcp::Server<H>>,
+    paths: &croft_core::paths::Paths,
+    token: String,
+) -> Result<Listening, &'static str> {
+    let name = croft_core::mcp::pipe_name(paths);
+    let Ok(first) = croft_core::mcp::bind_pipe(&name) else {
+        return Err("Croft is already running here, or the agent pipe couldn't be made.");
+    };
+    Ok(Listening {
+        serving: tokio::spawn(server.serve_pipe(first, name, token)),
+        cleanup: Box::new(|| {}),
+    })
 }
 
 /// `croft serve --headless [--field <id>]`: Croft without a window (H1, srctool/croft#221). It
 /// loads the dev folders registered in `dev-sprouts.toml`, runs their sidecars when called, makes
 /// a saved sprout's code run again, and serves the agent socket (the one `croft mcp` connects to)
 /// with the per-user token, until Ctrl-C.
-#[cfg(unix)]
 fn serve(args: Vec<String>) -> ExitCode {
-    use std::os::unix::fs::PermissionsExt;
     use std::time::Duration;
 
     use croft_core::api::Keychain;
@@ -144,25 +250,12 @@ fn serve(args: Vec<String>) -> ExitCode {
         return fail("couldn't start the runtime.");
     };
     runtime.block_on(async {
-        let socket = mcp::socket_path(&paths);
-        // A running Croft owns the socket; a socket left by a crash only refuses the bind.
-        if tokio::net::UnixStream::connect(&socket).await.is_ok() {
-            return fail("Croft is already running here.");
-        }
-        let bound = (|| -> std::io::Result<tokio::net::UnixListener> {
-            if let Some(dir) = socket.parent() {
-                std::fs::create_dir_all(dir)?;
-            }
-            let _ = std::fs::remove_file(&socket);
-            let listener = tokio::net::UnixListener::bind(&socket)?;
-            // Only this user may connect, whatever the token says.
-            std::fs::set_permissions(&socket, std::fs::Permissions::from_mode(0o600))?;
-            Ok(listener)
-        })();
-        let Ok(listener) = bound else {
-            return fail("couldn't make the agent socket.");
-        };
         let headless = Headless::new(paths.clone(), &field, Duration::from_millis(300));
+        let server = Server::new(paths.clone(), headless.agents());
+        let listening = match listen(server, &paths, token).await {
+            Ok(listening) => listening,
+            Err(message) => return fail(message),
+        };
         let sprouts = headless.dev_sprouts().unwrap_or_default();
         eprintln!(
             "croft serve: headless in field {field}; {} dev sprout(s): {}",
@@ -178,18 +271,10 @@ fn serve(args: Vec<String>) -> ExitCode {
                 );
             }
         });
-        let server = Server::new(paths, headless.agents());
-        let serving = tokio::spawn(server.serve(listener, token));
         let _ = tokio::signal::ctrl_c().await;
-        serving.abort();
+        listening.serving.abort();
         headless.stop().await;
-        let _ = std::fs::remove_file(&socket);
+        (listening.cleanup)();
         ExitCode::SUCCESS
     })
-}
-
-#[cfg(not(unix))]
-fn serve(_args: Vec<String>) -> ExitCode {
-    eprintln!("croft serve: Windows needs the named pipe, which isn't built yet.");
-    ExitCode::FAILURE
 }

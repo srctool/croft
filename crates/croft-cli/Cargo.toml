@@ -20,3 +20,6 @@ tokio = { workspace = true, features = ["rt-multi-thread", "net", "signal"] }
 [[bin]]
 name = "croft"
 path = "src/main.rs"
+
+[dev-dependencies]
+tempfile.workspace = true
