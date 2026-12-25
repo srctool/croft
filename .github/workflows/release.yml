@@ -10,6 +10,11 @@ name: release
 # (as in dev-build.yml) because there is no Developer ID: if one exists later, set the repository
 # variable CROFT_MACOS_SIGNING to "true" and add the secrets named in the "macOS app, signed and
 # notarized" step.
+#
+# Windows and Linux installers are built here too, from the same tag (srctool/croft CD): on
+# windows-latest an NSIS setup (.exe) and an .msi; on ubuntu-latest an AppImage and a .deb. They
+# are unsigned until certificates exist (L9-2): Windows SmartScreen will warn. The `sprout`
+# command-line tool is attached for each OS as an archive (.zip on Windows, .tar.gz elsewhere).
 
 on:
   push:
@@ -150,16 +155,129 @@ jobs:
           ditto -c -k --keepParent "$app" "release/Croft-$version-macos-universal.app.zip"
           ls -l release
 
+      # The `sprout` tool, both processors in one executable.
+      - name: sprout command, universal
+        run: |
+          version="${VERSION#v}"
+          cargo build --release --locked -p sprout-cli --target aarch64-apple-darwin
+          cargo build --release --locked -p sprout-cli --target x86_64-apple-darwin
+          mkdir -p cli
+          lipo -create -output cli/sprout \
+            target/aarch64-apple-darwin/release/sprout target/x86_64-apple-darwin/release/sprout
+          tar czf "release/sprout-$version-macos-universal.tar.gz" -C cli sprout
+          ls -l release
+
       - uses: actions/upload-artifact@v4
         with:
           name: release-macos
           path: release/*
           if-no-files-found: error
 
-  # One release from both jobs, only for a tag.
+  # The Windows installers: an NSIS setup (.exe, one click, per user) and an .msi (for managed
+  # installs). Unsigned until a certificate exists. Runs on a dry run too.
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Windows app, unsigned
+        run: |
+          version="${VERSION#v}"
+          pnpm tauri build --bundles nsis,msi --config "{\"version\":\"$version\"}"
+
+      - name: The installers are what the release says they are
+        run: |
+          version="${VERSION#v}"
+          bundle=target/release/bundle
+          setup=$(ls "$bundle"/nsis/*-setup.exe)
+          msi=$(ls "$bundle"/msi/*.msi)
+          # Tauri puts the version in the file name.
+          case "$setup" in *"$version"*) ;; *) echo "the setup isn't $version: $setup"; exit 1 ;; esac
+          case "$msi" in *"$version"*) ;; *) echo "the msi isn't $version: $msi"; exit 1 ;; esac
+          mkdir release
+          cp "$setup" "release/Croft-$version-windows-x64-setup.exe"
+          cp "$msi" "release/Croft-$version-windows-x64.msi"
+
+      - name: sprout command
+        run: |
+          version="${VERSION#v}"
+          cargo build --release --locked -p sprout-cli
+          mkdir cli
+          cp target/release/sprout.exe cli/
+          (cd cli && 7z a -tzip "../release/sprout-$version-windows-x64.zip" sprout.exe)
+          ls -l release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: release/*
+          if-no-files-found: error
+
+  # The Linux installers: an AppImage (runs anywhere with FUSE) and a .deb (Debian, Ubuntu).
+  # Runs on a dry run too.
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux system packages for Tauri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Linux app
+        run: |
+          version="${VERSION#v}"
+          pnpm tauri build --bundles appimage,deb --config "{\"version\":\"$version\"}"
+
+      - name: The installers are what the release says they are
+        run: |
+          version="${VERSION#v}"
+          bundle=target/release/bundle
+          appimage=$(ls "$bundle"/appimage/*.AppImage)
+          deb=$(ls "$bundle"/deb/*.deb)
+          case "$appimage" in *"$version"*) ;; *) echo "the AppImage isn't $version: $appimage"; exit 1 ;; esac
+          case "$deb" in *"$version"*) ;; *) echo "the deb isn't $version: $deb"; exit 1 ;; esac
+          [ "$(dpkg-deb -f "$deb" Version)" = "$version" ] || { echo "the deb says $(dpkg-deb -f "$deb" Version), the release is $version"; exit 1; }
+          mkdir release
+          cp "$appimage" "release/Croft-$version-linux-x64.AppImage"
+          cp "$deb" "release/Croft-$version-linux-x64.deb"
+
+      - name: sprout command
+        run: |
+          version="${VERSION#v}"
+          cargo build --release --locked -p sprout-cli
+          tar czf "release/sprout-$version-linux-x64.tar.gz" -C target/release sprout
+          ls -l release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: release/*
+          if-no-files-found: error
+
+  # One release from every job, only for a tag.
   publish:
     if: github.event_name == 'push'
-    needs: [release, macos]
+    needs: [release, macos, windows, linux]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -174,5 +292,14 @@ jobs:
         run: |
           version="${VERSION#v}"
           awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' crates/croft-protocol/CHANGELOG.md > notes.md
+          {
+            echo
+            echo "## Downloads"
+            echo
+            echo "- macOS: \`Croft-$version-macos-universal.app.zip\` and the \`.dmg\` (Apple silicon and Intel; ad-hoc signed)"
+            echo "- Windows: \`Croft-$version-windows-x64-setup.exe\` or \`.msi\` (unsigned: SmartScreen warns)"
+            echo "- Linux: \`Croft-$version-linux-x64.AppImage\` or \`.deb\`"
+            echo "- The \`sprout\` tool: \`sprout-$version-<os>\` archives for macOS, Windows and Linux"
+          } >> notes.md
           ls -l release
           gh release create "$VERSION" release/* --title "Plugin API v$version" --notes-file notes.md
