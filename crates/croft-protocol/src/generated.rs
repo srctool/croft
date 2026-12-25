@@ -2788,6 +2788,92 @@ pub struct ProjectsSelectionResult {
 pub struct ProjectsSetSelectionParams {
     pub selection: Selection,
 }
+///`ProjectsWorktree`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ProjectsWorktree {
+    ///The branch it has checked out; absent when the head is detached.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub branch: ::std::option::Option<::std::string::String>,
+    ///True for the worktree the project is.
+    pub current: bool,
+    ///The commit at its head; absent on a branch with no commit yet.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub head: ::std::option::Option<::std::string::String>,
+    ///A file:// address of the worktree's folder on this device, the form projects.open takes.
+    pub uri: ProjectsWorktreeUri,
+}
+///A file:// address of the worktree's folder on this device, the form projects.open takes.
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct ProjectsWorktreeUri(::std::string::String);
+impl ::std::ops::Deref for ProjectsWorktreeUri {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<ProjectsWorktreeUri> for ::std::string::String {
+    fn from(value: ProjectsWorktreeUri) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for ProjectsWorktreeUri {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for ProjectsWorktreeUri {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ProjectsWorktreeUri {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for ProjectsWorktreeUri {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///`ProjectsWorktreesParams`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectsWorktreesParams {
+    ///The project to ask about; the active project when left out.
+    #[serde(
+        rename = "projectId",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub project_id: ::std::option::Option<ProjectId>,
+}
+///`ProjectsWorktreesResult`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ProjectsWorktreesResult {
+    ///The worktrees of the repository the project is in, the main one first. Empty when the project isn't in a git repository. Read by the host: a sprout gets folders, branches and commits, never the repository's own directory. Needs the same permission as reading the project's files (fs read).
+    pub worktrees: ::std::vec::Vec<ProjectsWorktree>,
+}
 ///`ProtocolCancelParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct ProtocolCancelParams {
@@ -5444,6 +5530,13 @@ pub const METHODS: &[MethodInfo] = &[
         direction: Direction::SproutToHost,
         params: Some("ProjectsSetSelectionParams"),
         result: Some("Null"),
+    },
+    MethodInfo {
+        name: "projects.worktrees",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("ProjectsWorktreesParams"),
+        result: Some("ProjectsWorktreesResult"),
     },
     MethodInfo {
         name: "providers.available",

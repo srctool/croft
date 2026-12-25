@@ -482,6 +482,7 @@ const SERVED: &[&str] = &[
     "projects.setSelection",
     "projects.addKind",
     "projects.open",
+    "projects.worktrees",
     "companions.show",
     "companions.hide",
     "events.subscribe",
