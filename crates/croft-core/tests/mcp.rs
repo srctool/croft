@@ -483,3 +483,98 @@ mod over_a_socket {
         assert_eq!(world.seen.lock().unwrap().calls[0].0, devices);
     }
 }
+
+#[cfg(windows)]
+mod over_a_pipe {
+    use std::time::Duration;
+
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+    use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeClient};
+
+    use super::*;
+    use croft_core::mcp::{bind_pipe, pipe_name};
+
+    /// The error Windows gives while the server is between two instances of the pipe.
+    const PIPE_BUSY: i32 = 231;
+
+    async fn connect(name: &str) -> BufReader<NamedPipeClient> {
+        for _ in 0..50 {
+            match ClientOptions::new().open(name) {
+                Ok(client) => return BufReader::new(client),
+                Err(e) if e.raw_os_error() == Some(PIPE_BUSY) => {
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+                Err(e) => panic!("couldn't open the pipe: {e}"),
+            }
+        }
+        panic!("the pipe stayed busy");
+    }
+
+    async fn send(stream: &mut BufReader<NamedPipeClient>, line: Value) -> Value {
+        stream
+            .get_mut()
+            .write_all(format!("{line}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut reply = String::new();
+        stream.read_line(&mut reply).await.unwrap();
+        serde_json::from_str(&reply).unwrap_or(Value::Null)
+    }
+
+    #[tokio::test]
+    async fn fr_45_the_pipe_name_is_the_same_for_a_data_folder_and_differs_between_two() {
+        let (a, b) = (World::new(), World::new());
+        assert_eq!(pipe_name(&a.paths), pipe_name(&a.paths));
+        assert_ne!(pipe_name(&a.paths), pipe_name(&b.paths));
+        assert!(pipe_name(&a.paths).starts_with(r"\\.\pipe\croft-mcp-"));
+    }
+
+    #[tokio::test]
+    async fn fr_45_a_second_croft_cannot_take_the_same_pipe() {
+        let world = World::new();
+        let name = pipe_name(&world.paths);
+        let _first = bind_pipe(&name).unwrap();
+        assert!(bind_pipe(&name).is_err());
+    }
+
+    #[tokio::test]
+    async fn fr_45_an_agent_lists_and_calls_a_sprouts_tool_over_the_pipe() {
+        let world = World::new();
+        let devices = world.devices();
+        world.allow("claude-code");
+        let name = pipe_name(&world.paths);
+        let first = bind_pipe(&name).unwrap();
+        let server = world.server(true);
+        tokio::spawn(server.serve_pipe(first, name.clone(), "secret-token".into()));
+
+        // A wrong token is refused before anything is answered.
+        let mut bad = connect(&name).await;
+        let refused = send(
+            &mut bad,
+            json!({ "hello": { "token": "nope", "agent": "claude-code" } }),
+        )
+        .await;
+        assert_eq!(refused["hello"], "refused");
+
+        let mut agent = connect(&name).await;
+        let hello = send(
+            &mut agent,
+            json!({ "hello": { "token": "secret-token", "agent": "claude-code" } }),
+        )
+        .await;
+        assert_eq!(hello["hello"], "ok");
+        let list = send(
+            &mut agent,
+            json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" }),
+        )
+        .await;
+        assert_eq!(names(&list)[0], "devices_screenshot");
+        let called = send(
+            &mut agent,
+            json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": { "name": "devices_screenshot" } }),
+        )
+        .await;
+        assert_eq!(called["result"]["isError"], false);
+        assert_eq!(world.seen.lock().unwrap().calls[0].0, devices);
+    }
+}
