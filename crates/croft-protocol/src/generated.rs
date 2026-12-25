@@ -3934,6 +3934,69 @@ impl<'de> ::serde::Deserialize<'de> for SwitchersSetItemsParamsSwitcherId {
             })
     }
 }
+///`TerminalCommand`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct TerminalCommand {
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub args: ::std::vec::Vec<::std::string::String>,
+    pub program: TerminalCommandProgram,
+}
+///`TerminalCommandProgram`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct TerminalCommandProgram(::std::string::String);
+impl ::std::ops::Deref for TerminalCommandProgram {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<TerminalCommandProgram> for ::std::string::String {
+    fn from(value: TerminalCommandProgram) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for TerminalCommandProgram {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for TerminalCommandProgram {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for TerminalCommandProgram {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for TerminalCommandProgram {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
 ///`TerminalDataParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct TerminalDataParams {
@@ -4013,9 +4076,16 @@ impl<'de> ::serde::Deserialize<'de> for TerminalIdParamsTerminalId {
 ///`TerminalOpenParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct TerminalOpenParams {
+    ///A program to run in the terminal in place of a shell; the terminal ends with it and terminal.exit carries its exit code. Allowed as process.spawn allows it: a program on the search path must be named in the sprout's process permission, a path is only a program in the sprout's own storage (process = ["storage"]).
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub command: ::std::option::Option<TerminalCommand>,
     pub cwd: Uri,
+    ///Variables added to the terminal's environment. Names that start with CROFT_ (any case) are refused with -32602.
+    #[serde(default, skip_serializing_if = "::std::collections::HashMap::is_empty")]
+    pub env: ::std::collections::HashMap<::std::string::String, ::std::string::String>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub name: ::std::option::Option<::std::string::String>,
+    ///The shell to start. Ignored when command is given.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub shell: ::std::option::Option<::std::string::String>,
 }

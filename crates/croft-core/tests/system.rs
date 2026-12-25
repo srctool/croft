@@ -825,6 +825,123 @@ fn fr_40_storage_needs_its_declaration_and_a_trusted_project() {
     assert_eq!(run(&storage), Err(-32000));
 }
 
+/// What a terminal that ends by itself printed, and its exit code.
+#[cfg(unix)]
+fn terminal_run(world: &World, id: &str, params: Value) -> (String, i64) {
+    let opened = world.call(id, "terminal.open", params).unwrap();
+    let tid = opened["terminalId"].as_str().unwrap().to_owned();
+    // Output comes before the exit, so reading until the exit has all of it.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut text = String::new();
+    let mut notices = world.notices.lock().unwrap();
+    while Instant::now() < deadline {
+        match notices.try_recv() {
+            Ok(Notice::Deliver {
+                method: "terminal.data",
+                params,
+                ..
+            }) if params["terminalId"] == tid => text.push_str(params["data"].as_str().unwrap()),
+            Ok(Notice::Deliver {
+                method: "terminal.exit",
+                params,
+                ..
+            }) if params["terminalId"] == tid => {
+                return (text, params["code"].as_i64().unwrap());
+            }
+            Ok(_) => {}
+            Err(_) => std::thread::sleep(Duration::from_millis(20)),
+        }
+    }
+    panic!("the terminal didn't end: {text}");
+}
+
+#[cfg(unix)]
+#[test]
+fn fr_40_a_terminal_command_runs_by_itself_with_its_env_and_reports_its_exit_code() {
+    let world = World::new();
+    let id = world.sprout(
+        "term",
+        r#"permissions = { terminal = true, process = ["sh"] }"#,
+    );
+    let (text, code) = terminal_run(
+        &world,
+        &id,
+        json!({
+            "cwd": "croft://local/p1/sub",
+            "command": { "program": "sh", "args": ["-c", "pwd; echo v=$GREETING; exit 7"] },
+            "env": { "GREETING": "hello" }
+        }),
+    );
+    assert!(text.contains("/project/sub"), "{text}");
+    assert!(text.contains("v=hello"), "{text}");
+    assert_eq!(code, 7);
+}
+
+#[cfg(unix)]
+#[test]
+fn fr_40_a_terminal_command_is_checked_as_process_spawn_is() {
+    let world = World::new();
+    let open = |id: &str, command: Value| {
+        world.call(
+            id,
+            "terminal.open",
+            json!({ "cwd": "croft://local/p1/", "command": command }),
+        )
+    };
+    // The terminal permission alone doesn't name a program.
+    let bare = world.sprout("bare", "permissions = { terminal = true }");
+    assert_eq!(open(&bare, json!({ "program": "sh" })), Err(-32000));
+    // A program that isn't the one named.
+    let other = world.sprout(
+        "other",
+        r#"permissions = { terminal = true, process = ["git"] }"#,
+    );
+    assert_eq!(open(&other, json!({ "program": "sh" })), Err(-32000));
+    // A path is a program in the sprout's own storage, which needs its declaration.
+    assert_eq!(open(&other, json!({ "program": "bin/tool" })), Err(-32000));
+    // Not a program command at all.
+    let term = world.sprout(
+        "term",
+        r#"permissions = { terminal = true, process = ["sh"] }"#,
+    );
+    assert_eq!(open(&term, json!({})), Err(-32602));
+    assert_eq!(
+        open(&term, json!({ "program": "sh", "args": [1] })),
+        Err(-32602)
+    );
+    assert_eq!(
+        open(&term, json!({ "program": "no-such-program-here" })),
+        Err(-32000)
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn fr_40_a_terminal_refuses_env_names_that_are_crofts_own() {
+    let world = World::new();
+    let id = world.sprout(
+        "term",
+        r#"permissions = { terminal = true, process = ["sh"] }"#,
+    );
+    for env in [
+        json!({ "CROFT_TOKEN": "x" }),
+        json!({ "croft_field": "x" }),
+        json!({ "OK": 1 }),
+        json!({ "A=B": "x" }),
+        json!("not a map"),
+    ] {
+        assert_eq!(
+            world.call(
+                &id,
+                "terminal.open",
+                json!({ "cwd": "croft://local/p1/", "shell": "sh", "env": env }),
+            ),
+            Err(-32602),
+            "{env}"
+        );
+    }
+}
+
 /// Opens nothing for real: it records the folders it was asked for.
 #[derive(Default)]
 struct Opens(std::sync::Mutex<Vec<std::path::PathBuf>>);
