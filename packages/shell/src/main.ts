@@ -513,7 +513,7 @@ export class CroftApp extends LitElement {
         this.stage?.sidecarChanged(status);
         void this.loadSidecarItems();
       },
-      ({ field, sprout, topic, payload }) => this.stage?.deliver(field, sprout, topic, payload),
+      ({ field, sprout, topic, payload }) => this.deliver(field, sprout, topic, payload),
     );
     // A window that opens late still shows a helper that is already down.
     for (const status of await this.sidecars.state()) this.stage?.sidecarChanged(status);
@@ -649,6 +649,12 @@ export class CroftApp extends LitElement {
     }
   }
 
+  /** What a sprout published goes to its workbench views and to its companions. */
+  private deliver(field: string, sprout: string, topic: string, payload: unknown): void {
+    this.stage?.deliver(field, sprout, topic, payload);
+    this.companionArea?.deliver(field, sprout, topic, payload);
+  }
+
   /** What the plugin API tells sprouts, and the jobs it runs, which the status bar shows. */
   private async watchApi(): Promise<void> {
     const showJobs = async (): Promise<void> => {
@@ -667,10 +673,12 @@ export class CroftApp extends LitElement {
           // The publisher's own views were told when it published.
           if (from === sprout) return;
           const { topic, payload } = params as { topic: string; payload: unknown };
-          this.stage?.deliver(field, sprout, topic, payload);
+          this.deliver(field, sprout, topic, payload);
         } else {
           if (method === "settings.changed") this.settingsTick++;
           this.stage?.notify(field, sprout, method, params);
+          // A companion's frame is the companion area's, not the stage's (#249).
+          this.companionArea?.notify(field, sprout, method, params);
         }
       },
       () => void showJobs().catch(() => {}),

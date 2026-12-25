@@ -15,6 +15,7 @@ import { type Companion, type CompanionChange, WIDTH } from "../companions.ts";
 import type { BridgedMessage, FrameTarget } from "../frames/bridge.ts";
 import { FrameHost } from "../frames/host.ts";
 import type { CompanionSurface, Controller, Saved } from "../lifecycle/controller.ts";
+import { Hearers } from "./hearers.ts";
 
 /** The plugin API the shell speaks (`croft-protocol`). */
 const API_VERSION = "0.8.1";
@@ -150,6 +151,8 @@ export class CroftCompanionArea extends LitElement implements CompanionSurface {
   @property({ attribute: false }) lifecycle: CompanionLifecycle | null = null;
 
   private readonly mounted = new Map<string, Mounted>();
+  /** The topics each companion frame listens to (`events.subscribe`). */
+  private readonly hearers = new Hearers<FrameTarget>();
   /** The companion the lifecycle was last told is shown, or `null` for none. */
   private reported: string | null = null;
   /** Companions whose frame is being made, while their saved state is read. */
@@ -169,11 +172,38 @@ export class CroftCompanionArea extends LitElement implements CompanionSurface {
     const mounted = [...this.mounted.values()].find((m) => m.target === frame);
     if (!mounted) throw { code: METHOD_NOT_FOUND, message: "Not available yet" };
     const { method, params } = message as { method: string; params?: unknown };
+    const topic = (params as { topic?: unknown } | undefined)?.topic;
+    if (typeof topic === "string") {
+      if (method === "events.subscribe") this.hearers.subscribe(frame, topic);
+      else if (method === "events.unsubscribe") this.hearers.unsubscribe(frame, topic);
+    }
     return this.calls(
       { field: this.field, project: this.project, sprout: sproutId },
       method,
       params,
     );
+  }
+
+  /** What a sprout published (a sidecar, another sprout, the host) goes to its companions that listen. */
+  deliver(field: string, sprout: string, topic: string, payload: unknown): void {
+    if (field !== this.field) return;
+    const ofSprout = [...this.mounted.values()].filter((m) => m.companion.sprout === sprout);
+    for (const target of this.hearers.listening(
+      ofSprout.map((m) => m.target),
+      topic,
+    )) {
+      target.post({ jsonrpc: "2.0", method: "events.event", params: { topic, payload } });
+    }
+  }
+
+  /** A notification of the plugin API (`terminal.data`, `settings.changed`) goes to the sprout's companions. */
+  notify(field: string, sprout: string, method: string, params: unknown): void {
+    if (field !== this.field) return;
+    for (const mounted of this.mounted.values()) {
+      if (mounted.companion.sprout === sprout) {
+        mounted.target.post({ jsonrpc: "2.0", method, params });
+      }
+    }
   }
 
   /** Tells the views the field's look changed. */
@@ -275,6 +305,7 @@ export class CroftCompanionArea extends LitElement implements CompanionSurface {
     const mounted = this.mounted.get(key);
     if (!mounted) return;
     this.frameHost.bridge.remove(mounted.frame.contentWindow);
+    this.hearers.drop(mounted.target);
     mounted.box.remove();
     this.mounted.delete(key);
   }
