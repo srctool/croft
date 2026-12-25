@@ -842,8 +842,11 @@ impl ProjectOpener for Opens {
     }
 }
 
+/// The address of a folder: `file:///tmp/x`, and `file:///C:/x` on Windows.
 fn file_uri(path: &std::path::Path) -> String {
-    format!("file://{}", path.display())
+    let text = path.display().to_string().replace('\\', "/");
+    let slash = if text.starts_with('/') { "" } else { "/" };
+    format!("file://{slash}{text}")
 }
 
 #[test]
