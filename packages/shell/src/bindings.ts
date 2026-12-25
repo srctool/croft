@@ -225,6 +225,7 @@ export const events = {
 	menuAction: makeEvent<MenuAction, MenuAction>("menu-action"),
 	notificationsChanged: makeEvent<NotificationsChanged_Serialize, NotificationsChanged_Deserialize>("notifications-changed"),
 	permissionAsked: makeEvent<PermissionAsked_Serialize, PermissionAsked_Deserialize>("permission-asked"),
+	projectsChanged: makeEvent<ProjectsChanged, ProjectsChanged>("projects-changed"),
 	sidecarChanged: makeEvent<SidecarChanged_Serialize, SidecarChanged_Deserialize>("sidecar-changed"),
 	sidecarEvent: makeEvent<SidecarEvent, SidecarEvent>("sidecar-event"),
 	sproutDevChanged: makeEvent<SproutDevChanged, SproutDevChanged>("sprout-dev-changed"),
@@ -911,6 +912,11 @@ export type ProjectDto = {
 	/**  Shown in the project menu. Only the shell sees it; sprout views never do (ADR-58). */
 	path: string,
 	kinds: string[],
+};
+
+/**  A sprout opened a project in `window` (`projects.open`): its title bar reads the projects again. */
+export type ProjectsChanged = {
+	window: string,
 };
 
 export type ProjectsDto = ProjectsDto_Serialize | ProjectsDto_Deserialize;

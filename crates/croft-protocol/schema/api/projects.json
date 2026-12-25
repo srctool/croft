@@ -9,7 +9,8 @@
     "projects.roots": { "kind": "request", "direction": "sprout-to-host", "params": "ProjectsRootsParams", "result": "ProjectsRootsResult" },
     "projects.selection": { "kind": "request", "direction": "sprout-to-host", "result": "ProjectsSelectionResult" },
     "projects.setSelection": { "kind": "request", "direction": "sprout-to-host", "params": "ProjectsSetSelectionParams", "result": "Null" },
-    "projects.addKind": { "kind": "request", "direction": "sprout-to-host", "params": "ProjectsAddKindParams", "result": "Null" }
+    "projects.addKind": { "kind": "request", "direction": "sprout-to-host", "params": "ProjectsAddKindParams", "result": "Null" },
+    "projects.open": { "kind": "request", "direction": "sprout-to-host", "params": "ProjectsOpenParams", "result": "ProjectsOpenResult" }
   },
   "definitions": {
     "ProjectsListResult": {
@@ -41,6 +42,17 @@
       "type": "object",
       "required": ["selection"],
       "properties": { "selection": { "$ref": "common.json#/definitions/Selection" } }
+    },
+    "ProjectsOpenParams": {
+      "type": "object",
+      "required": ["uri"],
+      "properties": { "uri": { "description": "A file:// address of a folder on this device. Opening a folder grants access to a place the sprout was not given, so the user is asked once per folder (Allow once, Allow for this session, Always allow). A folder that already is a project of the field needs no question.", "type": "string", "minLength": 1 } },
+      "additionalProperties": false
+    },
+    "ProjectsOpenResult": {
+      "type": "object",
+      "required": ["project"],
+      "properties": { "project": { "description": "The project now active in the calling window: the folder opened, or the one it already was.", "$ref": "common.json#/definitions/Project" } }
     },
     "ProjectsAddKindParams": {
       "type": "object",

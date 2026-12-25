@@ -54,6 +54,7 @@ pub use ask::Asker;
 pub use desktop::{Desktop, OsDesktop};
 pub use jobs::Job;
 pub use openers::{Handoff, Picker};
+pub use projects::ProjectOpener;
 pub use providers::Provider;
 pub use secrets::{Keychain, MemoryVault, StoreError, Vault};
 pub use switchers::Switcher;
@@ -197,6 +198,7 @@ pub struct Api {
     asker: Mutex<Option<Arc<dyn Asker>>>,
     provider: Mutex<Option<Arc<dyn Provider>>>,
     handoff: Mutex<Option<Arc<dyn Handoff>>>,
+    opener: Mutex<Option<Arc<dyn ProjectOpener>>>,
     picker: Mutex<Option<Arc<dyn Picker>>>,
     presenter: Mutex<Option<Arc<dyn Presenter>>>,
     clipboard: Mutex<Option<Arc<dyn Clipboard>>>,
@@ -223,6 +225,7 @@ impl Api {
             asker: Mutex::new(None),
             provider: Mutex::new(None),
             handoff: Mutex::new(None),
+            opener: Mutex::new(None),
             picker: Mutex::new(None),
             presenter: Mutex::new(None),
             clipboard: Mutex::new(None),
@@ -424,7 +427,7 @@ impl Api {
             "fs" => self.fs(origin, &permissions, method, params),
             "streams" => self.streams(origin, &permissions, method, params),
             "commands" => self.commands(origin, method, params),
-            "projects" => self.projects(origin, method, params),
+            "projects" => self.projects(origin, &permissions, method, params),
             "events" => self.events(origin, method, params),
             "settings" => self.settings(origin, method, params),
             "storage" => self.storage(origin, method),
@@ -473,6 +476,7 @@ const SERVED: &[&str] = &[
     "projects.selection",
     "projects.setSelection",
     "projects.addKind",
+    "projects.open",
     "events.subscribe",
     "events.unsubscribe",
     "events.publish",

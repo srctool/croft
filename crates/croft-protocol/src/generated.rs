@@ -2699,6 +2699,74 @@ impl<'de> ::serde::Deserialize<'de> for ProjectsAddKindParamsKind {
 pub struct ProjectsListResult {
     pub projects: ::std::vec::Vec<Project>,
 }
+///`ProjectsOpenParams`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectsOpenParams {
+    ///A file:// address of a folder on this device. Opening a folder grants access to a place the sprout was not given, so the user is asked once per folder (Allow once, Allow for this session, Always allow). A folder that already is a project of the field needs no question.
+    pub uri: ProjectsOpenParamsUri,
+}
+///A file:// address of a folder on this device. Opening a folder grants access to a place the sprout was not given, so the user is asked once per folder (Allow once, Allow for this session, Always allow). A folder that already is a project of the field needs no question.
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct ProjectsOpenParamsUri(::std::string::String);
+impl ::std::ops::Deref for ProjectsOpenParamsUri {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<ProjectsOpenParamsUri> for ::std::string::String {
+    fn from(value: ProjectsOpenParamsUri) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for ProjectsOpenParamsUri {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for ProjectsOpenParamsUri {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ProjectsOpenParamsUri {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for ProjectsOpenParamsUri {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///`ProjectsOpenResult`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ProjectsOpenResult {
+    ///The project now active in the calling window: the folder opened, or the one it already was.
+    pub project: Project,
+}
 ///`ProjectsRootsParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct ProjectsRootsParams {
@@ -5348,6 +5416,13 @@ pub const METHODS: &[MethodInfo] = &[
         direction: Direction::SproutToHost,
         params: None,
         result: Some("ProjectsListResult"),
+    },
+    MethodInfo {
+        name: "projects.open",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("ProjectsOpenParams"),
+        result: Some("ProjectsOpenResult"),
     },
     MethodInfo {
         name: "projects.roots",
