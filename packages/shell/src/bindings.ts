@@ -218,6 +218,7 @@ export const commands = {
 /** Events */
 export const events = {
 	apiNotice: makeEvent<ApiNotice_Serialize, ApiNotice_Deserialize>("api-notice"),
+	companionsChanged: makeEvent<CompanionsChanged, CompanionsChanged>("companions-changed"),
 	fullScreenChanged: makeEvent<FullScreenChanged, FullScreenChanged>("full-screen-changed"),
 	handoffAsked: makeEvent<HandoffAsked, HandoffAsked>("handoff-asked"),
 	jobsChanged: makeEvent<JobsChanged, JobsChanged>("jobs-changed"),
@@ -357,6 +358,11 @@ export type CompanionDto = {
 	version: string,
 	title: string,
 	entry: string,
+};
+
+/**  A sprout showed or hid its companion (`companions.show`): the shell reads them again. */
+export type CompanionsChanged = {
+	field: string,
 };
 
 export type CompanionsDto = CompanionsDto_Serialize | CompanionsDto_Deserialize;

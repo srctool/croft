@@ -940,3 +940,63 @@ fn fr_40_projects_open_is_not_served_without_a_host_to_open_it() {
         Err(-32601)
     );
 }
+
+const COMPANION: &str = "\n[[contributes.companions]]\nid = \"mirror\"\npart = \"main\"\ntitle = \"Mirror\"\nentry = \"mirror.html\"\n";
+
+#[test]
+fn fr_48_a_sprout_shows_and_hides_its_companion_and_the_project_keeps_it() {
+    let world = World::new();
+    let id = world.sprout("greenhouse", COMPANION);
+    let key = format!("{id}/mirror");
+    let state = || {
+        croft_core::projects::StateStore::new(world.paths.clone())
+            .load(&world.field, "p1")
+            .unwrap()
+            .companion
+    };
+    let told = || {
+        let mut notices = world.notices.lock().unwrap();
+        let mut told = false;
+        while let Ok(notice) = notices.try_recv() {
+            told |= matches!(notice, Notice::CompanionsChanged { .. });
+        }
+        told
+    };
+    world
+        .call(&id, "companions.show", json!({ "viewId": "mirror" }))
+        .unwrap();
+    // It opens beside the sprout that asked, and the shell is told to read the companions again.
+    let shown = state();
+    assert_eq!(shown.open.as_deref(), Some(key.as_str()));
+    assert_eq!(shown.opened_on.as_deref(), Some(id.as_str()));
+    assert!(told());
+    // Hiding closes it and keeps it from opening by itself again.
+    world
+        .call(&id, "companions.hide", json!({ "viewId": "mirror" }))
+        .unwrap();
+    let hidden = state();
+    assert_eq!(hidden.open, None);
+    assert!(hidden.dismissed.contains(&key));
+    assert!(told());
+    // Showing it again lifts the dismissal.
+    world
+        .call(&id, "companions.show", json!({ "viewId": "mirror" }))
+        .unwrap();
+    assert!(!state().dismissed.contains(&key));
+}
+
+#[test]
+fn fr_48_a_sprout_can_only_show_a_companion_it_declared() {
+    let world = World::new();
+    let id = world.sprout("greenhouse", COMPANION);
+    let other = world.sprout("other", "");
+    let show =
+        |sprout: &str, view: &str| world.call(sprout, "companions.show", json!({ "viewId": view }));
+    assert_eq!(show(&id, "nope"), Err(-32002));
+    // Another sprout has no companion named `mirror`, whoever declared it.
+    assert_eq!(show(&other, "mirror"), Err(-32002));
+    assert_eq!(
+        world.call(&id, "companions.hide", json!({ "viewId": "nope" })),
+        Err(-32002)
+    );
+}
