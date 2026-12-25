@@ -2,8 +2,8 @@
 
 **Croft** is an open, modular desktop workspace. It starts empty, and you plant the tools you need as **sprouts**: small apps such as Farmhand (agent chat), Graft (Git), Tend (code), Pollen (API testing) and Greenhouse (devices), or ones anyone can write and share without a server. You set Croft up per kind of work as **fields**.
 
-> [!WARNING]
-> Croft is in design and early development. Nothing is usable yet. Current milestone: **L0, the plugin API contract** ([`plans/L0.md`](plans/L0.md)).
+> [!NOTE]
+> Croft is early software. The app runs on macOS today (Windows and Linux installers are being added) and the plugin API is `0.x`, so it can change between minor versions. Download it from the [latest release](https://github.com/srctool/croft/releases/latest). The first sprouts are in their own repositories; see the plans in [`plans/`](plans/) for the current milestone.
 
 ## Stack
 
@@ -21,11 +21,11 @@ A Rust host on **Tauri 2**, with UI from **Camouflage Web** (TypeScript, Lit 3) 
 | `packages/sprout` | `@srctool/sprout`, the TypeScript SDK |
 | `packages/fake-host` | the in-memory plugin API for `sprout dev --browser` |
 | `packages/shell` | the shell UI |
-| `sprouts/sample-*` | sample sprouts for L1 |
+| `sprouts/sample-*` | sample sprouts |
 | `docs/design` | the design docs, mirrored from the author's notes |
 | `plans` | milestone plans and the progress ledger |
 
-The Tauri app (`crates/croft-host`) is added in L1.
+The Tauri app is `crates/croft-host`.
 
 ## Build
 
@@ -38,25 +38,25 @@ pnpm lint
 
 ## Using plugin API v0
 
-Plugin API v0 is published as the git tag `v0.2.0` (the [changelog](crates/croft-protocol/CHANGELOG.md) lists what it holds). It isn't on crates.io or npm: v0 may change between minor versions until 1.0.
+Plugin API v0 is published as git tags (the latest is `v0.8.1`) (the [changelog](crates/croft-protocol/CHANGELOG.md) lists what it holds). It isn't on crates.io or npm: v0 may change between minor versions until 1.0.
 
 ```toml
 # Cargo.toml of a sidecar
-croft-protocol = { git = "https://github.com/srctool/croft", tag = "v0.2.0" }
-srctool-sprout = { git = "https://github.com/srctool/croft", tag = "v0.2.0" }
+croft-protocol = { git = "https://github.com/srctool/croft", tag = "v0.8.1" }
+srctool-sprout = { git = "https://github.com/srctool/croft", tag = "v0.8.1" }
 ```
 
 ```sh
 # The TypeScript SDK: a tarball on the GitHub release
-pnpm add https://github.com/srctool/croft/releases/download/v0.2.0/srctool-sprout-0.2.0.tgz
+pnpm add https://github.com/srctool/croft/releases/download/v0.8.1/srctool-sprout-0.8.1.tgz
 
 # The sprout command, and the assets its dev server serves (the fake host is in them)
-cargo install --git https://github.com/srctool/croft --tag v0.2.0 sprout-cli
-curl -L https://github.com/srctool/croft/releases/download/v0.2.0/sprout-dev-assets-0.2.0.tgz | tar xz -C ~/.croft-dev-assets
+cargo install --git https://github.com/srctool/croft --tag v0.8.1 sprout-cli
+curl -L https://github.com/srctool/croft/releases/download/v0.8.1/sprout-dev-assets-0.8.1.tgz | tar xz -C ~/.croft-dev-assets
 sprout dev --browser . --assets ~/.croft-dev-assets
 ```
 
-In a sprout's `sprout.toml`, declare `api = "^0.2"`.
+In a sprout's `sprout.toml`, declare `api = "^0.8"`.
 
 ## Design
 
