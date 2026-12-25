@@ -557,6 +557,16 @@ export class FakeHost {
         }
         return { project: { ...this.project, kinds: [...this.#kinds] } };
       },
+      // The fake host's project is not a repository: it has no worktrees to list.
+      "projects.worktrees": (_context, params) => {
+        const id = params.projectId;
+        if (id !== undefined && id !== this.project.id) {
+          throw new RpcError(ErrorCode.NotFound, "That project isn't open here.", {
+            code: "croft-fake-host-projects-notFound",
+          });
+        }
+        return { worktrees: [] };
+      },
       "projects.addKind": (_context, params) => {
         if (str(params, "projectId") !== this.project.id) {
           throw new RpcError(ErrorCode.NotFound, "That project isn't open here.", {

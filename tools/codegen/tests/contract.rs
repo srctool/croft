@@ -38,6 +38,8 @@ const NOTE_METHODS: &[&str] = &[
     "projects.addKind",
     // Not in the vault note yet: srctool/croft#260 (Wiki adds it to the Plugin API note).
     "projects.open",
+    // Not in the vault note yet: srctool/croft#275 (Wiki adds it to the Plugin API note).
+    "projects.worktrees",
     "events.subscribe",
     "events.unsubscribe",
     "events.publish",

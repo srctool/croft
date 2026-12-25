@@ -54,6 +54,23 @@ fn file_uri_folder(uri: &str) -> Option<PathBuf> {
     path.is_absolute().then_some(path)
 }
 
+/// The `file://` address of a folder: the inverse of [`file_uri_folder`].
+fn file_uri(path: &Path) -> String {
+    let text = path.to_string_lossy().replace('\\', "/");
+    let mut out = String::from("file://");
+    if !text.starts_with('/') {
+        out.push('/');
+    }
+    for b in text.bytes() {
+        if b.is_ascii_alphanumeric() || b"/-._~:".contains(&b) {
+            out.push(char::from(b));
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
 impl Api {
     /// Who opens projects for `projects.open`.
     pub fn set_project_opener(&self, opener: Arc<dyn ProjectOpener>) {
@@ -104,6 +121,50 @@ impl Api {
         Ok(json!({ "project": project_json(&project, state.kinds.get(&project.id)) }))
     }
 
+    /// `projects.worktrees`: the worktrees of the repository a project is in.
+    fn projects_worktrees(
+        &self,
+        origin: &Origin<'_>,
+        permissions: &[Value],
+        params: &Value,
+    ) -> Result<Value, CallError> {
+        self.require_fs_read(origin, permissions)?;
+        let wanted = params.get("projectId").and_then(Value::as_str);
+        let project = match wanted {
+            Some(id) => origin
+                .open
+                .iter()
+                .chain(origin.project)
+                .find(|p| p.id == id)
+                .ok_or_else(|| {
+                    missing(
+                        "croft-api-projects-worktrees-notFound",
+                        "That project isn't open here.",
+                    )
+                })?,
+            None => origin.project.ok_or_else(|| {
+                missing(
+                    "croft-api-projects-worktrees-noProject",
+                    "No project is open.",
+                )
+            })?,
+        };
+        let worktrees: Vec<Value> = crate::worktrees::list(&project.root)
+            .into_iter()
+            .map(|w| {
+                let mut entry = json!({ "uri": file_uri(&w.root), "current": w.current });
+                if let Some(branch) = w.branch {
+                    entry["branch"] = json!(branch);
+                }
+                if let Some(head) = w.head {
+                    entry["head"] = json!(head);
+                }
+                entry
+            })
+            .collect();
+        Ok(json!({ "worktrees": worktrees }))
+    }
+
     pub(super) fn projects(
         &self,
         origin: &Origin<'_>,
@@ -123,6 +184,7 @@ impl Api {
         };
         match method {
             "projects.open" => self.projects_open(origin, permissions, params),
+            "projects.worktrees" => self.projects_worktrees(origin, permissions, params),
             "projects.list" => {
                 let state = self.lock();
                 Ok(json!({

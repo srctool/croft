@@ -39,5 +39,6 @@ pub mod sidecar_items;
 pub mod sidecars;
 pub mod sprouts;
 pub mod usage;
+pub mod worktrees;
 
 pub use croft_protocol::API_VERSION;

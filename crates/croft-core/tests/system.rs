@@ -941,6 +941,79 @@ fn fr_40_projects_open_is_not_served_without_a_host_to_open_it() {
     );
 }
 
+/// A git repository in the world's project folder with one linked worktree next to it.
+fn linked_worktree(world: &World) -> std::path::PathBuf {
+    // Not `canonicalize`: on Windows that adds a `\\?\` prefix the host takes off.
+    let main = world.project.root.clone();
+    let git = main.join(".git");
+    fs::create_dir_all(git.join("refs/heads")).unwrap();
+    fs::write(git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+    fs::write(git.join("refs/heads/main"), format!("{}\n", "a".repeat(40))).unwrap();
+    let linked = main.parent().unwrap().join("linked");
+    let meta = git.join("worktrees/linked");
+    fs::create_dir_all(&meta).unwrap();
+    fs::create_dir_all(&linked).unwrap();
+    fs::write(meta.join("HEAD"), format!("{}\n", "b".repeat(40))).unwrap();
+    fs::write(meta.join("commondir"), "../..\n").unwrap();
+    fs::write(
+        meta.join("gitdir"),
+        format!("{}\n", linked.join(".git").display()),
+    )
+    .unwrap();
+    fs::write(linked.join(".git"), format!("gitdir: {}\n", meta.display())).unwrap();
+    linked
+}
+
+#[test]
+fn fr_26_projects_worktrees_lists_the_repository_worktrees_in_the_form_projects_open_takes() {
+    let world = World::new();
+    let id = world.sprout("pill", r#"permissions = { fs = { read = ["project"] } }"#);
+    let linked = linked_worktree(&world);
+    let reply = world.call(&id, "projects.worktrees", json!({})).unwrap();
+    let list = reply["worktrees"].as_array().unwrap();
+    assert_eq!(list.len(), 2);
+    // The project is the main one: it comes first and is current; the other has a detached head.
+    assert_eq!(list[0]["branch"], "main");
+    assert_eq!(list[0]["head"], "a".repeat(40));
+    assert_eq!(list[0]["current"], true);
+    // The host spells the folder canonically (links followed, no `\\?\` prefix on Windows).
+    let real = linked.canonicalize().unwrap();
+    let plain = real.to_string_lossy().replacen(r"\\?\", "", 1);
+    assert_eq!(list[1]["uri"], file_uri(std::path::Path::new(&plain)));
+    assert_eq!(list[1].get("branch"), None);
+    assert_eq!(list[1]["head"], "b".repeat(40));
+    assert_eq!(list[1]["current"], false);
+    // The same project named by id.
+    let named = world
+        .call(&id, "projects.worktrees", json!({ "projectId": "p1" }))
+        .unwrap();
+    assert_eq!(named, reply);
+}
+
+#[test]
+fn fr_26_projects_worktrees_needs_the_permission_to_read_the_project_and_an_open_project() {
+    let world = World::new();
+    linked_worktree(&world);
+    let without = world.sprout("nosy", "");
+    assert_eq!(
+        world.call(&without, "projects.worktrees", json!({})),
+        Err(-32000)
+    );
+    let id = world.sprout("pill", r#"permissions = { fs = { read = ["project"] } }"#);
+    assert_eq!(
+        world.call(&id, "projects.worktrees", json!({ "projectId": "other" })),
+        Err(-32002)
+    );
+}
+
+#[test]
+fn fr_26_projects_worktrees_of_a_folder_that_is_not_a_repository_is_empty() {
+    let world = World::new();
+    let id = world.sprout("pill", r#"permissions = { fs = { read = ["project"] } }"#);
+    let reply = world.call(&id, "projects.worktrees", json!({})).unwrap();
+    assert_eq!(reply["worktrees"], json!([]));
+}
+
 const COMPANION: &str = "\n[[contributes.companions]]\nid = \"mirror\"\npart = \"main\"\ntitle = \"Mirror\"\nentry = \"mirror.html\"\n";
 
 #[test]
