@@ -29,6 +29,8 @@ export interface FakeManifest {
   layouts?: Array<{ id: string; title: string }>;
   /** `[[contributes.openers]]`: `sprout dev --open` hands a resource to the first. */
   openers?: Array<{ id?: string; view?: string }>;
+  /** `[[contributes.companions]]`: the views `companions.show` may show (ADR-52). */
+  companions?: Array<{ id: string }>;
 }
 
 /** One side of a sprout the fake host talks to: its view, or its sidecar. */
@@ -411,6 +413,16 @@ export class FakeHost {
       });
     }
     return job;
+  }
+
+  #declaredCompanion(params: Record<string, unknown>): string {
+    const id = str(params, "viewId");
+    if (!this.manifest.companions?.some((companion) => companion.id === id)) {
+      throw new RpcError(ErrorCode.NotFound, "This sprout has no such companion.", {
+        code: "croft-companions-call-notFound",
+      });
+    }
+    return id;
   }
 
   #endpoint(name: string): Endpoint {
@@ -1010,12 +1022,13 @@ export class FakeHost {
         return null;
       },
 
+      // As the real host: only a companion the sprout declared, kept with the open project.
       "companions.show": (_context, params) => {
-        this.companions.add(str(params, "viewId"));
+        this.companions.add(this.#declaredCompanion(params));
         return null;
       },
       "companions.hide": (_context, params) => {
-        this.companions.delete(str(params, "viewId"));
+        this.companions.delete(this.#declaredCompanion(params));
         return null;
       },
 

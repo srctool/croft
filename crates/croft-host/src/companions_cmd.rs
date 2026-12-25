@@ -16,6 +16,12 @@ use tauri::State;
 use crate::fields_cmd::CommandError;
 use crate::install_cmd::InstallState;
 
+/// A sprout showed or hid its companion (`companions.show`): the shell reads them again.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
+pub struct CompanionsChanged {
+    pub field: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct CompanionDto {
     /// `sprout/id`.

@@ -209,6 +209,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             notifications_cmd::NotificationsChanged,
             dock_cmd::SproutsChanged,
             projects_cmd::ProjectsChanged,
+            companions_cmd::CompanionsChanged,
             broker_cmd::PermissionAsked,
             sidecar_cmd::SidecarChanged,
             sidecar_cmd::SidecarEvent,

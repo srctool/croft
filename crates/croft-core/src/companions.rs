@@ -278,6 +278,26 @@ pub fn toggle(
     }
 }
 
+/// A sprout asked for its companion to show (`companions.show`): it opens beside the sprout that
+/// asked, like the rail icon does, and is not dismissed any more.
+pub fn show(state: &mut CompanionState, key: &str, beside_sprout: &str) {
+    state.open = Some(key.to_owned());
+    state.opened_on = Some(beside_sprout.to_owned());
+    state.dismissed.remove(key);
+    state.last = Some(key.to_owned());
+    state.mode = Mode::Docked;
+}
+
+/// A sprout asked for its companion to hide (`companions.hide`): the one that is open closes and
+/// does not open by itself again, as when the user closes it. Any other state is left alone.
+pub fn hide(state: &mut CompanionState, key: &str) {
+    if state.open.as_deref() == Some(key) {
+        state.open = None;
+        state.opened_on = None;
+    }
+    state.dismissed.insert(key.to_owned());
+}
+
 /// The width the area is dragged to, kept inside the limits.
 pub fn set_width(state: &mut CompanionState, width: u32) {
     state.width = Some(width.clamp(WIDTH_LIMITS.0, WIDTH_LIMITS.1));

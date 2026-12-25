@@ -18,6 +18,7 @@
 mod ask;
 mod b64;
 mod commands;
+mod companions_api;
 mod desktop;
 mod events;
 mod fs;
@@ -110,6 +111,9 @@ pub enum Notice {
     CommandsChanged,
     /// A sprout reported or lost the items of a switcher; read them with [`Api::switchers`].
     SwitchersChanged { field: String },
+    /// A sprout showed or hid its companion (`companions.show`, `companions.hide`): the shell reads
+    /// the field's companions again.
+    CompanionsChanged { field: String },
     /// Something for the shell to draw that needs no answer: `notify`, `progress`, `badge` or
     /// `statusItem`, with the call's params.
     Ui {
@@ -428,6 +432,7 @@ impl Api {
             "streams" => self.streams(origin, &permissions, method, params),
             "commands" => self.commands(origin, method, params),
             "projects" => self.projects(origin, &permissions, method, params),
+            "companions" => self.companions_call(origin, method, params),
             "events" => self.events(origin, method, params),
             "settings" => self.settings(origin, method, params),
             "storage" => self.storage(origin, method),
@@ -477,6 +482,8 @@ const SERVED: &[&str] = &[
     "projects.setSelection",
     "projects.addKind",
     "projects.open",
+    "companions.show",
+    "companions.hide",
     "events.subscribe",
     "events.unsubscribe",
     "events.publish",
