@@ -23,11 +23,22 @@ pub struct Worktree {
     pub current: bool,
 }
 
+/// `canonicalize` without the `\\?\` prefix Windows adds: it is not a path a sprout or a
+/// `file://` address can use, and the same folder must always spell the same.
+fn canonical(path: &Path) -> std::io::Result<PathBuf> {
+    let real = fs::canonicalize(path)?;
+    let text = real.to_string_lossy();
+    match text.strip_prefix(r"\\?\") {
+        Some(plain) if !plain.starts_with("UNC") => Ok(PathBuf::from(plain)),
+        _ => Ok(real),
+    }
+}
+
 /// The worktrees of the repository `root` is in, the main one first. Empty when `root` isn't in a
 /// git repository; a folder that can't be read is left out, never an error.
 #[must_use]
 pub fn list(root: &Path) -> Vec<Worktree> {
-    let Ok(root) = fs::canonicalize(root) else {
+    let Ok(root) = canonical(root) else {
         return Vec::new();
     };
     let Some((git_dir, common)) = directories(&root) else {
@@ -51,7 +62,7 @@ pub fn list(root: &Path) -> Vec<Worktree> {
                 continue;
             };
             // A worktree whose folder is gone is waiting to be pruned: it isn't one to switch to.
-            if let Ok(folder) = fs::canonicalize(folder) {
+            if let Ok(folder) = canonical(folder) {
                 found.push((folder, dir));
             }
         }
@@ -74,7 +85,7 @@ fn directories(root: &Path) -> Option<(PathBuf, PathBuf)> {
     } else {
         let pointer = fs::read_to_string(&dot).ok()?;
         let target = Path::new(pointer.trim().strip_prefix("gitdir:")?.trim());
-        fs::canonicalize(if target.is_absolute() {
+        canonical(&if target.is_absolute() {
             target.to_path_buf()
         } else {
             root.join(target)
@@ -85,7 +96,7 @@ fn directories(root: &Path) -> Option<(PathBuf, PathBuf)> {
         Ok(text) => {
             let text = text.trim();
             let path = Path::new(text);
-            fs::canonicalize(if path.is_absolute() {
+            canonical(&if path.is_absolute() {
                 path.to_path_buf()
             } else {
                 git_dir.join(path)
@@ -147,7 +158,7 @@ mod tests {
 
     /// A repository on `main` with a linked worktree on `feature` (and another detached).
     fn repository(base: &Path) -> (PathBuf, PathBuf, PathBuf) {
-        let main = fs::canonicalize(base).unwrap().join("main");
+        let main = canonical(base).unwrap().join("main");
         let feature = main.parent().unwrap().join("feature");
         let loose = main.parent().unwrap().join("loose");
         let git = main.join(".git");
@@ -218,7 +229,7 @@ mod tests {
     #[test]
     fn fr_26_a_branch_with_no_commit_has_no_head() {
         let dir = tempfile::tempdir().unwrap();
-        let root = fs::canonicalize(dir.path()).unwrap();
+        let root = canonical(dir.path()).unwrap();
         fs::create_dir_all(root.join(".git")).unwrap();
         fs::write(root.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
         let list = list(&root);
