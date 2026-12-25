@@ -385,6 +385,10 @@ export class CroftApp extends LitElement {
     if (inApp) {
       const { events } = await import("./bindings.ts");
       await events.keymapChanged.listen(() => void this.syncMenu());
+      // A sprout showed or hid its companion (`companions.show`): read what shows beside it again.
+      await events.companionsChanged.listen(({ payload }) => {
+        if (payload.field === this.field?.id) void this.syncCompanions();
+      });
       // A dev sprout was saved: its views are made again from the folder (L2-21).
       await events.sproutDevChanged.listen(
         ({ payload }) => void this.controller?.reload(payload.sprout),

@@ -84,6 +84,9 @@ pub fn forward(app: &AppHandle) {
                 Notice::JobsChanged => JobsChanged.emit(&app),
                 // The palette lists run-time commands when it asks the core again.
                 Notice::CommandsChanged => Ok(()),
+                Notice::CompanionsChanged { field } => {
+                    crate::companions_cmd::CompanionsChanged { field }.emit(&app)
+                }
                 Notice::SwitchersChanged { field } => {
                     crate::keymap_cmd::KeymapChanged { field }.emit(&app)
                 }
