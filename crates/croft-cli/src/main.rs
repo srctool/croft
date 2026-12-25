@@ -34,112 +34,79 @@ fn option(args: &[String], name: &str, env: &str) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
-/// What `croft mcp` talks to: the host's agent socket (a Unix socket, or a Windows named pipe),
-/// as a reader and a writer, and what to do when the agent has said everything.
-struct Connection {
-    read: Box<dyn std::io::Read + Send>,
-    write: Box<dyn std::io::Write + Send>,
-    /// Tells the host nothing more is coming (a half-close), or leaves.
-    finish: Box<dyn FnOnce() + Send>,
+/// The hello `croft mcp` opens with: the token, and who and where it speaks for.
+fn hello(args: &[String], token: &str) -> String {
+    serde_json::json!({ "hello": {
+        "token": token,
+        "agent": option(args, "--agent", "CROFT_AGENT"),
+        "field": option(args, "--field", "CROFT_FIELD"),
+    } })
+    .to_string()
 }
 
-#[cfg(unix)]
-fn connect(paths: &croft_core::paths::Paths) -> std::io::Result<Connection> {
-    use std::os::unix::net::UnixStream;
-
-    let stream = UnixStream::connect(croft_core::mcp::socket_path(paths))?;
-    let write = stream.try_clone()?;
-    let closer = stream.try_clone()?;
-    Ok(Connection {
-        read: Box::new(stream),
-        write: Box::new(write),
-        finish: Box::new(move || {
-            let _ = closer.shutdown(std::net::Shutdown::Write);
-        }),
-    })
+/// What the host said to the hello: `Err` is the reason to show.
+fn hello_answer(answer: &str) -> Result<(), String> {
+    if answer.contains("\"ok\"") {
+        return Ok(());
+    }
+    Err(serde_json::from_str::<serde_json::Value>(answer)
+        .ok()
+        .and_then(|v| v.get("reason").and_then(|r| r.as_str().map(str::to_owned)))
+        .unwrap_or_else(|| "Croft refused the connection.".to_owned()))
 }
 
-/// The pipe is a file to the standard library. While the host is between two instances of the
-/// pipe the open says "all pipe instances are busy" (231); it is tried again for a moment.
-#[cfg(windows)]
-fn connect(paths: &croft_core::paths::Paths) -> std::io::Result<Connection> {
-    const PIPE_BUSY: i32 = 231;
-    let name = croft_core::mcp::pipe_name(paths);
-    let mut tries = 0;
-    let pipe = loop {
-        match std::fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .open(&name)
-        {
-            Ok(pipe) => break pipe,
-            Err(e) if e.raw_os_error() == Some(PIPE_BUSY) && tries < 50 => {
-                tries += 1;
-                std::thread::sleep(std::time::Duration::from_millis(20));
-            }
-            Err(e) => return Err(e),
-        }
-    };
-    let write = pipe.try_clone()?;
-    Ok(Connection {
-        read: Box::new(pipe),
-        write: Box::new(write),
-        // A pipe has no half-close: the agent is gone, so is the shim.
-        finish: Box::new(|| std::process::exit(0)),
-    })
-}
-
-fn mcp(args: Vec<String>) -> ExitCode {
-    use std::io::{BufRead, BufReader, Write};
-
+/// The token and the data folders `croft mcp` needs, or what to tell the user.
+fn mcp_setup() -> Result<(croft_core::paths::Paths, String), &'static str> {
     use croft_core::api::{Keychain, Vault};
     use croft_core::mcp::TOKEN_ACCOUNT;
-    use croft_core::paths::Paths;
+
+    let paths = croft_core::paths::Paths::detect().map_err(|_| "can't find Croft's folders.")?;
+    let Ok(Some(token)) = Keychain.get(TOKEN_ACCOUNT) else {
+        return Err("Croft hasn't made its token yet. Open Croft once, then try again.");
+    };
+    Ok((paths, token))
+}
+
+/// `croft mcp`: stdin and stdout of the agent, carried to the host's agent socket. stdout belongs
+/// to the protocol; the agent shows stderr.
+#[cfg(unix)]
+fn mcp(args: Vec<String>) -> ExitCode {
+    use std::io::{BufRead, BufReader, Write};
+    use std::os::unix::net::UnixStream;
 
     let fail = |message: &str| {
-        // stdout belongs to the protocol; the agent shows stderr.
         eprintln!("croft mcp: {message}");
         ExitCode::FAILURE
     };
-    let Ok(paths) = Paths::detect() else {
-        return fail("can't find Croft's folders.");
+    let (paths, token) = match mcp_setup() {
+        Ok(setup) => setup,
+        Err(message) => return fail(message),
     };
-    let Ok(Some(token)) = Keychain.get(TOKEN_ACCOUNT) else {
-        return fail("Croft hasn't made its token yet. Open Croft once, then try again.");
-    };
-    let Ok(Connection {
-        read,
-        mut write,
-        finish,
-    }) = connect(&paths)
-    else {
+    let Ok(stream) = UnixStream::connect(croft_core::mcp::socket_path(&paths)) else {
         return fail("Croft isn't running. Open Croft, then try again.");
     };
-    let hello = serde_json::json!({ "hello": {
-        "token": token,
-        "agent": option(&args, "--agent", "CROFT_AGENT"),
-        "field": option(&args, "--field", "CROFT_FIELD"),
-    } });
-    let mut read = BufReader::new(read);
-    if writeln!(write, "{hello}").is_err() || write.flush().is_err() {
+    let Ok(mut write) = stream.try_clone() else {
+        return fail("couldn't use the socket.");
+    };
+    let mut read = BufReader::new(stream);
+    if writeln!(write, "{}", hello(&args, &token)).is_err() {
         return fail("Croft closed the connection.");
     }
     let mut answer = String::new();
-    if read.read_line(&mut answer).is_err() || !answer.contains("\"ok\"") {
-        let reason = serde_json::from_str::<serde_json::Value>(&answer)
-            .ok()
-            .and_then(|v| v.get("reason").and_then(|r| r.as_str().map(str::to_owned)))
-            .unwrap_or_else(|| "Croft refused the connection.".to_owned());
+    if read.read_line(&mut answer).is_err() {
+        return fail("Croft closed the connection.");
+    }
+    if let Err(reason) = hello_answer(&answer) {
         return fail(&reason);
     }
     // Agent to Croft on a thread, Croft to the agent here; either side closing ends both.
     let upstream = std::thread::spawn(move || {
         for line in std::io::stdin().lock().lines().map_while(Result::ok) {
-            if writeln!(write, "{line}").is_err() || write.flush().is_err() {
+            if writeln!(write, "{line}").is_err() {
                 break;
             }
         }
-        finish();
+        let _ = write.shutdown(std::net::Shutdown::Write);
     });
     let mut out = std::io::stdout().lock();
     for line in read.lines().map_while(Result::ok) {
@@ -149,6 +116,66 @@ fn mcp(args: Vec<String>) -> ExitCode {
     }
     drop(upstream);
     ExitCode::SUCCESS
+}
+
+/// The same on Windows, over the named pipe. It is async on purpose: a pipe opened the plain way
+/// serializes a read and a write on one handle, so a thread reading the host's answer would block
+/// the thread writing the agent's next request (the two would wait for each other forever).
+#[cfg(windows)]
+fn mcp(args: Vec<String>) -> ExitCode {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+    use tokio::net::windows::named_pipe::ClientOptions;
+
+    /// What Windows says while the host is between two instances of the pipe.
+    const PIPE_BUSY: i32 = 231;
+
+    let fail = |message: &str| {
+        eprintln!("croft mcp: {message}");
+        ExitCode::FAILURE
+    };
+    let (paths, token) = match mcp_setup() {
+        Ok(setup) => setup,
+        Err(message) => return fail(message),
+    };
+    let Ok(runtime) = tokio::runtime::Runtime::new() else {
+        return fail("couldn't start the runtime.");
+    };
+    runtime.block_on(async {
+        let name = croft_core::mcp::pipe_name(&paths);
+        let mut tries = 0;
+        let client = loop {
+            match ClientOptions::new().open(&name) {
+                Ok(client) => break client,
+                Err(e) if e.raw_os_error() == Some(PIPE_BUSY) && tries < 50 => {
+                    tries += 1;
+                    tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+                }
+                Err(_) => return fail("Croft isn't running. Open Croft, then try again."),
+            }
+        };
+        let (read, mut write) = tokio::io::split(client);
+        let mut read = BufReader::new(read);
+        let line = format!("{}\n", hello(&args, &token));
+        if write.write_all(line.as_bytes()).await.is_err() {
+            return fail("Croft closed the connection.");
+        }
+        let mut answer = String::new();
+        if read.read_line(&mut answer).await.is_err() {
+            return fail("Croft closed the connection.");
+        }
+        if let Err(reason) = hello_answer(&answer) {
+            return fail(&reason);
+        }
+        // Agent to Croft and Croft to the agent at once; either side closing ends both.
+        let upstream = async {
+            let _ = tokio::io::copy(&mut tokio::io::stdin(), &mut write).await;
+        };
+        let downstream = async {
+            let _ = tokio::io::copy(&mut read, &mut tokio::io::stdout()).await;
+        };
+        tokio::select! { () = upstream => {}, () = downstream => {} }
+        ExitCode::SUCCESS
+    })
 }
 
 /// Listens for agents: a Unix socket private to the user, or a Windows named pipe. `Err` is what

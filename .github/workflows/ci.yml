@@ -179,6 +179,7 @@ jobs:
   # a Unix socket on macOS and Linux, a named pipe on Windows. The programs keep the agent token
   # in the OS keychain, so this is the one job that writes one, on a throw-away runner.
   agent-e2e:
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
