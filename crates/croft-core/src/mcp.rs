@@ -378,10 +378,21 @@ pub fn token(vault: &dyn Vault) -> io::Result<String> {
     Ok(token)
 }
 
-/// Where the shim finds the host.
+/// Where the shim finds the host (macOS and Linux: a Unix socket).
 #[must_use]
 pub fn socket_path(paths: &Paths) -> PathBuf {
     paths.cache().join("mcp.sock")
+}
+
+/// Where the shim finds the host on Windows: a named pipe, per user and per data folder. The
+/// name carries a hash of the cache folder so two Crofts with different data folders (a test, a
+/// second account's) never share a pipe. The token, not the name, is what keeps others out.
+#[must_use]
+pub fn pipe_name(paths: &Paths) -> String {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(paths.cache().to_string_lossy().as_bytes());
+    let short: String = digest.iter().take(8).map(|b| format!("{b:02x}")).collect();
+    format!(r"\\.\pipe\croft-mcp-{short}")
 }
 
 /// A tool call that failed in the sprout.
@@ -621,13 +632,15 @@ impl<H: Host> Server<H> {
     }
 }
 
-#[cfg(unix)]
+/// The listening side, the same on every system: one line per message, a hello with the token
+/// first. Only the way a connection is accepted differs (a Unix socket, a Windows named pipe).
 mod socket {
     use std::sync::Arc;
 
     use serde_json::{Value, json};
-    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-    use tokio::net::{UnixListener, UnixStream};
+    use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
+    #[cfg(unix)]
+    use tokio::net::UnixListener;
 
     use super::{Host, Server};
 
@@ -636,8 +649,12 @@ mod socket {
         a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |d, (x, y)| d | (x ^ y)) == 0
     }
 
-    async fn connection<H: Host>(server: Arc<Server<H>>, token: String, stream: UnixStream) {
-        let (read, mut write) = stream.into_split();
+    async fn connection<H, S>(server: Arc<Server<H>>, token: String, stream: S)
+    where
+        H: Host,
+        S: AsyncRead + AsyncWrite + Send + Unpin + 'static,
+    {
+        let (read, mut write) = tokio::io::split(stream);
         let mut lines = BufReader::new(read).lines();
         // The first line is the hello with the token; nothing else is answered before it.
         let Ok(Some(first)) = lines.next_line().await else {
@@ -696,10 +713,62 @@ mod socket {
     impl<H: Host> Server<H> {
         /// Serves the socket until the task is dropped. The caller made the listener, with the
         /// path private to the user.
+        #[cfg(unix)]
         pub async fn serve(self: Arc<Self>, listener: UnixListener, token: String) {
             while let Ok((stream, _)) = listener.accept().await {
                 tokio::spawn(connection(Arc::clone(&self), token.clone(), stream));
             }
         }
+
+        /// Serves the named pipe until the task is dropped. `first` is the pipe's first instance,
+        /// made by the caller with [`bind_pipe`]; each connection takes the waiting instance and
+        /// a new one is made for the next agent.
+        #[cfg(windows)]
+        pub async fn serve_pipe(
+            self: Arc<Self>,
+            first: tokio::net::windows::named_pipe::NamedPipeServer,
+            name: String,
+            token: String,
+        ) {
+            let mut waiting = first;
+            loop {
+                if waiting.connect().await.is_err() {
+                    return;
+                }
+                let Ok(next) = new_instance(&name) else {
+                    return;
+                };
+                let connected = std::mem::replace(&mut waiting, next);
+                tokio::spawn(connection(Arc::clone(&self), token.clone(), connected));
+            }
+        }
+    }
+
+    #[cfg(windows)]
+    fn new_instance(
+        name: &str,
+    ) -> std::io::Result<tokio::net::windows::named_pipe::NamedPipeServer> {
+        tokio::net::windows::named_pipe::ServerOptions::new()
+            // Another computer on the network can never be the agent.
+            .reject_remote_clients(true)
+            .create(name)
+    }
+
+    /// Makes the pipe's first instance. It fails when the pipe already exists, which means
+    /// another Croft is running with this data folder.
+    ///
+    /// # Errors
+    /// When the pipe can't be created.
+    #[cfg(windows)]
+    pub fn bind_pipe(
+        name: &str,
+    ) -> std::io::Result<tokio::net::windows::named_pipe::NamedPipeServer> {
+        tokio::net::windows::named_pipe::ServerOptions::new()
+            .first_pipe_instance(true)
+            .reject_remote_clients(true)
+            .create(name)
     }
 }
+
+#[cfg(windows)]
+pub use socket::bind_pipe;

@@ -6,6 +6,7 @@
  * without cases, and names the L2 task that adds them.
  */
 
+import { companions } from "./cases/companions.js";
 import { fs } from "./cases/fs.js";
 import { commands, events, jobs, lifecycle, settings, storage, tools } from "./cases/in-host.js";
 import { projects } from "./cases/projects.js";
@@ -23,7 +24,7 @@ const pending = (task: string): Namespace => ({ cases: [], pending: task });
 export const NAMESPACES: Record<string, Namespace> = {
   clipboard: { cases: clipboard },
   commands: { cases: commands },
-  companions: pending("L2-10"),
+  companions: { cases: companions },
   events: { cases: events },
   fs: { cases: fs, pending: "L2-4c" },
   http: pending(

@@ -8,7 +8,6 @@
 
 use std::sync::Arc;
 
-#[cfg(unix)]
 use croft_core::api::Keychain;
 use croft_core::mcp::{self, Activity, AgentState, Agents, Failure, Host, Kind, Server, Tool};
 use croft_core::paths::Paths;
@@ -85,49 +84,56 @@ impl Host for HostSide {
 /// Starts listening. A failure is logged and leaves the app running without agents.
 pub fn start(app: &AppHandle, paths: &Paths) {
     app.manage(McpState::default());
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-
-        let token = match mcp::token(&Keychain) {
-            Ok(token) => token,
-            Err(e) => {
-                tracing::warn!("the MCP server isn't started: {e}");
-                return;
-            }
-        };
-        let path = mcp::socket_path(paths);
-        let result = (|| -> std::io::Result<tokio::net::UnixListener> {
-            if let Some(dir) = path.parent() {
-                std::fs::create_dir_all(dir)?;
-            }
-            // A socket left by a crash would refuse the bind.
-            let _ = std::fs::remove_file(&path);
-            let listener = {
-                let _guard = tauri::async_runtime::handle().inner().enter();
-                tokio::net::UnixListener::bind(&path)?
-            };
-            // Only this user may connect, whatever the token says.
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
-            Ok(listener)
-        })();
-        match result {
-            Ok(listener) => {
-                let server = Server::new(paths.clone(), HostSide(app.clone()));
-                if let Some(state) = app.try_state::<McpState>()
-                    && let Ok(mut slot) = state.server.lock()
-                {
-                    *slot = Some(Arc::clone(&server));
-                }
-                tauri::async_runtime::spawn(server.serve(listener, token));
-            }
-            Err(e) => tracing::warn!("the MCP socket couldn't be made: {e}"),
+    let token = match mcp::token(&Keychain) {
+        Ok(token) => token,
+        Err(e) => {
+            tracing::warn!("the MCP server isn't started: {e}");
+            return;
         }
+    };
+    let server = Server::new(paths.clone(), HostSide(app.clone()));
+    if let Err(e) = listen(&server, paths, token) {
+        tracing::warn!("the MCP socket couldn't be made: {e}");
+        return;
     }
-    #[cfg(not(unix))]
+    if let Some(state) = app.try_state::<McpState>()
+        && let Ok(mut slot) = state.server.lock()
     {
-        let _ = (app, paths);
+        *slot = Some(server);
     }
+}
+
+/// A Unix socket only this user may open.
+#[cfg(unix)]
+fn listen(server: &Arc<Server<HostSide>>, paths: &Paths, token: String) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let path = mcp::socket_path(paths);
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    // A socket left by a crash would refuse the bind.
+    let _ = std::fs::remove_file(&path);
+    let listener = {
+        let _guard = tauri::async_runtime::handle().inner().enter();
+        tokio::net::UnixListener::bind(&path)?
+    };
+    // Only this user may connect, whatever the token says.
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
+    tauri::async_runtime::spawn(Arc::clone(server).serve(listener, token));
+    Ok(())
+}
+
+/// A named pipe, refused to other computers. The token keeps other users on this one out.
+#[cfg(windows)]
+fn listen(server: &Arc<Server<HostSide>>, paths: &Paths, token: String) -> std::io::Result<()> {
+    let name = mcp::pipe_name(paths);
+    let first = {
+        let _guard = tauri::async_runtime::handle().inner().enter();
+        mcp::bind_pipe(&name)?
+    };
+    tauri::async_runtime::spawn(Arc::clone(server).serve_pipe(first, name, token));
+    Ok(())
 }
 
 /// The running server, if there is one: without the keychain or the socket the app still runs.
