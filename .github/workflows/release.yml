@@ -14,7 +14,9 @@ name: release
 # Windows and Linux installers are built here too, from the same tag (srctool/croft CD): on
 # windows-latest an NSIS setup (.exe) and an .msi; on ubuntu-latest an AppImage and a .deb. They
 # are unsigned until certificates exist (L9-2): Windows SmartScreen will warn. The `sprout`
-# command-line tool is attached for each OS as an archive (.zip on Windows, .tar.gz elsewhere).
+# command-line tools, `sprout` and `croft`, are attached for each OS as an archive (.zip on
+# Windows, .tar.gz elsewhere); they are unsigned too. `croft mcp` and `croft serve --headless`
+# work on all three systems (a Unix socket, or a named pipe on Windows).
 
 on:
   push:
@@ -155,16 +157,19 @@ jobs:
           ditto -c -k --keepParent "$app" "release/Croft-$version-macos-universal.app.zip"
           ls -l release
 
-      # The `sprout` tool, both processors in one executable.
-      - name: sprout command, universal
+      # The `sprout` and `croft` command-line tools, both processors in one executable each.
+      - name: sprout and croft commands, universal
         run: |
           version="${VERSION#v}"
-          cargo build --release --locked -p sprout-cli --target aarch64-apple-darwin
-          cargo build --release --locked -p sprout-cli --target x86_64-apple-darwin
-          mkdir -p cli
-          lipo -create -output cli/sprout \
-            target/aarch64-apple-darwin/release/sprout target/x86_64-apple-darwin/release/sprout
-          tar czf "release/sprout-$version-macos-universal.tar.gz" -C cli sprout
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --release --locked -p sprout-cli -p croft-cli --target "$target"
+          done
+          for tool in sprout croft; do
+            mkdir -p "cli/$tool"
+            lipo -create -output "cli/$tool/$tool" \
+              "target/aarch64-apple-darwin/release/$tool" "target/x86_64-apple-darwin/release/$tool"
+            tar czf "release/$tool-$version-macos-universal.tar.gz" -C "cli/$tool" "$tool"
+          done
           ls -l release
 
       - uses: actions/upload-artifact@v4
@@ -209,13 +214,15 @@ jobs:
           cp "$setup" "release/Croft-$version-windows-x64-setup.exe"
           cp "$msi" "release/Croft-$version-windows-x64.msi"
 
-      - name: sprout command
+      - name: sprout and croft commands
         run: |
           version="${VERSION#v}"
-          cargo build --release --locked -p sprout-cli
-          mkdir cli
-          cp target/release/sprout.exe cli/
-          (cd cli && 7z a -tzip "../release/sprout-$version-windows-x64.zip" sprout.exe)
+          cargo build --release --locked -p sprout-cli -p croft-cli
+          for tool in sprout croft; do
+            mkdir -p "cli/$tool"
+            cp "target/release/$tool.exe" "cli/$tool/"
+            (cd "cli/$tool" && 7z a -tzip "../../release/$tool-$version-windows-x64.zip" "$tool.exe")
+          done
           ls -l release
 
       - uses: actions/upload-artifact@v4
@@ -261,11 +268,13 @@ jobs:
           cp "$appimage" "release/Croft-$version-linux-x64.AppImage"
           cp "$deb" "release/Croft-$version-linux-x64.deb"
 
-      - name: sprout command
+      - name: sprout and croft commands
         run: |
           version="${VERSION#v}"
-          cargo build --release --locked -p sprout-cli
-          tar czf "release/sprout-$version-linux-x64.tar.gz" -C target/release sprout
+          cargo build --release --locked -p sprout-cli -p croft-cli
+          for tool in sprout croft; do
+            tar czf "release/$tool-$version-linux-x64.tar.gz" -C target/release "$tool"
+          done
           ls -l release
 
       - uses: actions/upload-artifact@v4
@@ -299,7 +308,7 @@ jobs:
             echo "- macOS: \`Croft-$version-macos-universal.app.zip\` and the \`.dmg\` (Apple silicon and Intel; ad-hoc signed)"
             echo "- Windows: \`Croft-$version-windows-x64-setup.exe\` or \`.msi\` (unsigned: SmartScreen warns)"
             echo "- Linux: \`Croft-$version-linux-x64.AppImage\` or \`.deb\`"
-            echo "- The \`sprout\` tool: \`sprout-$version-<os>\` archives for macOS, Windows and Linux"
+            echo "- The \`sprout\` tool and the \`croft\` command (\`croft mcp\`, \`croft serve --headless\`): \`sprout-$version-<os>\` and \`croft-$version-<os>\` archives for macOS, Windows and Linux (unsigned)"
           } >> notes.md
           ls -l release
           gh release create "$VERSION" release/* --title "Plugin API v$version" --notes-file notes.md
