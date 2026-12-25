@@ -25,7 +25,15 @@ use serde_json::{Value, json};
 const CROFT: &str = env!("CARGO_BIN_EXE_croft");
 
 /// The environment the programs see: every folder they use is below `home`.
+///
+/// Not on macOS: the keychain is found through the real home folder, so a redirected home has no
+/// keychain and the programs can't keep their token. There the programs use the real folders,
+/// which is only done on a CI runner (see `home`).
 fn redirect(command: &mut Command, home: &Path) {
+    if cfg!(target_os = "macos") {
+        let _ = home;
+        return;
+    }
     command
         .env("HOME", home)
         .env("USERPROFILE", home)
@@ -36,6 +44,9 @@ fn redirect(command: &mut Command, home: &Path) {
 }
 
 fn paths_in(home: &Path) -> Paths {
+    if cfg!(target_os = "macos") {
+        return Paths::detect().unwrap();
+    }
     let env = Env {
         home: Some(home.to_path_buf()),
         local_app_data: Some(home.join("local")),
@@ -104,6 +115,13 @@ impl Drop for Serving {
 #[test]
 #[ignore = "needs the OS keychain; the agent-e2e CI job runs it with --ignored"]
 fn fr_45_croft_mcp_reaches_croft_serve_on_every_system() {
+    if cfg!(target_os = "macos") {
+        // The real data folder is used here, so never on a developer's own Mac.
+        assert!(
+            std::env::var_os("CI").is_some(),
+            "on macOS this test writes into the real Croft folders: run it on a CI runner (CI=1)"
+        );
+    }
     let home = tempfile::tempdir().unwrap();
     let paths = paths_in(home.path());
     let field = Fields::new(paths.clone())
