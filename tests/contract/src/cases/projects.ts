@@ -51,6 +51,16 @@ export const projects: Case[] = [
     },
   },
   {
+    name: "FR-40 projects.open takes a file:// address of a folder and nothing else",
+    async run({ fails }) {
+      // What a host answers for a real folder depends on the user's answer, so the contract
+      // pins only what every host refuses the same way.
+      await fails("projects.open", { uri: "relative/dir" }, -32602);
+      await fails("projects.open", { uri: "croft://local/p1/sub" }, -32602);
+      await fails("projects.open", {}, -32602);
+    },
+  },
+  {
     name: "FR-40 a kind is added to an open project only",
     async run({ call, fails, project }) {
       await call("projects.addKind", { projectId: project.id, kind: "rust" });

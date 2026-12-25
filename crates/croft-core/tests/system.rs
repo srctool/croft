@@ -13,7 +13,7 @@ use std::net::TcpListener;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use croft_core::api::{Api, Asker, Endpoint, MemoryVault, Notice, Origin};
+use croft_core::api::{Api, Asker, Endpoint, MemoryVault, Notice, Origin, ProjectOpener};
 use croft_core::broker::{Answer, Broker, Prompt};
 use croft_core::fields::{FieldSpec, Fields};
 use croft_core::paths::Paths;
@@ -823,4 +823,117 @@ fn fr_40_storage_needs_its_declaration_and_a_trusted_project() {
     assert_eq!(run(&storage), Err(-32002));
     world.broker.set_trusted("p1", false).unwrap();
     assert_eq!(run(&storage), Err(-32000));
+}
+
+/// Opens nothing for real: it records the folders it was asked for.
+#[derive(Default)]
+struct Opens(std::sync::Mutex<Vec<std::path::PathBuf>>);
+
+impl ProjectOpener for Opens {
+    fn open(&self, _field: &str, root: &std::path::Path) -> Result<Project, String> {
+        self.0.lock().unwrap().push(root.to_path_buf());
+        Ok(Project {
+            id: croft_core::projects::project_id(root),
+            root: root.to_path_buf(),
+            name: root.file_name().unwrap().to_string_lossy().into_owned(),
+            kinds: Vec::new(),
+            nested: Vec::new(),
+        })
+    }
+}
+
+fn file_uri(path: &std::path::Path) -> String {
+    format!("file://{}", path.display())
+}
+
+#[test]
+fn fr_40_projects_open_asks_once_per_new_folder_and_opens_it_in_the_calling_field() {
+    let world = World::new();
+    // No permission declared: the user's answer is the only rule.
+    let id = world.sprout("switcher", "");
+    let opens = Arc::new(Opens::default());
+    world.api.set_project_opener(opens.clone());
+    let elsewhere = world.root.path().join("worktree");
+    fs::create_dir_all(&elsewhere).unwrap();
+    let open =
+        |dir: &std::path::Path| world.call(&id, "projects.open", json!({ "uri": file_uri(dir) }));
+    // Nobody to ask, and "no": refused, and nothing opened.
+    assert_eq!(open(&elsewhere), Err(-32000));
+    world
+        .api
+        .set_asker(Arc::new(Answers(world.broker.clone(), Answer::No)));
+    assert_eq!(open(&elsewhere), Err(-32000));
+    assert!(opens.0.lock().unwrap().is_empty());
+    // "Always": the project comes back, by id and name and never by path (ADR-58).
+    world
+        .api
+        .set_asker(Arc::new(Answers(world.broker.clone(), Answer::Always)));
+    let reply = open(&elsewhere).unwrap();
+    assert_eq!(reply["project"]["name"], "worktree");
+    assert!(!reply.to_string().contains(elsewhere.to_str().unwrap()));
+    assert_eq!(
+        opens.0.lock().unwrap().as_slice(),
+        [fs::canonicalize(&elsewhere).unwrap()]
+    );
+    // That folder no longer asks; another one still does.
+    world
+        .api
+        .set_asker(Arc::new(Answers(world.broker.clone(), Answer::No)));
+    open(&elsewhere).unwrap();
+    let other = world.root.path().join("other");
+    fs::create_dir_all(&other).unwrap();
+    assert_eq!(open(&other), Err(-32000));
+}
+
+#[test]
+fn fr_40_projects_open_needs_no_question_for_a_project_the_window_has_open() {
+    let world = World::new();
+    let id = world.sprout("switcher", "");
+    let opens = Arc::new(Opens::default());
+    world.api.set_project_opener(opens.clone());
+    // No asker at all, and the folder is the open project: it is only activated.
+    let reply = world
+        .call(
+            &id,
+            "projects.open",
+            json!({ "uri": file_uri(&world.project.root) }),
+        )
+        .unwrap();
+    assert_eq!(reply["project"]["name"], "project");
+    assert_eq!(opens.0.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn fr_40_projects_open_refuses_what_is_not_a_folder_address() {
+    let world = World::new();
+    let id = world.sprout("switcher", "");
+    world.api.set_project_opener(Arc::new(Opens::default()));
+    world
+        .api
+        .set_asker(Arc::new(Answers(world.broker.clone(), Answer::Always)));
+    let call = |uri: &str| world.call(&id, "projects.open", json!({ "uri": uri }));
+    // Not a file:// address: invalid params.
+    assert_eq!(call("relative/dir"), Err(-32602));
+    assert_eq!(call("croft://local/p1/sub"), Err(-32602));
+    assert_eq!(call("file://remote-host/etc"), Err(-32602));
+    // A folder that isn't there, and a file: not found.
+    let missing = world.root.path().join("nope");
+    assert_eq!(call(&file_uri(&missing)), Err(-32002));
+    let file = world.root.path().join("a-file");
+    fs::write(&file, "x").unwrap();
+    assert_eq!(call(&file_uri(&file)), Err(-32002));
+}
+
+#[test]
+fn fr_40_projects_open_is_not_served_without_a_host_to_open_it() {
+    let world = World::new();
+    let id = world.sprout("switcher", "");
+    assert_eq!(
+        world.call(
+            &id,
+            "projects.open",
+            json!({ "uri": file_uri(&world.project.root) })
+        ),
+        Err(-32601)
+    );
 }

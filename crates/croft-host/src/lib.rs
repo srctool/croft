@@ -208,6 +208,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         .events(collect_events![
             notifications_cmd::NotificationsChanged,
             dock_cmd::SproutsChanged,
+            projects_cmd::ProjectsChanged,
             broker_cmd::PermissionAsked,
             sidecar_cmd::SidecarChanged,
             sidecar_cmd::SidecarEvent,
@@ -311,6 +312,10 @@ pub fn run() {
             api.api.set_asker(std::sync::Arc::new(broker_cmd::HostAsker(
                 app.handle().clone(),
             )));
+            api.api
+                .set_project_opener(std::sync::Arc::new(projects_cmd::HostProjectOpener(
+                    app.handle().clone(),
+                )));
             app.manage(openers_cmd::HandoffState::default());
             api.api
                 .set_handoff(std::sync::Arc::new(openers_cmd::HostHandoff(

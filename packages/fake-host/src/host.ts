@@ -102,6 +102,17 @@ function fromBase64(text: string): Uint8Array {
 const invalid = (message: string) =>
   new RpcError(ErrorCode.InvalidParams, message, { code: "croft-fake-host-params-invalid" });
 
+/** The folder a `file://` address names, or `null` when it is not one on this device. */
+function fileUriPath(uri: string): string | null {
+  const match = /^file:\/\/(?:localhost)?(\/.*)$/.exec(uri);
+  if (!match?.[1]) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+}
+
 /** The real host's rule for a topic: letters, digits and `.`, `-`, `_`, at most 128 characters. */
 function topicOf(params: Record<string, unknown>): string {
   const topic = str(params, "topic");
@@ -510,6 +521,29 @@ export class FakeHost {
         this.#selection = [...selection.uris];
         this.emit("selection.changed", { projectId: this.project.id, uris: this.#selection });
         return null;
+      },
+      // The fake host has one project and nobody to ask: its own folder is the only one it opens,
+      // as the real host does for a project the window already has; any other folder is a "no".
+      "projects.open": (_context, params) => {
+        const uri = str(params, "uri");
+        const folder = fileUriPath(uri);
+        if (folder === null) {
+          throw new RpcError(
+            ErrorCode.InvalidParams,
+            "`uri` is a file:// address of a folder on this device.",
+            { code: "croft-projects-open-invalid" },
+          );
+        }
+        const root = (this.#options.localRoot ?? `/croft-fake/${this.project.id}`).replace(
+          /\/+$/,
+          "",
+        );
+        if (folder.replace(/\/+$/, "") !== root) {
+          throw new RpcError(ErrorCode.PermissionDenied, "Permission denied", {
+            code: "croft-broker-call-denied",
+          });
+        }
+        return { project: { ...this.project, kinds: [...this.#kinds] } };
       },
       "projects.addKind": (_context, params) => {
         if (str(params, "projectId") !== this.project.id) {

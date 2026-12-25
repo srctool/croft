@@ -721,6 +721,34 @@ projects: Project[]
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "ProjectsOpenParams".
+ */
+export interface ProjectsOpenParams {
+/**
+ * A file:// address of a folder on this device. Opening a folder grants access to a place the sprout was not given, so the user is asked once per folder (Allow once, Allow for this session, Always allow). A folder that already is a project of the field needs no question.
+ */
+uri: string
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "ProjectsOpenResult".
+ */
+export interface ProjectsOpenResult {
+project: Project1
+}
+/**
+ * An open project. The host owns projects; sprouts read them.
+ */
+export interface Project1 {
+id: ProjectId
+/**
+ * Kinds detected or added, for example rust or git.
+ */
+kinds?: string[]
+name: string
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "ProjectsRootsParams".
  */
 export interface ProjectsRootsParams {
@@ -1387,6 +1415,7 @@ export const METHODS = {
   "projects.active": { kind: "request", direction: "sproutToHost", result: "ProjectsActiveResult" },
   "projects.addKind": { kind: "request", direction: "sproutToHost", params: "ProjectsAddKindParams", result: "Null" },
   "projects.list": { kind: "request", direction: "sproutToHost", result: "ProjectsListResult" },
+  "projects.open": { kind: "request", direction: "sproutToHost", params: "ProjectsOpenParams", result: "ProjectsOpenResult" },
   "projects.roots": { kind: "request", direction: "sproutToHost", params: "ProjectsRootsParams", result: "ProjectsRootsResult" },
   "projects.selection": { kind: "request", direction: "sproutToHost", result: "ProjectsSelectionResult" },
   "projects.setSelection": { kind: "request", direction: "sproutToHost", params: "ProjectsSetSelectionParams", result: "Null" },
@@ -1493,6 +1522,7 @@ export interface MethodTypes {
   "projects.active": { params: undefined; result: ProjectsActiveResult };
   "projects.addKind": { params: ProjectsAddKindParams; result: Null };
   "projects.list": { params: undefined; result: ProjectsListResult };
+  "projects.open": { params: ProjectsOpenParams; result: ProjectsOpenResult };
   "projects.roots": { params: ProjectsRootsParams; result: ProjectsRootsResult };
   "projects.selection": { params: undefined; result: ProjectsSelectionResult };
   "projects.setSelection": { params: ProjectsSetSelectionParams; result: Null };

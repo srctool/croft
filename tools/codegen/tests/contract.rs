@@ -36,6 +36,8 @@ const NOTE_METHODS: &[&str] = &[
     "projects.selection",
     "projects.setSelection",
     "projects.addKind",
+    // Not in the vault note yet: srctool/croft#260 (Wiki adds it to the Plugin API note).
+    "projects.open",
     "events.subscribe",
     "events.unsubscribe",
     "events.publish",

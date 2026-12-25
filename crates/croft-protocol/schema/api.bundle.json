@@ -1187,6 +1187,32 @@
       ],
       "type": "object"
     },
+    "ProjectsOpenParams": {
+      "additionalProperties": false,
+      "properties": {
+        "uri": {
+          "description": "A file:// address of a folder on this device. Opening a folder grants access to a place the sprout was not given, so the user is asked once per folder (Allow once, Allow for this session, Always allow). A folder that already is a project of the field needs no question.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "uri"
+      ],
+      "type": "object"
+    },
+    "ProjectsOpenResult": {
+      "properties": {
+        "project": {
+          "$ref": "#/definitions/Project",
+          "description": "The project now active in the calling window: the folder opened, or the one it already was."
+        }
+      },
+      "required": [
+        "project"
+      ],
+      "type": "object"
+    },
     "ProjectsRootsParams": {
       "properties": {
         "projectId": {
@@ -2533,6 +2559,12 @@
       "direction": "sprout-to-host",
       "kind": "request",
       "result": "ProjectsListResult"
+    },
+    "projects.open": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "ProjectsOpenParams",
+      "result": "ProjectsOpenResult"
     },
     "projects.roots": {
       "direction": "sprout-to-host",

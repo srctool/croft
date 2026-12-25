@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
+use tauri_specta::Event as _;
 
 use crate::fields_cmd::{self, AppState, CommandError};
 
@@ -48,6 +49,53 @@ impl ProjectsState {
     /// A project open in this window, or `None`.
     pub fn open_project(&self, window: &str, id: &str) -> Result<Option<Project>, CommandError> {
         Ok(self.lock()?.get(window, id).ok().cloned())
+    }
+}
+
+/// A sprout opened a project in `window` (`projects.open`): its title bar reads the projects again.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
+pub struct ProjectsChanged {
+    pub window: String,
+}
+
+/// `projects.open`: the core asks, the host owns the projects (ADR-58). The project opens in a
+/// window that shows the field, as `openers.open` does.
+pub struct HostProjectOpener(pub AppHandle);
+
+impl croft_core::api::ProjectOpener for HostProjectOpener {
+    fn open(&self, field: &str, root: &std::path::Path) -> Result<Project, String> {
+        let window = self
+            .0
+            .try_state::<AppState>()
+            .and_then(|state| {
+                state
+                    .workspace
+                    .lock()
+                    .ok()
+                    .and_then(|w| w.windows.windows_of(field).into_iter().next())
+            })
+            .ok_or_else(|| "No window shows this field.".to_owned())?;
+        let state = self
+            .0
+            .try_state::<ProjectsState>()
+            .ok_or_else(|| "Projects aren't ready.".to_owned())?;
+        let project = {
+            let mut projects = state.lock().map_err(|e| e.message)?;
+            let id = projects
+                .open(&window, field, root)
+                .map_err(|e| e.to_string())?;
+            projects
+                .get(&window, &id)
+                .map_err(|e| e.to_string())?
+                .clone()
+        };
+        if let Some(api) = self.0.try_state::<crate::api_cmd::ApiState>() {
+            api.api.images_prewarm(&project.id, &project.root);
+        }
+        if let Err(e) = (ProjectsChanged { window }).emit(&self.0) {
+            tracing::warn!("couldn't tell the shell about a new project: {e}");
+        }
+        Ok(project)
     }
 }
 
