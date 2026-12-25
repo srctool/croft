@@ -1260,6 +1260,57 @@
       ],
       "type": "object"
     },
+    "ProjectsWorktree": {
+      "properties": {
+        "branch": {
+          "description": "The branch it has checked out; absent when the head is detached.",
+          "type": "string"
+        },
+        "current": {
+          "description": "True for the worktree the project is.",
+          "type": "boolean"
+        },
+        "head": {
+          "description": "The commit at its head; absent on a branch with no commit yet.",
+          "type": "string"
+        },
+        "uri": {
+          "description": "A file:// address of the worktree's folder on this device, the form projects.open takes.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "uri",
+        "current"
+      ],
+      "type": "object"
+    },
+    "ProjectsWorktreesParams": {
+      "additionalProperties": false,
+      "properties": {
+        "projectId": {
+          "$ref": "#/definitions/ProjectId",
+          "description": "The project to ask about; the active project when left out."
+        }
+      },
+      "type": "object"
+    },
+    "ProjectsWorktreesResult": {
+      "properties": {
+        "worktrees": {
+          "description": "The worktrees of the repository the project is in, the main one first. Empty when the project isn't in a git repository. Read by the host: a sprout gets folders, branches and commits, never the repository's own directory. Needs the same permission as reading the project's files (fs read).",
+          "items": {
+            "$ref": "#/definitions/ProjectsWorktree"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "worktrees"
+      ],
+      "type": "object"
+    },
     "ProtocolCancelParams": {
       "properties": {
         "id": {
@@ -2613,6 +2664,12 @@
       "kind": "request",
       "params": "ProjectsSetSelectionParams",
       "result": "Null"
+    },
+    "projects.worktrees": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "ProjectsWorktreesParams",
+      "result": "ProjectsWorktreesResult"
     },
     "providers.available": {
       "direction": "sprout-to-host",

@@ -787,6 +787,48 @@ selection: Selection
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "ProjectsWorktree".
+ */
+export interface ProjectsWorktree {
+/**
+ * The branch it has checked out; absent when the head is detached.
+ */
+branch?: string
+/**
+ * True for the worktree the project is.
+ */
+current: boolean
+/**
+ * The commit at its head; absent on a branch with no commit yet.
+ */
+head?: string
+/**
+ * A file:// address of the worktree's folder on this device, the form projects.open takes.
+ */
+uri: string
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "ProjectsWorktreesParams".
+ */
+export interface ProjectsWorktreesParams {
+/**
+ * A project id.
+ */
+projectId?: string
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "ProjectsWorktreesResult".
+ */
+export interface ProjectsWorktreesResult {
+/**
+ * The worktrees of the repository the project is in, the main one first. Empty when the project isn't in a git repository. Read by the host: a sprout gets folders, branches and commits, never the repository's own directory. Needs the same permission as reading the project's files (fs read).
+ */
+worktrees: ProjectsWorktree[]
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "ProtocolCancelParams".
  */
 export interface ProtocolCancelParams {
@@ -1444,6 +1486,7 @@ export const METHODS = {
   "projects.roots": { kind: "request", direction: "sproutToHost", params: "ProjectsRootsParams", result: "ProjectsRootsResult" },
   "projects.selection": { kind: "request", direction: "sproutToHost", result: "ProjectsSelectionResult" },
   "projects.setSelection": { kind: "request", direction: "sproutToHost", params: "ProjectsSetSelectionParams", result: "Null" },
+  "projects.worktrees": { kind: "request", direction: "sproutToHost", params: "ProjectsWorktreesParams", result: "ProjectsWorktreesResult" },
   "providers.available": { kind: "request", direction: "sproutToHost", params: "ProvidersAvailableParams", result: "ProvidersAvailableResult" },
   "providers.call": { kind: "request", direction: "sproutToHost", params: "ProvidersCallParams", result: "Json" },
   "secrets.delete": { kind: "request", direction: "sproutToHost", params: "SecretsNameParams", result: "Null" },
@@ -1551,6 +1594,7 @@ export interface MethodTypes {
   "projects.roots": { params: ProjectsRootsParams; result: ProjectsRootsResult };
   "projects.selection": { params: undefined; result: ProjectsSelectionResult };
   "projects.setSelection": { params: ProjectsSetSelectionParams; result: Null };
+  "projects.worktrees": { params: ProjectsWorktreesParams; result: ProjectsWorktreesResult };
   "providers.available": { params: ProvidersAvailableParams; result: ProvidersAvailableResult };
   "providers.call": { params: ProvidersCallParams; result: Json };
   "secrets.delete": { params: SecretsNameParams; result: Null };

@@ -25,6 +25,7 @@
   "projects.selection": { "result": { "selection": { "projectId": "p1", "uris": ["croft://local/p1/src/main.rs"] } } },
   "projects.setSelection": { "params": { "selection": { "uris": [] } }, "result": null },
   "projects.addKind": { "params": { "projectId": "p1", "kind": "media" }, "result": null },
+  "projects.worktrees": { "params": {}, "result": { "worktrees": [{ "uri": "file:///Users/me/work/croft", "branch": "main", "head": "1111111111111111111111111111111111111111", "current": true }, { "uri": "file:///Users/me/work/croft-feature", "head": "2222222222222222222222222222222222222222", "current": false }] } },
   "projects.open": { "params": { "uri": "file:///Users/me/work/croft-feature" }, "result": { "project": { "id": "p2", "name": "croft-feature", "kinds": ["git"] } } },
 
   "events.subscribe": { "params": { "topic": "srctool.bloom.folderOpened" }, "result": null },
