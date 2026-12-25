@@ -518,7 +518,5 @@ Ruling: "tabs" means the project chips in the title bar; the active one keeps `�
 <<<<<<< HEAD
 - 2026-12-25 — plan update (srctool/croft#281, parent #278): T7 `companions.show` and `companions.hide` served by the real host added to `plans/tend-needs.md` after T6; order now puts sprout needs first (T1, T2, T7, T6, then T3 to T5), Wiki 2026-12-25.
 - Ruling: `companions.show` and `companions.hide` are served by the host, not through a new method — the schema already has them — cost if wrong: none seen.
-=======
 - 2026-12-25 — T2 (srctool/croft#249, #277) companion views get notifications: the companion area now keeps the topics each companion frame subscribed to (`Hearers`) and `main.ts` hands every sprout notification and every delivered topic to the area as well as the stage, so a companion hears `terminal.data`, `terminal.exit`, `settings.changed`, a sidecar's publishes, other sprouts' topics and `project.activated`/`project.closed`, also when its workbench is not mounted. No schema change; changelog `[Unreleased]` notes the fix. Not seen in a real window.
 - Ruling: the companion area routes by sprout and field itself, not through the stage — a companion's frame belongs to the area (ADR-52), and the stage only knows workbench frames — cost if wrong: two delivery paths to keep alike; folding the area's frames into the stage later removes one.
->>>>>>> origin/milestone/tend-needs
