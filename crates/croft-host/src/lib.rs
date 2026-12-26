@@ -21,6 +21,7 @@ mod keymap_cmd;
 mod layout_cmd;
 mod lifecycle_cmd;
 mod login_cmd;
+mod look_cmd;
 mod manage_cmd;
 mod mcp_cmd;
 mod menu_cmd;
@@ -138,6 +139,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             layout_cmd::layout_set_status_bar,
             layout_cmd::layout_stage_sizes,
             layout_cmd::layout_set_stage_size,
+            look_cmd::icon_look,
+            look_cmd::icon_look_set,
             login_cmd::login_state,
             login_cmd::login_set_start_at_login,
             notifications_cmd::notifications_list,
@@ -207,6 +210,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         ])
         .events(collect_events![
             notifications_cmd::NotificationsChanged,
+            look_cmd::IconLookChanged,
             dock_cmd::SproutsChanged,
             broker_cmd::PermissionAsked,
             sidecar_cmd::SidecarChanged,
@@ -333,6 +337,7 @@ pub fn run() {
             mcp_cmd::start(app.handle(), &data_paths()?);
             devwatch_cmd::start(app.handle(), data_paths()?);
             app.manage(layout_cmd::LayoutState::new(data_paths()?));
+            app.manage(look_cmd::LookState::new(data_paths()?));
             // Only reads the setting here: nothing is registered until the user turns it on.
             app.manage(login_cmd::LoginState::new(data_paths()?, app.handle()));
             app.manage(usage_cmd::UsageState::new(data_paths()?));
