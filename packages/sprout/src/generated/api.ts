@@ -1151,6 +1151,14 @@ switcherId: string
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "TerminalCommand".
+ */
+export interface TerminalCommand {
+args?: string[]
+program: string
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "TerminalDataParams".
  */
 export interface TerminalDataParams {
@@ -1177,9 +1185,26 @@ terminalId: string
  * via the `definition` "TerminalOpenParams".
  */
 export interface TerminalOpenParams {
+command?: TerminalCommand1
 cwd: Uri
+/**
+ * Variables added to the terminal's environment. Names that start with CROFT_ (any case) are refused with -32602.
+ */
+env?: {
+[k: string]: string
+}
 name?: string
+/**
+ * The shell to start. Ignored when command is given.
+ */
 shell?: string
+}
+/**
+ * A program to run in the terminal in place of a shell; the terminal ends with it and terminal.exit carries its exit code. Allowed as process.spawn allows it: a program on the search path must be named in the sprout's process permission, a path is only a program in the sprout's own storage (process = ["storage"]).
+ */
+export interface TerminalCommand1 {
+args?: string[]
+program: string
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
