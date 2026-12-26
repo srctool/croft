@@ -808,7 +808,8 @@ export class CroftApp extends LitElement {
   private dockShortcut(shortcut: Shortcut): boolean {
     const ids = this.dock.items.map((i) => i.id);
     if (!ids.length || this.flow === "first") return false;
-    if (shortcut === "showSprouts") void this.sproutButton?.show(); // null while the button is hidden
+    if (shortcut === "showSprouts")
+      void this.sproutButton?.show(); // null while the button is hidden
     else if (shortcut === "nextSprout") this.focusSprout(neighbour(ids, this.focused, 1));
     else if (shortcut === "previousSprout") this.focusSprout(neighbour(ids, this.focused, -1));
     else if (shortcut === "lastSprout") this.focusSprout(this.lastFocused);
