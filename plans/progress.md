@@ -514,3 +514,6 @@ Ruling: "tabs" means the project chips in the title bar; the active one keeps `�
 - 2026-12-26 — I2 merged into `milestone/icon-appearance` (srctool/croft#322, d318e06).
 - 2026-12-26 — I3: sprout tiles (`icons/tile.ts`, `icons/shape.ts`) in the picker, the floating button and the Sprouts page; Settings › Appearance; sample sprouts declare `icon_art` and `api = "^0.9"`.
 - 2026-12-26 — Ruling: `tile.test.ts` tests the pure `tileFace`, and Playwright tests what is drawn (no child SVG, the `error` fallback) — the shell's unit tests have no DOM and a DOM library would be a new dependency — cost if wrong: a rendering slip is only caught by the slower suite.
+- 2026-12-26 — I3 merged into `milestone/icon-appearance` (srctool/croft#323, 5ae4eca).
+- 2026-12-26 — I4: nine built-in app icons (`scripts/app-icons.py`), `app_icon.rs` applies the stored look at start, on change and for a new window; new crate `croft-dock-icon` holds the one `unsafe` call for the macOS Dock.
+- 2026-12-26 — Ruling: I4 does not wait for the new app icon (85cdc0b) to reach `develop`, though the plan said so — it only replaces the bundled icon files, which I4 does not touch, and srctool/croft#299 now goes through `milestone/tend-needs` — cost if wrong: Finder shows the old icon until that lands.
