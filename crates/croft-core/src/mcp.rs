@@ -402,6 +402,60 @@ pub struct Failure {
     pub message: String,
 }
 
+/// The chat an agent says a tool call comes from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Chat {
+    pub id: String,
+    pub title: Option<String>,
+}
+
+/// Who calls a tool: the agent by the name its client gave, and the chat when it said which.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Caller {
+    pub agent: String,
+    pub chat: Option<Chat>,
+}
+
+impl Caller {
+    /// The JSON a sprout receives as `caller` in `mcp.call`.
+    #[must_use]
+    pub fn to_json(&self) -> Value {
+        let mut caller = json!({ "agent": self.agent });
+        if let Some(chat) = &self.chat {
+            let mut entry = json!({ "id": chat.id });
+            if let Some(title) = &chat.title {
+                entry["title"] = json!(title);
+            }
+            caller["chat"] = entry;
+        }
+        caller
+    }
+
+    /// The caller of one `tools/call`: the session's agent, and the chat only when the client's
+    /// `_meta["croft/chat"]` names one (`{ id, title? }`). Nothing is guessed.
+    fn of(agent: &str, params: &Value) -> Self {
+        let chat = params
+            .get("_meta")
+            .and_then(|meta| meta.get("croft/chat"))
+            .and_then(|chat| {
+                let id = chat.get("id")?.as_str().filter(|id| !id.is_empty())?;
+                let title = chat
+                    .get("title")
+                    .and_then(Value::as_str)
+                    .filter(|t| !t.is_empty())
+                    .map(str::to_owned);
+                Some(Chat {
+                    id: id.to_owned(),
+                    title,
+                })
+            });
+        Self {
+            agent: agent.to_owned(),
+            chat,
+        }
+    }
+}
+
 /// What the server needs from the host.
 pub trait Host: Send + Sync + 'static {
     /// The field an agent sees when it doesn't name one: the window's field.
@@ -412,7 +466,13 @@ pub trait Host: Send + Sync + 'static {
     /// # Errors
     ///
     /// Whatever the sprout answers; `-32004` when it can't be reached.
-    fn call(&self, field: &str, tool: &Tool, input: &Value) -> Result<Value, Failure>;
+    fn call(
+        &self,
+        field: &str,
+        tool: &Tool,
+        input: &Value,
+        caller: &Caller,
+    ) -> Result<Value, Failure>;
 
     /// Asks the user whether an agent may use an `act` tool. No one to ask is no.
     fn approve(&self, field: &str, agent: &str, tool: &Tool) -> bool;
@@ -615,7 +675,8 @@ impl<H: Host> Server<H> {
         let answer = if tool.sprout == HOST_SPROUT {
             self.host.host_call(&session.field, &tool, &input)
         } else {
-            self.host.call(&session.field, &tool, &input)
+            let caller = Caller::of(&session.agent, params);
+            self.host.call(&session.field, &tool, &input, &caller)
         };
         record(if answer.is_ok() { "ok" } else { "error" });
         let (text, is_error) = match answer {

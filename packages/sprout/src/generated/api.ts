@@ -82,6 +82,38 @@ export type Null = null
 export type ProjectId = string
 
 /**
+ * The payload of the topic `<farmhand id>.agent.command` (srctool.farmhand.agent.command), published by Farmhand, not by the host, for a sprout that wants to mirror an agent's own shell commands read only (Tend's agent tab). A sprout subscribes to it with events.subscribe and declares nothing to publish. Farmhand may extend the payload; a subscriber ignores fields it doesn't know.
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "AgentCommandPayload".
+ */
+export interface AgentCommandPayload {
+/**
+ * The agent that ran the command.
+ */
+agent: string
+chat?: McpChat
+/**
+ * The command line as the agent ran it.
+ */
+command: string
+/**
+ * A croft:// address of the folder it ran in, when it is in a project.
+ */
+cwd?: string
+/**
+ * The output so far, as text; absent until there is some.
+ */
+output?: string
+}
+/**
+ * The chat it ran in, when known.
+ */
+export interface McpChat {
+id: string
+title?: string
+}
+/**
  * Binary data sent as text.
  * 
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
@@ -540,8 +572,26 @@ state: Json
  * via the `definition` "McpCallParams".
  */
 export interface McpCallParams {
+caller?: McpCaller
 input: Json
 tool: string
+}
+/**
+ * Who is calling. Always sent by a host that has it; absent from an older host.
+ */
+export interface McpCaller {
+/**
+ * The agent's name, as its MCP client gave it.
+ */
+agent: string
+chat?: McpChat1
+}
+/**
+ * The chat the call comes from, only when the agent's client said it (in the tools/call request's _meta["croft/chat"] as { id, title? }). Never guessed.
+ */
+export interface McpChat1 {
+id: string
+title?: string
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
@@ -550,6 +600,25 @@ tool: string
 export interface McpCallResult {
 isError?: boolean
 output: Json
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "McpCaller".
+ */
+export interface McpCaller1 {
+/**
+ * The agent's name, as its MCP client gave it.
+ */
+agent: string
+chat?: McpChat1
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "McpChat".
+ */
+export interface McpChat2 {
+id: string
+title?: string
 }
 /**
  * The host asks the sprout chosen as opener to show these resources. It activates and focuses the sprout, applies the layout, holds the request until the sprout's initialized, and sends it to the view the opener names (ADR-67).
