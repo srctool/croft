@@ -110,7 +110,7 @@ pub(super) fn project_dir(origin: &Origin<'_>, params: &Value) -> Result<PathBuf
 }
 
 /// Finds an executable by its bare name on `PATH` (and, on Windows, with `PATHEXT`).
-fn find(name: &str) -> Option<PathBuf> {
+pub(super) fn find(name: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     let extensions: Vec<String> = if cfg!(windows) {
         std::env::var("PATHEXT")
@@ -306,7 +306,11 @@ impl Api {
 
     /// Resolves `bin/ffmpeg` under the sprout's storage root. The path is relative, has no `.`,
     /// `..` or empty step, and the real file (after links) must still be inside storage.
-    fn storage_program(&self, origin: &Origin<'_>, relative: &str) -> Result<PathBuf, CallError> {
+    pub(super) fn storage_program(
+        &self,
+        origin: &Origin<'_>,
+        relative: &str,
+    ) -> Result<PathBuf, CallError> {
         let refused = || {
             denied(
                 "croft-process-spawn-denied",

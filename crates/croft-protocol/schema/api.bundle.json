@@ -1759,6 +1759,25 @@
       ],
       "type": "object"
     },
+    "TerminalCommand": {
+      "additionalProperties": false,
+      "properties": {
+        "args": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "program": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "program"
+      ],
+      "type": "object"
+    },
     "TerminalDataParams": {
       "properties": {
         "data": {
@@ -1802,13 +1821,25 @@
     },
     "TerminalOpenParams": {
       "properties": {
+        "command": {
+          "$ref": "#/definitions/TerminalCommand",
+          "description": "A program to run in the terminal in place of a shell; the terminal ends with it and terminal.exit carries its exit code. Allowed as process.spawn allows it: a program on the search path must be named in the sprout's process permission, a path is only a program in the sprout's own storage (process = [\"storage\"])."
+        },
         "cwd": {
           "$ref": "#/definitions/Uri"
+        },
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Variables added to the terminal's environment. Names that start with CROFT_ (any case) are refused with -32602.",
+          "type": "object"
         },
         "name": {
           "type": "string"
         },
         "shell": {
+          "description": "The shell to start. Ignored when command is given.",
           "type": "string"
         }
       },
