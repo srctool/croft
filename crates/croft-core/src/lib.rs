@@ -23,6 +23,7 @@ pub mod installer;
 pub mod keymap;
 pub mod lifecycle;
 pub mod login;
+pub mod look;
 pub mod manage;
 pub mod mcp;
 pub mod menu;

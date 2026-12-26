@@ -347,7 +347,7 @@ pub fn inspect(paths: &Paths, path: &Path) -> Result<Review, InstallerError> {
             let icon = sprouts
                 .manifest(&found)
                 .ok()
-                .and_then(|parsed| dock::icon(&found, &parsed));
+                .and_then(|parsed| dock::svg_of(&found, &parsed, "icon"));
             Ok(Review {
                 change: change(&sprouts, &found.id, &found.version)?,
                 trust: None,
