@@ -1434,7 +1434,9 @@ export const METHODS = {
   "clipboard.write": { kind: "request", direction: "sproutToHost", params: "ClipboardWriteParams", result: "Null" },
   "commands.execute": { kind: "request", direction: "both", params: "CommandsExecuteParams", result: "Json" },
   "commands.register": { kind: "request", direction: "sproutToHost", params: "CommandsRegisterParams", result: "Null" },
+  "companions.dock": { kind: "request", direction: "sproutToHost", params: "CompanionsViewParams", result: "Null" },
   "companions.hide": { kind: "request", direction: "sproutToHost", params: "CompanionsViewParams", result: "Null" },
+  "companions.openWorkbench": { kind: "request", direction: "sproutToHost", params: "CompanionsViewParams", result: "Null" },
   "companions.show": { kind: "request", direction: "sproutToHost", params: "CompanionsViewParams", result: "Null" },
   "events.event": { kind: "notification", direction: "hostToSprout", params: "EventsEventParams" },
   "events.publish": { kind: "request", direction: "sproutToHost", params: "EventsEventParams", result: "Null" },
@@ -1542,7 +1544,9 @@ export interface MethodTypes {
   "clipboard.write": { params: ClipboardWriteParams; result: Null };
   "commands.execute": { params: CommandsExecuteParams; result: Json };
   "commands.register": { params: CommandsRegisterParams; result: Null };
+  "companions.dock": { params: CompanionsViewParams; result: Null };
   "companions.hide": { params: CompanionsViewParams; result: Null };
+  "companions.openWorkbench": { params: CompanionsViewParams; result: Null };
   "companions.show": { params: CompanionsViewParams; result: Null };
   "events.event": { params: EventsEventParams; result: undefined };
   "events.publish": { params: EventsEventParams; result: Null };

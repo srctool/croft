@@ -114,6 +114,8 @@ const NOTE_METHODS: &[&str] = &[
     "switchers.setCurrent",
     "companions.show",
     "companions.hide",
+    "companions.dock",
+    "companions.openWorkbench",
     "integrations.available",
     "integrations.changed",
     "mcp.call",
