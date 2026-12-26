@@ -9,7 +9,9 @@
 use std::sync::Arc;
 
 use croft_core::api::Keychain;
-use croft_core::mcp::{self, Activity, AgentState, Agents, Failure, Host, Kind, Server, Tool};
+use croft_core::mcp::{
+    self, Activity, AgentState, Agents, Caller, Failure, Host, Kind, Server, Tool,
+};
 use croft_core::paths::Paths;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -35,7 +37,13 @@ impl Host for HostSide {
             .map(str::to_owned)
     }
 
-    fn call(&self, field: &str, tool: &Tool, input: &Value) -> Result<Value, Failure> {
+    fn call(
+        &self,
+        field: &str,
+        tool: &Tool,
+        input: &Value,
+        caller: &Caller,
+    ) -> Result<Value, Failure> {
         let unreachable = || Failure {
             code: -32004,
             message: "The sprout can't be reached.".into(),
@@ -47,7 +55,10 @@ impl Host for HostSide {
             field,
             &tool.sprout,
             None,
-            &json!({ "method": "mcp.call", "params": { "tool": tool.name, "input": input } }),
+            &json!({
+                "method": "mcp.call",
+                "params": { "tool": tool.name, "input": input, "caller": caller.to_json() }
+            }),
         ))
         .map_err(|e| Failure {
             code: i32::try_from(e.code.code()).unwrap_or(-32603),
