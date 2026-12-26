@@ -74,11 +74,13 @@ import { appSidecars, type RecoveryAction, type Sidecars } from "./sidecars.ts";
 import "./settings/croft-settings.ts";
 import type { CroftCompanionArea } from "./companion/croft-companion.ts";
 import type { CompanionChange } from "./companions.ts";
+import { createFakeLooks } from "./fake-core/look.ts";
 import { getLayout, type Layout } from "./layout.ts";
 import { Controller, keyOf } from "./lifecycle/controller.ts";
 import type { CroftStage } from "./lifecycle/croft-stage.ts";
 import type { StageArea } from "./lifecycle/divider.ts";
 import { appLifecycle, type Lifecycle } from "./lifecycle.ts";
+import { appLooks, defaultLook, type IconLook, type Looks } from "./look.ts";
 import "./companion/croft-companion.ts";
 import "./lifecycle/croft-stage.ts";
 import { appNotices, type Notices } from "./notices.ts";
@@ -262,6 +264,8 @@ export class CroftApp extends LitElement {
   private readonly usage: Usage = inApp ? appUsage : createFakeUsage();
   private installer: Installer = appInstaller;
   private readonly layout: Layout = getLayout();
+  private readonly looks: Looks = inApp ? appLooks : createFakeLooks();
+  @state() private iconLook: IconLook = defaultLook;
   private projects: Projects = inApp ? appProjects : noProjects;
   private readonly keymapPort: Keymap = inApp ? appKeymap : createFakeKeymap();
   private readonly agentsPort: Agents = inApp ? appAgents : createFakeAgents();
@@ -356,6 +360,11 @@ export class CroftApp extends LitElement {
     this.flow = (await this.core.fieldsList()).length === 0 ? "first" : null;
     this.stageSizes = await this.layout.stageSizes();
     this.statusBarShown = await this.layout.statusBar();
+    await this.looks.watch((look) => {
+      this.iconLook = look;
+    });
+    // A settings file that can't be read must not stop the window: the default look stays.
+    this.iconLook = await this.looks.get().catch(() => defaultLook);
     if (!inApp) this.login = createFakeLogin();
     try {
       const login = await this.login.state();
@@ -939,6 +948,7 @@ export class CroftApp extends LitElement {
       .prefs=${this.dock.prefs}
       .focused=${this.takeover || this.settingsPage ? null : this.focused}
       .badges=${this.badges}
+      .look=${this.iconLook}
       @croft-dock-action=${(e: CustomEvent<DockAction>) => void this.dockAction(e.detail)}
       @croft-dock-prefs=${(e: CustomEvent<DockPrefs>) => void this.saveDock(e.detail)}
     ></croft-sprout-button>`;
@@ -1147,6 +1157,8 @@ export class CroftApp extends LitElement {
           : this.settingsPage
             ? html`<croft-settings
                 .core=${this.core}
+                .looks=${this.looks}
+                .iconLook=${this.iconLook}
                 .usage=${this.usage}
                 .permissions=${this.permissions}
                 .settingsButtons=${this.settingsButtons}
@@ -1193,6 +1205,7 @@ export class CroftApp extends LitElement {
                         field=${this.field?.id ?? ""}
                         revision=${this.revision}
                         .memory=${this.liveMemory}
+                        .look=${this.iconLook}
                         @croft-sprouts-action=${(e: CustomEvent<SproutsAction>) =>
                           void this.sproutsAction(e.detail)}
                       ></croft-sprouts-page>`

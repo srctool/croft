@@ -21,6 +21,7 @@ pub struct SproutRowDto {
     pub version: String,
     pub dev: bool,
     pub icon: Option<String>,
+    pub icon_art: Option<String>,
     /// The pinned signing key; `null` for an unsigned sprout or a dev folder.
     pub key: Option<String>,
     pub parts: Vec<String>,
@@ -53,6 +54,7 @@ fn row(row: Row) -> SproutRowDto {
         version: row.version,
         dev: row.dev,
         icon: row.icon,
+        icon_art: row.icon_art,
         parts: row.parts,
         elsewhere: row.elsewhere,
     }

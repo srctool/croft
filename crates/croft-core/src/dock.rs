@@ -13,7 +13,7 @@ use toml_edit::{Array, Item, Table, value};
 use crate::paths::Paths;
 use crate::sprouts::{InstalledSprout, Sprouts, SproutsError};
 
-/// An icon is drawn at 18 px; anything larger than this is a mistake.
+/// An icon or a tile's art is drawn small; anything larger than this is a mistake.
 pub(crate) const ICON_LIMIT: u64 = 64 * 1024;
 
 /// How a field wants its sprout button and picker (FR-3).
@@ -33,6 +33,8 @@ pub struct DockItem {
     pub dev: bool,
     /// The sprout's SVG, or `None` to draw its initial.
     pub icon: Option<String>,
+    /// The color art for the sprout's tile, if it has any.
+    pub icon_art: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -69,7 +71,8 @@ impl Dock {
                 continue;
             }
             items.push(DockItem {
-                icon: icon(&sprout, &manifest),
+                icon: svg_of(&sprout, &manifest, "icon"),
+                icon_art: svg_of(&sprout, &manifest, "icon_art"),
                 id: sprout.id,
                 name: sprout.name,
                 dev: sprout.dev,
@@ -152,9 +155,10 @@ impl Dock {
     }
 }
 
-/// The manifest's `icon`, if it is an SVG of reasonable size inside the sprout's own folder.
-pub(crate) fn icon(sprout: &InstalledSprout, manifest: &Value) -> Option<String> {
-    let name = manifest.get("icon")?.as_str()?;
+/// The file the manifest names at `key`, if it is an SVG of reasonable size inside the sprout's
+/// own folder.
+pub(crate) fn svg_of(sprout: &InstalledSprout, manifest: &Value, key: &str) -> Option<String> {
+    let name = manifest.get(key)?.as_str()?;
     let root = fs::canonicalize(&sprout.dir).ok()?;
     let path = fs::canonicalize(root.join(name)).ok()?;
     let svg = path.extension().is_some_and(|ext| ext == "svg");

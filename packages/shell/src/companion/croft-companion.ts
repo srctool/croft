@@ -17,7 +17,7 @@ import { FrameHost } from "../frames/host.ts";
 import type { CompanionSurface, Controller, Saved } from "../lifecycle/controller.ts";
 
 /** The plugin API the shell speaks (`croft-protocol`). */
-const API_VERSION = "0.8.1";
+const API_VERSION = "0.9.0";
 const START_TIMEOUT_MS = 5000;
 const METHOD_NOT_FOUND = -32601;
 const SAVE_TIMEOUT_MS = 3000;
