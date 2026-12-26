@@ -99,6 +99,10 @@ export const commands = {
 	menuRun: (field: string, id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("menu_run", { field, id }, options),
 	/**  The buttons the field's sprouts contribute, with their status text as of now. */
 	settingsButtons: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<SettingsButtonDto_Serialize[]>("settings_buttons", { field }, options),
+	/**  The values the field's sprouts let the user set. */
+	settingsItems: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<SettingsItemDto_Serialize[]>("settings_items", { field }, options),
+	/**  Saves what the user chose (`value` is JSON text) and tells the sprout with `settings.changed`. */
+	settingsSet: (field: string, sprout: string, key: string, value: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("settings_set", { field, sprout, key, value }, options),
 	keymapPage: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<KeymapPageDto_Serialize>("keymap_page", { field }, options),
 	keymapCheck: (field: string, command: string, key: string, scope: string | null, options?: InvokeOptions) => __TAURI_INVOKE<KeyCheckDto_Serialize>("keymap_check", { field, command, key, scope }, options),
 	keymapBind: (field: string, command: string, key: string, scope: string | null, replace: boolean, options?: InvokeOptions) => __TAURI_INVOKE<KeymapPageDto_Serialize>("keymap_bind", { field, command, key, scope, replace }, options),
@@ -1063,6 +1067,50 @@ export type SettingsButtonDto_Serialize = {
 	command: string,
 	/**  The text of the setting the button names, when it has a value. */
 	status: string | null,
+};
+
+/**  A setting of a sprout that holds a value (srctool/croft#252), as the Settings page draws it. */
+export type SettingsItemDto = SettingsItemDto_Serialize | SettingsItemDto_Deserialize;
+
+/**  A setting of a sprout that holds a value (srctool/croft#252), as the Settings page draws it. */
+export type SettingsItemDto_Deserialize = {
+	sprout: string,
+	sprout_name: string,
+	key: string,
+	label: string,
+	/**  `number`, `text`, `path`, `choice` or `switch`. */
+	kind: string,
+	/**  The value now (the default until the user sets one), as JSON text. */
+	value: string,
+	min?: number | null,
+	max?: number | null,
+	step?: number | null,
+	options: SettingsOptionDto[],
+	/**  For a path: `file` or `folder`. */
+	mode?: string | null,
+};
+
+/**  A setting of a sprout that holds a value (srctool/croft#252), as the Settings page draws it. */
+export type SettingsItemDto_Serialize = {
+	sprout: string,
+	sprout_name: string,
+	key: string,
+	label: string,
+	/**  `number`, `text`, `path`, `choice` or `switch`. */
+	kind: string,
+	/**  The value now (the default until the user sets one), as JSON text. */
+	value: string,
+	min: number | null,
+	max: number | null,
+	step: number | null,
+	options: SettingsOptionDto[],
+	/**  For a path: `file` or `folder`. */
+	mode: string | null,
+};
+
+export type SettingsOptionDto = {
+	value: string,
+	label: string,
 };
 
 /**  A sidecar's state changed (FR-12): the shell shows or hides the recovery panel. */
