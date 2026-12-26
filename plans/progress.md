@@ -554,3 +554,4 @@ Ruling: "tabs" means the project chips in the title bar; the active one keeps `�
 - 2026-12-26 — Final review of the milestone branch: no critical findings. Fixed: color art couldn't be dragged to reorder (the image dragged itself).
 - 2026-12-26 — Ruling: on Windows the taskbar icon keeps the bundled art; only the small window icon follows the look — `set_icon` sends `ICON_SMALL` only and the big one needs another OS call, which the design (window icon) doesn't ask for — cost if wrong: Windows users see the setting do nothing to Croft's own icon.
 - 2026-12-26 — Review, deferred (minor): a failed save leaves the clicked radio selected; `sprout validate` passes art Croft ignores (over 64 KiB, or not `.svg`); the focus ring is round around squarer tiles.
+- 2026-12-26 — UX navigation plan approved by Wiki ("Yes to all, add #300"); milestone/ux-nav cut from develop; picks 1–6 taken as the plan's picks.
