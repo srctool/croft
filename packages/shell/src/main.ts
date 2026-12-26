@@ -15,7 +15,7 @@ import { type Core, type FieldDto, getCore } from "./core.ts";
 import type { CroftSproutButton, DockAction } from "./dock/croft-sprout-button.ts";
 import { appDock, type Dock, type DockPrefs, type DockState, emptyDock } from "./dock.ts";
 import "./dock/croft-sprout-button.ts";
-import { neighbour } from "./dock/model.ts";
+import { neighbour, showsSproutButton } from "./dock/model.ts";
 import { createFakeCalls } from "./fake-core/calls.ts";
 import { fakeCommands } from "./fake-core/commands.ts";
 import { demoProjects } from "./fake-core/demo.ts";
@@ -808,7 +808,7 @@ export class CroftApp extends LitElement {
   private dockShortcut(shortcut: Shortcut): boolean {
     const ids = this.dock.items.map((i) => i.id);
     if (!ids.length || this.flow === "first") return false;
-    if (shortcut === "showSprouts") void this.sproutButton?.show();
+    if (shortcut === "showSprouts") void this.sproutButton?.show(); // null while the button is hidden
     else if (shortcut === "nextSprout") this.focusSprout(neighbour(ids, this.focused, 1));
     else if (shortcut === "previousSprout") this.focusSprout(neighbour(ids, this.focused, -1));
     else if (shortcut === "lastSprout") this.focusSprout(this.lastFocused);
@@ -956,9 +956,9 @@ export class CroftApp extends LitElement {
     </camo-dialog>`;
   }
 
-  /** The button appears once the field has a sprout with a workbench (Container). */
+  /** The button appears once the field has two or more sprouts with a workbench (Container, #301). */
   private dockView() {
-    if (!this.dock.items.length || this.flow === "first") return nothing;
+    if (!showsSproutButton(this.dock.items.length) || this.flow === "first") return nothing;
     return html`<croft-sprout-button
       .items=${this.dock.items}
       .prefs=${this.dock.prefs}

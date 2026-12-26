@@ -14,6 +14,15 @@ export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
   return out;
 }
 
+/**
+ * Whether the floating sprout button is drawn: only when there is something to switch between.
+ * With one sprout on there is nothing to pick; Add Sprout stays in Settings › Sprouts, the app
+ * menu and the palette (srctool/croft#301).
+ */
+export function showsSproutButton(dockItems: number): boolean {
+  return dockItems >= 2;
+}
+
 /** The sprout `step` places on from the focused one, around the ends. */
 export function neighbour(
   ids: readonly string[],
