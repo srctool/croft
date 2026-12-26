@@ -3,6 +3,7 @@
 
 import type { InstalledSprout, ReviewPart } from "../install.ts";
 import type { SproutRow, Sprouts } from "../sprouts.ts";
+import { fakeIcons } from "./icons.ts";
 
 /** The two parts every fake sprout has. */
 export const FAKE_PARTS: readonly ReviewPart[] = [
@@ -47,7 +48,7 @@ export function createFakeSprouts(
       name: s.name,
       version: s.version,
       dev: s.dev,
-      icon: null,
+      ...fakeIcons(s.name),
       key: s.dev ? null : "RWQsampleKey",
       parts: FAKE_PARTS.filter((p) => here?.parts.includes(p.id)).map((p) => p.title),
       elsewhere: Object.entries(installed)

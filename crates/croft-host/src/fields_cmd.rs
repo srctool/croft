@@ -275,10 +275,12 @@ pub(crate) fn build_window(app: &AppHandle, label: &str) -> Result<(), CommandEr
     // Windows and Linux: the shell draws the title bar and the window buttons (FR-2).
     #[cfg(not(target_os = "macos"))]
     let builder = builder.decorations(false);
-    builder.build().map(|_| ()).map_err(|e| CommandError {
+    builder.build().map_err(|e| CommandError {
         code: "croft-host-window-create".into(),
         message: e.to_string(),
-    })
+    })?;
+    crate::app_icon::refresh(app);
+    Ok(())
 }
 
 /// "New Window with Field": opens a second window showing `field_id` and returns its label.

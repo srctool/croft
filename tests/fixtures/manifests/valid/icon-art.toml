@@ -1,0 +1,8 @@
+# A sprout with color art for its tile (API 0.9).
+id = "acme.art"
+name = "Art"
+version = "0.1.0"
+api = "^0.9"
+license = "MIT"
+icon = "icon.svg"
+icon_art = "icon-art.svg"
