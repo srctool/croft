@@ -70,6 +70,8 @@ export const commands = {
 	layoutSetStatusBar: (shown: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_status_bar", { shown }, options),
 	layoutStageSizes: (options?: InvokeOptions) => __TAURI_INVOKE<StageSizes_Serialize>("layout_stage_sizes", undefined, options),
 	layoutSetStageSize: (area: StageArea, size: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_stage_size", { area, size }, options),
+	iconLook: (options?: InvokeOptions) => __TAURI_INVOKE<IconLook>("icon_look", undefined, options),
+	iconLookSet: (look: IconLook, options?: InvokeOptions) => __TAURI_INVOKE<null>("icon_look_set", { look }, options),
 	/**  Whether Croft starts at login, and whether this computer offers the choice. */
 	loginState: (options?: InvokeOptions) => __TAURI_INVOKE<LoginStateDto>("login_state", undefined, options),
 	/**
@@ -225,6 +227,7 @@ export const events = {
 	companionsChanged: makeEvent<CompanionsChanged_Serialize, CompanionsChanged_Deserialize>("companions-changed"),
 	fullScreenChanged: makeEvent<FullScreenChanged, FullScreenChanged>("full-screen-changed"),
 	handoffAsked: makeEvent<HandoffAsked, HandoffAsked>("handoff-asked"),
+	iconLookChanged: makeEvent<IconLookChanged, IconLookChanged>("icon-look-changed"),
 	jobsChanged: makeEvent<JobsChanged, JobsChanged>("jobs-changed"),
 	keymapChanged: makeEvent<KeymapChanged, KeymapChanged>("keymap-changed"),
 	menuAction: makeEvent<MenuAction, MenuAction>("menu-action"),
@@ -449,6 +452,8 @@ export type DockItemDto_Deserialize = {
 	dev: boolean,
 	/**  SVG source, or `null` to draw the initial. */
 	icon?: string | null,
+	/**  SVG source of the color tile art, if the sprout has any. */
+	icon_art?: string | null,
 };
 
 export type DockItemDto_Serialize = {
@@ -457,6 +462,8 @@ export type DockItemDto_Serialize = {
 	dev: boolean,
 	/**  SVG source, or `null` to draw the initial. */
 	icon: string | null,
+	/**  SVG source of the color tile art, if the sprout has any. */
+	icon_art: string | null,
 };
 
 export type DockPrefsDto = DockPrefsDto_Serialize | DockPrefsDto_Deserialize;
@@ -572,6 +579,18 @@ export type HandoffAsked = {
 	/**  The `openers.handle` params as JSON text. */
 	params: string,
 };
+
+export type IconLook = {
+	shape: IconShape,
+	style: IconStyle,
+};
+
+/**  The look changed: every window draws its tiles again. */
+export type IconLookChanged = IconLook;
+
+export type IconShape = "squircle" | "circle" | "rounded";
+
+export type IconStyle = "color" | "tinted" | "mono";
 
 export type InstalledDto = {
 	id: string,
@@ -1246,6 +1265,7 @@ export type SproutRowDto_Deserialize = {
 	version: string,
 	dev: boolean,
 	icon?: string | null,
+	icon_art?: string | null,
 	/**  The pinned signing key; `null` for an unsigned sprout or a dev folder. */
 	key?: string | null,
 	parts: string[],
@@ -1258,6 +1278,7 @@ export type SproutRowDto_Serialize = {
 	version: string,
 	dev: boolean,
 	icon: string | null,
+	icon_art: string | null,
 	/**  The pinned signing key; `null` for an unsigned sprout or a dev folder. */
 	key: string | null,
 	parts: string[],

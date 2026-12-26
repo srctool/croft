@@ -88,6 +88,7 @@ test("FR-11 the pages are the settings map, and each unbuilt one says what will 
     "sprouts",
     "permissions",
     "options",
+    "appearance",
     "storage",
     "memory",
     "agents",

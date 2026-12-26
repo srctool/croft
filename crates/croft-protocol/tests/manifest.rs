@@ -482,3 +482,21 @@ fn fr32_sidecar_start_actions_and_status_items_accept_and_reject_each_rule() {
         }
     }
 }
+
+#[test]
+fn fr40_icon_art_warns_when_the_range_allows_an_older_api() {
+    for range in ["^0.6", "^0.7", "^0.8"] {
+        let text = format!(
+            "id = \"acme.art\"\nname = \"Art\"\nversion = \"0.1.0\"\napi = \"{range}\"\nlicense = \"MIT\"\nicon_art = \"icon-art.svg\"\n"
+        );
+        let (report, _) = validate_toml(&text);
+        assert!(report.is_valid(), "{range}:\n{}", show(&report));
+        assert!(
+            report
+                .warnings()
+                .any(|d| d.path == "api" && d.message.contains("icon_art needs api = \"^0.9\"")),
+            "{range}:\n{}",
+            show(&report)
+        );
+    }
+}
