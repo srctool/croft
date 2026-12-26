@@ -517,3 +517,7 @@ Ruling: "tabs" means the project chips in the title bar; the active one keeps `�
 - 2026-12-26 — I3 merged into `milestone/icon-appearance` (srctool/croft#323, 5ae4eca).
 - 2026-12-26 — I4: nine built-in app icons (`scripts/app-icons.py`), `app_icon.rs` applies the stored look at start, on change and for a new window; new crate `croft-dock-icon` holds the one `unsafe` call for the macOS Dock.
 - 2026-12-26 — Ruling: I4 does not wait for the new app icon (85cdc0b) to reach `develop`, though the plan said so — it only replaces the bundled icon files, which I4 does not touch, and srctool/croft#299 now goes through `milestone/tend-needs` — cost if wrong: Finder shows the old icon until that lands.
+- 2026-12-26 — I4 merged into `milestone/icon-appearance` (srctool/croft#324, 84a7d08).
+- 2026-12-26 — Final review of the milestone branch: no critical findings. Fixed: color art couldn't be dragged to reorder (the image dragged itself).
+- 2026-12-26 — Ruling: on Windows the taskbar icon keeps the bundled art; only the small window icon follows the look — `set_icon` sends `ICON_SMALL` only and the big one needs another OS call, which the design (window icon) doesn't ask for — cost if wrong: Windows users see the setting do nothing to Croft's own icon.
+- 2026-12-26 — Review, deferred (minor): a failed save leaves the clicked radio selected; `sprout validate` passes art Croft ignores (over 64 KiB, or not `.svg`); the focus ring is round around squarer tiles.

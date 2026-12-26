@@ -11,7 +11,8 @@ What the tests can't see. Tick a line when you've checked it on a build of the r
 - [ ] The white glyph on the blue accent tile is readable enough for you (about 2.4:1 in One Dark). (I3)
 - [ ] macOS, a bundled build: at start and on every change in Settings › Appearance, the Dock icon changes without a restart, and it is right again after quitting and opening. Nobody has watched this yet. (I4)
 - [ ] macOS: the Dock icon is full-bleed, like the new app icon. Check it doesn't look too big next to other apps. (I4)
-- [ ] Windows and Linux: the window and taskbar icon follows the choice, including a second window. Not tried by hand. (I4)
+- [ ] Windows and Linux: what follows the choice. Not tried by hand. On Windows expect the taskbar to keep the bundled icon: the Tauri call only sets the small window icon, which a window without a title bar doesn't show. (I4)
+- [ ] In the real app, drag a sprout in the picker by its color art: it moves, and the next click still opens it. (review fix)
 - [ ] The new Croft app icon (srctool/croft#299, in `milestone/tend-needs`) is in the release, or Finder shows the old icon while the Dock shows the new art. (I4)
 
 ## Release notes to check
