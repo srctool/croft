@@ -131,6 +131,8 @@
   "switchers.selected": { "params": { "switcherId": "environment", "itemId": "dev" } },
 
   "companions.show": { "params": { "viewId": "mirror" }, "result": null },
+  "companions.dock": { "params": { "viewId": "mirror" }, "result": null },
+  "companions.openWorkbench": { "params": { "viewId": "mirror" }, "result": null },
   "companions.hide": { "params": { "viewId": "mirror" }, "result": null },
 
   "integrations.available": { "params": { "interface": "scm" }, "result": { "available": false } },

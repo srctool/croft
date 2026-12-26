@@ -5439,7 +5439,21 @@ pub const METHODS: &[MethodInfo] = &[
         result: Some("Null"),
     },
     MethodInfo {
+        name: "companions.dock",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("CompanionsViewParams"),
+        result: Some("Null"),
+    },
+    MethodInfo {
         name: "companions.hide",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("CompanionsViewParams"),
+        result: Some("Null"),
+    },
+    MethodInfo {
+        name: "companions.openWorkbench",
         kind: MethodKind::Request,
         direction: Direction::SproutToHost,
         params: Some("CompanionsViewParams"),

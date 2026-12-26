@@ -20,6 +20,10 @@ use crate::install_cmd::InstallState;
 #[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
 pub struct CompanionsChanged {
     pub field: String,
+    /// Focus the sprout that was focused before the one that asked (`companions.dock`).
+    pub focus_previous: bool,
+    /// Focus this sprout (`companions.openWorkbench`).
+    pub focus_sprout: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]

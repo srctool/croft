@@ -387,7 +387,11 @@ export class CroftApp extends LitElement {
       await events.keymapChanged.listen(() => void this.syncMenu());
       // A sprout showed or hid its companion (`companions.show`): read what shows beside it again.
       await events.companionsChanged.listen(({ payload }) => {
-        if (payload.field === this.field?.id) void this.syncCompanions();
+        if (payload.field !== this.field?.id) return;
+        // A sprout moved itself to its companion or back (`companions.dock`, `openWorkbench`).
+        if (payload.focus_previous) this.focusSprout(this.lastFocused);
+        else if (payload.focus_sprout) this.focusSprout(payload.focus_sprout);
+        void this.syncCompanions();
       });
       // A dev sprout was saved: its views are made again from the folder (L2-21).
       await events.sproutDevChanged.listen(

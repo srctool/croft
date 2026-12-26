@@ -1176,6 +1176,57 @@ fn fr_48_a_sprout_shows_and_hides_its_companion_and_the_project_keeps_it() {
 }
 
 #[test]
+fn fr_48_a_sprout_moves_between_its_workbench_and_its_companion() {
+    let world = World::new();
+    let id = world.sprout("greenhouse", COMPANION);
+    let key = format!("{id}/mirror");
+    let state = || {
+        croft_core::projects::StateStore::new(world.paths.clone())
+            .load(&world.field, "p1")
+            .unwrap()
+            .companion
+    };
+    let focus = || {
+        let mut notices = world.notices.lock().unwrap();
+        let mut found = None;
+        while let Ok(notice) = notices.try_recv() {
+            if let Notice::CompanionsChanged { focus, .. } = notice {
+                found = Some(focus);
+            }
+        }
+        found
+    };
+    // Workbench to companion: it follows the focus, and the shell is told to go back.
+    world
+        .call(&id, "companions.dock", json!({ "viewId": "mirror" }))
+        .unwrap();
+    let docked = state();
+    assert_eq!(docked.open.as_deref(), Some(key.as_str()));
+    assert!(docked.follow);
+    assert_eq!(focus(), Some(croft_core::api::Focus::Previous));
+    // Companion to workbench: it closes, and the shell focuses the caller.
+    world
+        .call(
+            &id,
+            "companions.openWorkbench",
+            json!({ "viewId": "mirror" }),
+        )
+        .unwrap();
+    let back = state();
+    assert_eq!(back.open, None);
+    assert!(!back.follow);
+    assert_eq!(focus(), Some(croft_core::api::Focus::Sprout(id.clone())));
+    // Showing it the plain way doesn't follow.
+    world
+        .call(&id, "companions.dock", json!({ "viewId": "mirror" }))
+        .unwrap();
+    world
+        .call(&id, "companions.show", json!({ "viewId": "mirror" }))
+        .unwrap();
+    assert!(!state().follow);
+}
+
+#[test]
 fn fr_48_a_sprout_can_only_show_a_companion_it_declared() {
     let world = World::new();
     let id = world.sprout("greenhouse", COMPANION);
