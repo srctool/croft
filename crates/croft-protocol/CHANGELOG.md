@@ -6,6 +6,8 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ## [Unreleased]
 
+## [0.9.0], 2026-12-26
+
 ### Added
 - **`mcp.call` carries `caller { agent, chat? }`** (Tend names an agent's terminal tab after its chat; srctool/croft#251). `agent` is the name the agent's MCP client gave; `chat { id, title? }` is there only when the client said it, in the `tools/call` request's `_meta["croft/chat"]`, and is never guessed. Old hosts don't send `caller`, so a sprout treats it as optional.
 - **Topic `<farmhand id>.agent.command` and its payload type `AgentCommandPayload { agent, chat?, command, cwd?, output? }`** (srctool/croft#251). It is published by Farmhand (a sprout topic, not a host one) so another sprout, such as Tend, can mirror an agent's own shell commands read only; it subscribes with `events.subscribe`. Documented here and in the SDK types; the host adds no method.
