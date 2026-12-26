@@ -92,6 +92,17 @@ pub struct Origin<'a> {
     pub open: &'a [Project],
 }
 
+/// Where a call moves the focus (`companions.dock`, `companions.openWorkbench`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Focus {
+    /// Nowhere: the focus stays.
+    None,
+    /// To the sprout that was focused before the caller.
+    Previous,
+    /// To this sprout.
+    Sprout(String),
+}
+
 /// Something for a sprout (or the shell) that a call or the host caused.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Notice {
@@ -113,7 +124,7 @@ pub enum Notice {
     SwitchersChanged { field: String },
     /// A sprout showed or hid its companion (`companions.show`, `companions.hide`): the shell reads
     /// the field's companions again.
-    CompanionsChanged { field: String },
+    CompanionsChanged { field: String, focus: Focus },
     /// Something for the shell to draw that needs no answer: `notify`, `progress`, `badge` or
     /// `statusItem`, with the call's params.
     Ui {
@@ -485,6 +496,8 @@ const SERVED: &[&str] = &[
     "projects.worktrees",
     "companions.show",
     "companions.hide",
+    "companions.dock",
+    "companions.openWorkbench",
     "events.subscribe",
     "events.unsubscribe",
     "events.publish",

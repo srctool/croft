@@ -1042,6 +1042,15 @@ export class FakeHost {
         return null;
       },
 
+      "companions.dock": (_context, params) => {
+        this.companions.add(this.#declaredCompanion(params));
+        return null;
+      },
+      "companions.openWorkbench": (_context, params) => {
+        this.companions.delete(this.#declaredCompanion(params));
+        return null;
+      },
+
       "integrations.available": () => ({ available: false }),
     };
 

@@ -2440,7 +2440,19 @@
       "params": "CommandsRegisterParams",
       "result": "Null"
     },
+    "companions.dock": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "CompanionsViewParams",
+      "result": "Null"
+    },
     "companions.hide": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "CompanionsViewParams",
+      "result": "Null"
+    },
+    "companions.openWorkbench": {
       "direction": "sprout-to-host",
       "kind": "request",
       "params": "CompanionsViewParams",

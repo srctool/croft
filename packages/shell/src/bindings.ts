@@ -222,7 +222,7 @@ export const commands = {
 /** Events */
 export const events = {
 	apiNotice: makeEvent<ApiNotice_Serialize, ApiNotice_Deserialize>("api-notice"),
-	companionsChanged: makeEvent<CompanionsChanged, CompanionsChanged>("companions-changed"),
+	companionsChanged: makeEvent<CompanionsChanged_Serialize, CompanionsChanged_Deserialize>("companions-changed"),
 	fullScreenChanged: makeEvent<FullScreenChanged, FullScreenChanged>("full-screen-changed"),
 	handoffAsked: makeEvent<HandoffAsked, HandoffAsked>("handoff-asked"),
 	jobsChanged: makeEvent<JobsChanged, JobsChanged>("jobs-changed"),
@@ -365,8 +365,24 @@ export type CompanionDto = {
 };
 
 /**  A sprout showed or hid its companion (`companions.show`): the shell reads them again. */
-export type CompanionsChanged = {
+export type CompanionsChanged = CompanionsChanged_Serialize | CompanionsChanged_Deserialize;
+
+/**  A sprout showed or hid its companion (`companions.show`): the shell reads them again. */
+export type CompanionsChanged_Deserialize = {
 	field: string,
+	/**  Focus the sprout that was focused before the one that asked (`companions.dock`). */
+	focus_previous: boolean,
+	/**  Focus this sprout (`companions.openWorkbench`). */
+	focus_sprout?: string | null,
+};
+
+/**  A sprout showed or hid its companion (`companions.show`): the shell reads them again. */
+export type CompanionsChanged_Serialize = {
+	field: string,
+	/**  Focus the sprout that was focused before the one that asked (`companions.dock`). */
+	focus_previous: boolean,
+	/**  Focus this sprout (`companions.openWorkbench`). */
+	focus_sprout: string | null,
 };
 
 export type CompanionsDto = CompanionsDto_Serialize | CompanionsDto_Deserialize;

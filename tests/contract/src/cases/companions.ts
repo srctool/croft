@@ -10,6 +10,9 @@ export const companions: Case[] = [
       await fails("companions.show", { viewId: "nope" }, -32002);
       await fails("companions.hide", { viewId: "nope" }, -32002);
       await fails("companions.show", {}, -32602);
+      await fails("companions.dock", { viewId: "nope" }, -32002);
+      await fails("companions.openWorkbench", { viewId: "nope" }, -32002);
+      await fails("companions.dock", {}, -32602);
     },
   },
 ];
