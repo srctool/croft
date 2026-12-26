@@ -136,5 +136,5 @@
   "integrations.available": { "params": { "interface": "scm" }, "result": { "available": false } },
   "integrations.changed": { "params": { "interface": "scm", "available": true } },
 
-  "mcp.call": { "params": { "tool": "bloom.open", "input": { "uri": "croft://local/p1/shots" } }, "result": { "output": { "opened": true } } }
+  "mcp.call": { "params": { "tool": "bloom.open", "input": { "uri": "croft://local/p1/shots" }, "caller": { "agent": "claude-code", "chat": { "id": "c1", "title": "Fix the build" } } }, "result": { "output": { "opened": true } } }
 }

@@ -11,7 +11,9 @@ use std::sync::{Arc, Mutex};
 
 use croft_core::api::MemoryVault;
 use croft_core::fields::{FieldSpec, Fields};
-use croft_core::mcp::{Activity, AgentState, Agents, Failure, Host, Server, Tool, token};
+use croft_core::mcp::{
+    Activity, AgentState, Agents, Caller, Chat, Failure, Host, Server, Tool, token,
+};
 use croft_core::paths::Paths;
 use croft_core::sprouts::Sprouts;
 use serde_json::{Value, json};
@@ -19,6 +21,7 @@ use serde_json::{Value, json};
 #[derive(Default)]
 struct Seen {
     calls: Vec<(String, String, Value)>,
+    callers: Vec<Caller>,
     asked: Vec<String>,
 }
 
@@ -33,7 +36,14 @@ impl Host for FakeHost {
         Some(self.field.clone())
     }
 
-    fn call(&self, _field: &str, tool: &Tool, input: &Value) -> Result<Value, Failure> {
+    fn call(
+        &self,
+        _field: &str,
+        tool: &Tool,
+        input: &Value,
+        caller: &Caller,
+    ) -> Result<Value, Failure> {
+        self.seen.lock().unwrap().callers.push(caller.clone());
         self.seen.lock().unwrap().calls.push((
             tool.sprout.clone(),
             tool.name.clone(),
@@ -203,6 +213,61 @@ fn fr_45_a_new_agent_is_pending_a_blocked_one_is_refused_and_an_allowed_one_work
         names(&call(&server, &mut session, "tools/list", Value::Null)).len(),
         3
     );
+}
+
+#[test]
+fn fr_45_a_tool_call_tells_its_sprout_which_agent_and_chat_called() {
+    let world = World::new();
+    world.devices();
+    world.allow("claude-code");
+    let server = world.server(true);
+    let mut session = server.open(Some("claude-code"), None).unwrap();
+    let ask = |meta: Value, session: &mut _| {
+        call(
+            &server,
+            session,
+            "tools/call",
+            json!({ "name": "devices_screenshot", "arguments": {}, "_meta": meta }),
+        )
+    };
+    // No chat named: the agent only, nothing guessed.
+    ask(Value::Null, &mut session);
+    // A chat with and without a title.
+    ask(
+        json!({ "croft/chat": { "id": "c1", "title": "Fix the build" } }),
+        &mut session,
+    );
+    ask(json!({ "croft/chat": { "id": "c2" } }), &mut session);
+    // A chat that isn't `{ id }` is not a chat.
+    ask(json!({ "croft/chat": { "title": "no id" } }), &mut session);
+    ask(json!({ "croft/chat": "c3" }), &mut session);
+    let agent = |chat| Caller {
+        agent: "claude-code".into(),
+        chat,
+    };
+    let chat = |id: &str, title: Option<&str>| {
+        Some(Chat {
+            id: id.into(),
+            title: title.map(str::to_owned),
+        })
+    };
+    let seen = world.seen.lock().unwrap().callers.clone();
+    assert_eq!(
+        seen,
+        [
+            agent(None),
+            agent(chat("c1", Some("Fix the build"))),
+            agent(chat("c2", None)),
+            agent(None),
+            agent(None),
+        ]
+    );
+    // What the sprout gets on the wire.
+    assert_eq!(
+        agent(chat("c1", Some("T"))).to_json(),
+        json!({ "agent": "claude-code", "chat": { "id": "c1", "title": "T" } })
+    );
+    assert_eq!(agent(None).to_json(), json!({ "agent": "claude-code" }));
 }
 
 #[test]
