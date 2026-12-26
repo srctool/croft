@@ -18,7 +18,7 @@ use tokio::sync::broadcast;
 use crate::api::{Api, Notice};
 use crate::broker::Broker;
 use crate::devwatch::{DevChange, DevWatcher};
-use crate::mcp::{Failure, HOST_SPROUT, Host, Kind, Tool};
+use crate::mcp::{Caller, Failure, HOST_SPROUT, Host, Kind, Tool};
 use crate::paths::Paths;
 use crate::sidecars::{BrokeredHost, Key, Sidecars, Status, spec_for};
 use crate::sprouts::{Sprouts, SproutsError};
@@ -330,13 +330,19 @@ impl Host for AgentHost {
         Some(self.headless.field.clone())
     }
 
-    fn call(&self, _field: &str, tool: &Tool, input: &Value) -> Result<Value, Failure> {
+    fn call(
+        &self,
+        _field: &str,
+        tool: &Tool,
+        input: &Value,
+        caller: &Caller,
+    ) -> Result<Value, Failure> {
         // The router runs on a blocking thread, so waiting here doesn't hold up the runtime.
         self.runtime
             .block_on(self.headless.call(
                 &tool.sprout,
                 "mcp.call",
-                Some(json!({ "tool": tool.name, "input": input })),
+                Some(json!({ "tool": tool.name, "input": input, "caller": caller.to_json() })),
             ))
             .map_err(|e| Failure {
                 code: i32::try_from(e.code.code()).unwrap_or(-32603),

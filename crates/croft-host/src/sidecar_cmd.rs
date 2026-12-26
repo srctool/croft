@@ -179,6 +179,19 @@ pub fn forward(app: &AppHandle) {
                     status: dto(&key, status),
                 }
                 .emit(&app),
+                Event::Restarted { key, after } => {
+                    // The sprout's views that listen learn what the new process lost.
+                    let payload =
+                        serde_json::json!({ "sproutId": key.sprout, "after": after.name() });
+                    if let Some(api) = app.try_state::<crate::api_cmd::ApiState>()
+                        && let Err(e) =
+                            api.api
+                                .publish_host(&key.field, "sidecar.restarted", &payload)
+                    {
+                        tracing::warn!("couldn't tell a sprout its helper restarted: {e:?}");
+                    }
+                    Ok(())
+                }
                 Event::Published {
                     key,
                     topic,

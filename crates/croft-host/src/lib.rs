@@ -7,6 +7,7 @@
 //! `tauri-specta` generates their TypeScript types so the two sides cannot drift.
 
 mod api_cmd;
+mod app_icon;
 mod assets_cmd;
 pub mod automation;
 pub mod broker_cmd;
@@ -21,6 +22,7 @@ mod keymap_cmd;
 mod layout_cmd;
 mod lifecycle_cmd;
 mod login_cmd;
+mod look_cmd;
 mod manage_cmd;
 mod mcp_cmd;
 mod menu_cmd;
@@ -138,6 +140,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             layout_cmd::layout_set_status_bar,
             layout_cmd::layout_stage_sizes,
             layout_cmd::layout_set_stage_size,
+            look_cmd::icon_look,
+            look_cmd::icon_look_set,
             login_cmd::login_state,
             login_cmd::login_set_start_at_login,
             notifications_cmd::notifications_list,
@@ -150,6 +154,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             menu_cmd::menu_sync,
             menu_cmd::menu_run,
             settings_buttons_cmd::settings_buttons,
+            settings_buttons_cmd::settings_items,
+            settings_buttons_cmd::settings_set,
             keymap_cmd::keymap_page,
             keymap_cmd::keymap_check,
             keymap_cmd::keymap_bind,
@@ -175,6 +181,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             dock_cmd::sprouts_uninstall,
             lifecycle_cmd::lifecycle_focus,
             lifecycle_cmd::lifecycle_blur,
+            lifecycle_cmd::lifecycle_companion_show,
+            lifecycle_cmd::lifecycle_companion_hide,
             lifecycle_cmd::lifecycle_remembered,
             lifecycle_cmd::lifecycle_next_freeze,
             lifecycle_cmd::lifecycle_save,
@@ -205,7 +213,10 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         ])
         .events(collect_events![
             notifications_cmd::NotificationsChanged,
+            look_cmd::IconLookChanged,
             dock_cmd::SproutsChanged,
+            projects_cmd::ProjectsChanged,
+            companions_cmd::CompanionsChanged,
             broker_cmd::PermissionAsked,
             sidecar_cmd::SidecarChanged,
             sidecar_cmd::SidecarEvent,
@@ -309,6 +320,10 @@ pub fn run() {
             api.api.set_asker(std::sync::Arc::new(broker_cmd::HostAsker(
                 app.handle().clone(),
             )));
+            api.api
+                .set_project_opener(std::sync::Arc::new(projects_cmd::HostProjectOpener(
+                    app.handle().clone(),
+                )));
             app.manage(openers_cmd::HandoffState::default());
             api.api
                 .set_handoff(std::sync::Arc::new(openers_cmd::HostHandoff(
@@ -331,10 +346,14 @@ pub fn run() {
             mcp_cmd::start(app.handle(), &data_paths()?);
             devwatch_cmd::start(app.handle(), data_paths()?);
             app.manage(layout_cmd::LayoutState::new(data_paths()?));
+            app.manage(look_cmd::LookState::new(data_paths()?));
             // Only reads the setting here: nothing is registered until the user turns it on.
             app.manage(login_cmd::LoginState::new(data_paths()?, app.handle()));
             app.manage(usage_cmd::UsageState::new(data_paths()?));
-            app.manage(lifecycle_cmd::LifecycleState::new(data_paths()?));
+            app.manage(lifecycle_cmd::LifecycleState::new(
+                data_paths()?,
+                app.state::<sidecar_cmd::SidecarState>().sidecars.clone(),
+            ));
             app.manage(notifications_cmd::NotificationsState::default());
             notifications_cmd::forward(app.handle());
             app.manage(commands_cmd::CommandsState(Mutex::new(
@@ -366,6 +385,10 @@ pub fn run() {
             // No sidecar outlives the app (FR-26).
             if matches!(event, tauri::RunEvent::Exit) {
                 sidecar_cmd::stop_all(app);
+            }
+            // Not in `setup`: a dev build sets its own icon when it gets here.
+            if matches!(event, tauri::RunEvent::Ready) {
+                app_icon::refresh(app);
             }
         });
 }

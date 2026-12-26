@@ -10,7 +10,24 @@
     "McpCallParams": {
       "type": "object",
       "required": ["tool", "input"],
-      "properties": { "tool": { "type": "string", "minLength": 1 }, "input": { "$ref": "common.json#/definitions/Json" } }
+      "properties": {
+        "tool": { "type": "string", "minLength": 1 },
+        "input": { "$ref": "common.json#/definitions/Json" },
+        "caller": { "description": "Who is calling. Always sent by a host that has it; absent from an older host.", "$ref": "#/definitions/McpCaller" }
+      }
+    },
+    "McpCaller": {
+      "type": "object",
+      "required": ["agent"],
+      "properties": {
+        "agent": { "description": "The agent's name, as its MCP client gave it.", "type": "string", "minLength": 1 },
+        "chat": { "description": "The chat the call comes from, only when the agent's client said it (in the tools/call request's _meta[\"croft/chat\"] as { id, title? }). Never guessed.", "$ref": "#/definitions/McpChat" }
+      }
+    },
+    "McpChat": {
+      "type": "object",
+      "required": ["id"],
+      "properties": { "id": { "type": "string", "minLength": 1 }, "title": { "type": "string" } }
     },
     "McpCallResult": {
       "type": "object",

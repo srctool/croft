@@ -7,7 +7,7 @@ import type { Instance, Lifecycle, Running, ViewInfo } from "../lifecycle.ts";
 export interface FakeSprout {
   /** `false` plays a sprout without `saveState`. */
   readonly hooks?: boolean;
-  readonly scope?: "project" | "field";
+  readonly scope?: "project" | "field" | "window";
   /** The sprout asks for `ui.pictureInPicture`. */
   readonly pictureInPicture?: boolean;
   /** A real sprout's folder under `sprouts/`, whose views are loaded instead of the stand-in. */
@@ -52,16 +52,25 @@ export function createFakeLifecycle(
   const entries = new Map<string, Entry>();
   const saved = new Map<string, string>();
   const focused = new Map<string, string>();
-  const key = (i: Instance): string => `${i.sprout}\n${i.project ?? ""}`;
+  const key = (i: Instance): string => `${i.sprout}\n${i.project ?? ""}\n${i.companion ?? ""}`;
   let clock = 0;
-  const blur = (): void => {
-    for (const entry of entries.values()) if (entry.state === "active") entry.state = "hidden";
+  /** Hides what is shown of one kind: the workbench, or the companions. */
+  const hideShown = (companions: boolean): void => {
+    for (const entry of entries.values()) {
+      if (entry.state === "active" && Boolean(entry.instance.companion) === companions) {
+        entry.state = "hidden";
+      }
+    }
   };
+  const blur = (): void => hideShown(false);
   const fake: FakeLifecycle = {
     budget,
     focus: async (field, project, sprout) => {
       const like = sprouts[sprout] ?? {};
-      const instance = { sprout, project: like.scope === "field" ? null : project };
+      const instance = {
+        sprout,
+        project: like.scope === "field" || like.scope === "window" ? null : project,
+      };
       if (project) focused.set(`${field}/${project}`, sprout);
       const before = entries.get(key(instance));
       blur();
@@ -79,6 +88,7 @@ export function createFakeLifecycle(
         name: name.charAt(0).toUpperCase() + name.slice(1),
         version: "0.2.0",
         picture_in_picture: like.pictureInPicture ?? false,
+        window_scoped: like.scope === "window",
         layouts: [],
         layout: null,
         views: like.folder
@@ -116,6 +126,14 @@ export function createFakeLifecycle(
       };
     },
     blur: async () => blur(),
+    companionShow: async (field, sprout, companion) => {
+      const instance: Instance = { sprout, project: null, companion };
+      hideShown(true);
+      clock += 1;
+      entries.set(key(instance), { instance, state: "active", kept: null, used: clock });
+      return saved.get(`${field}/${key(instance)}`) ?? null;
+    },
+    companionHide: async () => hideShown(true),
     remembered: async (field, project) => focused.get(`${field}/${project}`) ?? null,
     nextFreeze: async () => {
       const live = [...entries.values()].filter((e) => e.state !== "frozen");

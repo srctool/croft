@@ -275,10 +275,12 @@ pub(crate) fn build_window(app: &AppHandle, label: &str) -> Result<(), CommandEr
     // Windows and Linux: the shell draws the title bar and the window buttons (FR-2).
     #[cfg(not(target_os = "macos"))]
     let builder = builder.decorations(false);
-    builder.build().map(|_| ()).map_err(|e| CommandError {
+    builder.build().map_err(|e| CommandError {
         code: "croft-host-window-create".into(),
         message: e.to_string(),
-    })
+    })?;
+    crate::app_icon::refresh(app);
+    Ok(())
 }
 
 /// "New Window with Field": opens a second window showing `field_id` and returns its label.
@@ -305,5 +307,12 @@ pub fn window_closed(app: &AppHandle, label: &str) {
         && let Ok(mut w) = state.workspace.lock()
     {
         w.windows.close(label);
+    }
+    // A window other than the first is gone for good: what its window-scoped sprouts saved for it
+    // goes too (ADR-62). `main` keeps its state: it is the window that comes back at launch.
+    if label != "main"
+        && let Some(state) = app.try_state::<AppState>()
+    {
+        let _ = croft_core::projects::StateStore::new(state.paths.clone()).forget_window(label);
     }
 }

@@ -25,13 +25,31 @@ export interface Stage {
   unload(key: string): void;
 }
 
+/** The companion area's side of freezing: it owns the companions' frames (ADR-52). */
+export interface CompanionSurface {
+  /** Whether the companion (`sprout/id`) has a frame loaded. */
+  has(key: string): boolean;
+  save(key: string): Promise<Saved>;
+  unload(key: string): void;
+}
+
+/** A workbench is `sprout\nproject`; a companion adds `\ncompanion`, so the two never collide. */
 export const keyOf = (instance: Instance): string =>
-  `${instance.sprout}\n${instance.project ?? ""}`;
+  `${instance.sprout}\n${instance.project ?? ""}${instance.companion ? `\n${instance.companion}` : ""}`;
+
+/** The companion a key names, if it names one. */
+const companionOf = (key: string): Instance | null => {
+  const [sprout, , companion] = key.split("\n");
+  return sprout && companion ? { sprout, project: null, companion } : null;
+};
 
 export interface Open {
   readonly instance: Instance;
+  /** The field the views were opened under: a window-scoped sprout keeps it across switches. */
   readonly field: string;
   readonly name: string;
+  /** Belongs to the window, not to a field (ADR-62): a field switch leaves it running. */
+  readonly windowScoped: boolean;
 }
 
 export class Controller {
@@ -45,6 +63,9 @@ export class Controller {
   /** Each sprout's version and parts, as last told. */
   #shapes: ReadonlyMap<string, string> = new Map();
   #queue: Promise<unknown> = Promise.resolve();
+  #companions: CompanionSurface | null = null;
+  /** The field the companions were last shown in: where their state is kept. */
+  #companionField = "";
 
   constructor(
     private readonly core: Lifecycle,
@@ -54,6 +75,12 @@ export class Controller {
 
   get focused(): Open | null {
     return (this.#focused === null ? null : this.#open.get(this.#focused)) ?? null;
+  }
+
+  /** The sprout of this window that stays across field switches and has the focus, if any. */
+  get focusedWindowSprout(): string | null {
+    const open = this.focused;
+    return open?.windowScoped ? open.instance.sprout : null;
   }
 
   get liveCount(): number {
@@ -76,13 +103,13 @@ export class Controller {
     this.#asked = { field, project, sprout };
     const leaving = [...this.#open].filter(
       ([, open]) =>
-        open.field !== field ||
+        (!open.windowScoped && open.field !== field) ||
         (open.instance.project !== null && open.instance.project !== project),
     );
     // The focused views are among them: only a hidden instance can be frozen.
     if (leaving.length) await this.core.blur();
     for (const [key, open] of leaving) {
-      if (open.field !== field) await this.#drop(key);
+      if (open.field !== field && !open.windowScoped) await this.#drop(key);
       else await this.#freeze(key);
     }
     const before = this.#focused;
@@ -91,7 +118,16 @@ export class Controller {
       this.stage.show(null);
       await this.core.blur();
     } else {
-      const opening = await this.core.focus(field, project, sprout);
+      // A window-scoped sprout that is already open is shown under the field it started in: it
+      // may be off in the field the window shows now (ADR-62).
+      const window = [...this.#open.values()].find(
+        (open) => open.windowScoped && open.instance.sprout === sprout,
+      );
+      const opening = await this.core.focus(
+        window?.field ?? field,
+        window ? null : project,
+        sprout,
+      );
       const key = keyOf(opening.instance);
       this.#focused = key;
       this.#names.set(key, opening.name);
@@ -102,6 +138,7 @@ export class Controller {
           instance: opening.instance,
           field,
           name: opening.name,
+          windowScoped: opening.window_scoped ?? false,
         });
         this.stage.open(key, opening, field);
       }
@@ -115,7 +152,9 @@ export class Controller {
   /** The Memory page's Freeze. */
   freeze(key: string): Promise<void> {
     return this.#then(async () => {
-      if (key !== this.#focused) await this.#freeze(key);
+      const companion = companionOf(key);
+      if (companion?.companion) await this.#freezeCompanion(companion, companion.companion);
+      else if (key !== this.#focused) await this.#freeze(key);
       this.changed();
     });
   }
@@ -123,7 +162,55 @@ export class Controller {
   /** The Memory page's Stop: saves what it can, then unloads. */
   stop(key: string): Promise<void> {
     return this.#then(async () => {
-      if (key !== this.#focused) await this.#drop(key);
+      const companion = companionOf(key);
+      if (companion?.companion) {
+        // Saved if it can be, then unloaded and forgotten by the lifecycle.
+        const frame = `${companion.sprout}/${companion.companion}`;
+        if (this.#companions?.has(frame)) {
+          const saved = await this.#companions.save(frame);
+          if (saved.kind === "saved") {
+            await this.core.save(this.#companionField, companion, saved.state).catch(() => {});
+          }
+          this.#companions.unload(frame);
+        }
+        await this.core.close(companion);
+      } else if (key !== this.#focused) await this.#drop(key);
+      this.changed();
+    });
+  }
+
+  /** The companion area says it holds the companions' frames. */
+  attachCompanions(surface: CompanionSurface): void {
+    this.#companions = surface;
+  }
+
+  /**
+   * A companion is shown (FR-48). Gives back its saved state, to restore if its frame has to be
+   * made; then makes room, which may freeze a hidden view of any kind.
+   */
+  showCompanion(field: string, sprout: string, companion: string): Promise<string | null> {
+    return this.#thenValue(async () => {
+      this.#companionField = field;
+      const state = await this.core.companionShow(field, sprout, companion);
+      await this.#fit();
+      this.changed();
+      return state;
+    });
+  }
+
+  /** No companion is shown: the one that was is hidden, and may be frozen. */
+  hideCompanions(): Promise<void> {
+    return this.#then(async () => {
+      await this.core.companionHide();
+      await this.#fit();
+      this.changed();
+    });
+  }
+
+  /** A companion left the rail: its views are gone, so it stops counting. */
+  companionGone(sprout: string, companion: string): Promise<void> {
+    return this.#then(async () => {
+      await this.core.close({ sprout, project: null, companion });
       this.changed();
     });
   }
@@ -147,6 +234,8 @@ export class Controller {
       const changed = new Set<string>();
       for (const [key, open] of [...this.#open]) {
         const { sprout } = open.instance;
+        // A window-scoped sprout isn't part of any field's dock, so its absence means nothing.
+        if (open.windowScoped) continue;
         if (!shapes.has(sprout)) {
           this.#unload(key);
           await this.core.close(open.instance);
@@ -177,6 +266,10 @@ export class Controller {
   }
 
   #then(step: () => Promise<void>): Promise<void> {
+    return this.#thenValue(step);
+  }
+
+  #thenValue<T>(step: () => Promise<T>): Promise<T> {
     const next = this.#queue.then(step);
     // A failed step is reported to its caller and doesn't stop the later ones.
     this.#queue = next.catch(() => {});
@@ -188,9 +281,37 @@ export class Controller {
     for (let turn = 0; turn < 100; turn++) {
       const next = await this.core.nextFreeze();
       if (!next) return;
+      if (next.companion) {
+        await this.#freezeCompanion(next, next.companion);
+        continue;
+      }
       const key = keyOf(next);
       if (this.#open.has(key)) await this.#freeze(key);
       else await this.core.close(next);
+    }
+  }
+
+  /** A hidden companion: saved and unloaded like a workbench, or kept if it can't be saved. */
+  async #freezeCompanion(instance: Instance, companion: string): Promise<void> {
+    const key = `${instance.sprout}/${companion}`;
+    const surface = this.#companions;
+    if (!surface?.has(key)) {
+      await this.core.close(instance);
+      return;
+    }
+    const saved = await surface.save(key);
+    if (saved.kind === "saved") {
+      try {
+        await this.core.save(this.#companionField, instance, saved.state);
+      } catch (error) {
+        console.error("croft: couldn't keep a companion's state", error);
+        await this.core.kept(instance, false);
+        return;
+      }
+      await this.core.frozen(instance);
+      surface.unload(key);
+    } else {
+      await this.core.kept(instance, saved.kind === "no-hooks");
     }
   }
 

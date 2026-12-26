@@ -20,9 +20,22 @@
     "fs.changed": "EventsFsChangedPayload",
     "fs.rescan": "EventsFsRescanPayload",
     "theme.changed": "EventsThemePayload",
-    "keymap.changed": "EventsKeymapPayload"
+    "keymap.changed": "EventsKeymapPayload",
+    "sidecar.restarted": "EventsSidecarRestartedPayload"
   },
   "definitions": {
+    "AgentCommandPayload": {
+      "description": "The payload of the topic `<farmhand id>.agent.command` (srctool.farmhand.agent.command), published by Farmhand, not by the host, for a sprout that wants to mirror an agent's own shell commands read only (Tend's agent tab). A sprout subscribes to it with events.subscribe and declares nothing to publish. Farmhand may extend the payload; a subscriber ignores fields it doesn't know.",
+      "type": "object",
+      "required": ["agent", "command"],
+      "properties": {
+        "agent": { "description": "The agent that ran the command.", "type": "string", "minLength": 1 },
+        "chat": { "description": "The chat it ran in, when known.", "$ref": "mcp.json#/definitions/McpChat" },
+        "command": { "description": "The command line as the agent ran it.", "type": "string" },
+        "cwd": { "description": "A croft:// address of the folder it ran in, when it is in a project.", "type": "string" },
+        "output": { "description": "The output so far, as text; absent until there is some.", "type": "string" }
+      }
+    },
     "EventsTopicParams": {
       "type": "object",
       "required": ["topic"],
@@ -37,6 +50,15 @@
       "type": "object",
       "required": ["sproutId"],
       "properties": { "sproutId": { "$ref": "common.json#/definitions/SproutId" } }
+    },
+    "EventsSidecarRestartedPayload": {
+      "description": "The sprout's sidecar started again after an earlier process in this run ended, so whatever the sprout kept in the sidecar's memory (an open repository) is gone: open it again from the state you saved. Sent to the sprout's views that subscribed, after the new process is up; the first start of a run is not a restart. `after` is why the earlier process ended: it was stopped for being idle, it died, or it was restarted or turned off and on again.",
+      "type": "object",
+      "required": ["sproutId", "after"],
+      "properties": {
+        "sproutId": { "$ref": "common.json#/definitions/SproutId" },
+        "after": { "type": "string", "enum": ["idle", "crash", "restart"] }
+      }
     },
     "EventsFieldPayload": {
       "type": "object",

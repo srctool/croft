@@ -56,7 +56,9 @@ fn pack(name: &str) -> Vec<u8> {
             }
         }
     }
-    builder.file("icon.svg", &fs::read(source.join("icon.svg")).unwrap());
+    for file in ["icon.svg", "icon-art.svg"] {
+        builder.file(file, &fs::read(source.join(file)).unwrap());
+    }
     builder.signed(&support::key()).build()
 }
 

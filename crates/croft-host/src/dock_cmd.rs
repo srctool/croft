@@ -45,6 +45,8 @@ pub struct DockItemDto {
     pub dev: bool,
     /// SVG source, or `null` to draw the initial.
     pub icon: Option<String>,
+    /// SVG source of the color tile art, if the sprout has any.
+    pub icon_art: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -76,6 +78,7 @@ pub fn dock_state(state: State<'_, InstallState>, field: String) -> Result<DockD
                 name: item.name,
                 dev: item.dev,
                 icon: item.icon,
+                icon_art: item.icon_art,
             })
             .collect(),
     })

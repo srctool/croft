@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { createFakeLifecycle } from "../fake-core/lifecycle.ts";
 import type { Opening } from "../lifecycle.ts";
-import { Controller, keyOf, type Saved, type Stage } from "./controller.ts";
+import { type CompanionSurface, Controller, keyOf, type Saved, type Stage } from "./controller.ts";
 
 /** Views as plain objects: what they hold is their state. */
 class FakeStage implements Stage {
@@ -178,5 +178,122 @@ describe("FR-23 parts that change", () => {
     await controller.reload("a");
     expect(stage.view("a")).toBeUndefined();
     expect(stage.view("b")?.shown).toBe(true);
+  });
+});
+
+/** Companion frames as plain objects: what they hold is their state. */
+class FakeCompanions implements CompanionSurface {
+  readonly frames = new Map<string, { text: string }>();
+  has(key: string): boolean {
+    return this.frames.has(key);
+  }
+  async save(key: string): Promise<Saved> {
+    return { kind: "saved", state: JSON.stringify({ text: this.frames.get(key)?.text }) };
+  }
+  unload(key: string): void {
+    this.frames.delete(key);
+  }
+}
+
+describe("FR-48 companions are frozen on their own", () => {
+  const withCompanion = () => {
+    const core = createFakeLifecycle({}, 100);
+    const stage = new FakeStage();
+    const controller = new Controller(core, stage);
+    const companions = new FakeCompanions();
+    controller.attachCompanions(companions);
+    return { core, stage, controller, companions };
+  };
+
+  it("freezes the hidden workbench and leaves the shown companion running", async () => {
+    const { stage, controller, companions } = withCompanion();
+    await controller.show("work", "p1", "graft");
+    companions.frames.set("graft/changes", { text: "typing" });
+    await controller.showCompanion("work", "graft", "changes");
+    // Beside another sprout the companion stays shown; Graft's own workbench is what goes.
+    await controller.show("work", "p1", "tend");
+    expect(stage.view("graft")).toBeUndefined();
+    expect(companions.frames.get("graft/changes")).toEqual({ text: "typing" });
+    expect(stage.view("tend")?.shown).toBe(true);
+  });
+
+  it("freezes a hidden companion while its workbench stays live, and restores it later", async () => {
+    const { stage, controller, companions } = withCompanion();
+    await controller.show("work", "p1", "graft");
+    companions.frames.set("graft/changes", { text: "typing" });
+    await controller.showCompanion("work", "graft", "changes");
+    await controller.hideCompanions();
+    // Over budget with the companion the least recently used hidden view: it is saved and unloaded.
+    await controller.show("work", "p1", "tend");
+    await controller.show("work", "p1", "graft");
+    expect(companions.frames.has("graft/changes")).toBe(false);
+    expect(stage.view("graft")?.shown).toBe(true);
+    // Shown again, it is given what it saved.
+    const state = await controller.showCompanion("work", "graft", "changes");
+    expect(JSON.parse(state ?? "{}")).toEqual({ text: "typing" });
+  });
+
+  it("stops counting a companion that left the rail", async () => {
+    const { core, controller, companions } = withCompanion();
+    companions.frames.set("graft/changes", { text: "" });
+    await controller.showCompanion("work", "graft", "changes");
+    await controller.companionGone("graft", "changes");
+    expect(await core.running()).toEqual([]);
+  });
+
+  it("the Memory page can freeze and stop a hidden companion by its own row", async () => {
+    const { core, controller, companions } = withCompanion();
+    await controller.show("work", "p1", "graft");
+    companions.frames.set("graft/changes", { text: "typing" });
+    await controller.showCompanion("work", "graft", "changes");
+    await controller.hideCompanions();
+    const key = keyOf({ sprout: "graft", project: null, companion: "changes" });
+    expect(key).not.toBe(keyOf({ sprout: "graft", project: null }));
+    await controller.freeze(key);
+    expect(companions.frames.has("graft/changes")).toBe(false);
+    const row = (await core.running()).find((r) => r.instance.companion === "changes");
+    expect(row?.state).toBe("frozen");
+    await controller.stop(key);
+    expect((await core.running()).some((r) => r.instance.companion === "changes")).toBe(false);
+  });
+});
+
+describe("FR-5 a window-scoped sprout stays through a field switch (ADR-62)", () => {
+  const withWindowSprout = () => {
+    const core = createFakeLifecycle({ chat: { scope: "window" } }, 600);
+    const stage = new FakeStage();
+    const controller = new Controller(core, stage);
+    return { core, stage, controller };
+  };
+
+  it("keeps its views, and the field it was opened under, when the window shows another field", async () => {
+    const { stage, controller } = withWindowSprout();
+    await controller.show("work", "p1", "chat");
+    const view = stage.views.get(keyOf({ sprout: "chat", project: null }));
+    if (view) view.text = "a running task";
+    // The window switches to the other field and focuses another sprout there.
+    await controller.show("home", "p9", "notes");
+    expect(stage.views.has(keyOf({ sprout: "chat", project: null }))).toBe(true);
+    expect(stage.log).toEqual(["open chat", "open notes"]);
+    // It is still shown when focus comes back, under the field it started in, with no second open.
+    await controller.show("home", "p9", "chat");
+    expect(stage.views.get(keyOf({ sprout: "chat", project: null }))).toEqual({
+      text: "a running task",
+      shown: true,
+    });
+    expect(stage.log).toEqual(["open chat", "open notes"]);
+    expect(controller.focused?.field).toBe("work");
+  });
+
+  it("stays when the new field's dock doesn't list it, and a sprout of the old field still goes", async () => {
+    const { stage, controller } = withWindowSprout();
+    await controller.show("work", "p1", "chat");
+    await controller.show("work", "p1", "notes");
+    await controller.show("home", "p9", "tasks");
+    // `notes` belonged to the old field and is dropped; `chat` is the window's.
+    expect(stage.log).toContain("unload notes");
+    // The new field's dock lists neither.
+    await controller.sync(new Map([["tasks", "1:"]]));
+    expect(stage.views.has(keyOf({ sprout: "chat", project: null }))).toBe(true);
   });
 });

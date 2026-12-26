@@ -18,6 +18,7 @@
 mod ask;
 mod b64;
 mod commands;
+mod companions_api;
 mod desktop;
 mod events;
 mod fs;
@@ -54,6 +55,7 @@ pub use ask::Asker;
 pub use desktop::{Desktop, OsDesktop};
 pub use jobs::Job;
 pub use openers::{Handoff, Picker};
+pub use projects::ProjectOpener;
 pub use providers::Provider;
 pub use secrets::{Keychain, MemoryVault, StoreError, Vault};
 pub use switchers::Switcher;
@@ -90,6 +92,17 @@ pub struct Origin<'a> {
     pub open: &'a [Project],
 }
 
+/// Where a call moves the focus (`companions.dock`, `companions.openWorkbench`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Focus {
+    /// Nowhere: the focus stays.
+    None,
+    /// To the sprout that was focused before the caller.
+    Previous,
+    /// To this sprout.
+    Sprout(String),
+}
+
 /// Something for a sprout (or the shell) that a call or the host caused.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Notice {
@@ -109,6 +122,9 @@ pub enum Notice {
     CommandsChanged,
     /// A sprout reported or lost the items of a switcher; read them with [`Api::switchers`].
     SwitchersChanged { field: String },
+    /// A sprout showed or hid its companion (`companions.show`, `companions.hide`): the shell reads
+    /// the field's companions again.
+    CompanionsChanged { field: String, focus: Focus },
     /// Something for the shell to draw that needs no answer: `notify`, `progress`, `badge` or
     /// `statusItem`, with the call's params.
     Ui {
@@ -197,6 +213,7 @@ pub struct Api {
     asker: Mutex<Option<Arc<dyn Asker>>>,
     provider: Mutex<Option<Arc<dyn Provider>>>,
     handoff: Mutex<Option<Arc<dyn Handoff>>>,
+    opener: Mutex<Option<Arc<dyn ProjectOpener>>>,
     picker: Mutex<Option<Arc<dyn Picker>>>,
     presenter: Mutex<Option<Arc<dyn Presenter>>>,
     clipboard: Mutex<Option<Arc<dyn Clipboard>>>,
@@ -223,6 +240,7 @@ impl Api {
             asker: Mutex::new(None),
             provider: Mutex::new(None),
             handoff: Mutex::new(None),
+            opener: Mutex::new(None),
             picker: Mutex::new(None),
             presenter: Mutex::new(None),
             clipboard: Mutex::new(None),
@@ -424,7 +442,8 @@ impl Api {
             "fs" => self.fs(origin, &permissions, method, params),
             "streams" => self.streams(origin, &permissions, method, params),
             "commands" => self.commands(origin, method, params),
-            "projects" => self.projects(origin, method, params),
+            "projects" => self.projects(origin, &permissions, method, params),
+            "companions" => self.companions_call(origin, method, params),
             "events" => self.events(origin, method, params),
             "settings" => self.settings(origin, method, params),
             "storage" => self.storage(origin, method),
@@ -473,6 +492,12 @@ const SERVED: &[&str] = &[
     "projects.selection",
     "projects.setSelection",
     "projects.addKind",
+    "projects.open",
+    "projects.worktrees",
+    "companions.show",
+    "companions.hide",
+    "companions.dock",
+    "companions.openWorkbench",
     "events.subscribe",
     "events.unsubscribe",
     "events.publish",

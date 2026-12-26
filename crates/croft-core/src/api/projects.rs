@@ -5,16 +5,170 @@
 //! open in its window by id and address, never by path; it can set the file tree's selection
 //! and add a kind to a project.
 
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
 use serde_json::{Value, json};
 
 use super::CallError;
 use super::{Api, Origin, invalid, missing, project_json, text};
 use crate::address::{Address, LOCAL};
+use crate::broker::Request;
+use crate::projects::Project;
+
+/// Who opens a folder as a project in a window of a field. The host owns projects (ADR-58), so
+/// the core asks it; without one `projects.open` isn't served.
+pub trait ProjectOpener: Send + Sync + 'static {
+    /// Opens `root` (a canonical folder) in the field's window and makes it the active project.
+    ///
+    /// # Errors
+    ///
+    /// The words to give the sprout when the folder can't be opened.
+    fn open(&self, field: &str, root: &Path) -> Result<Project, String>;
+}
+
+/// The folder a `file://` address names on this device.
+fn file_uri_folder(uri: &str) -> Option<PathBuf> {
+    let rest = uri.strip_prefix("file://")?;
+    // `file://localhost/…` and `file:///…` both name this device.
+    let rest = rest.strip_prefix("localhost").unwrap_or(rest);
+    let rest = rest.strip_prefix('/')?;
+    let mut bytes = Vec::with_capacity(rest.len());
+    let mut raw = rest.bytes();
+    while let Some(b) = raw.next() {
+        if b == b'%' {
+            let hex: Vec<u8> = raw.by_ref().take(2).collect();
+            let value = u8::from_str_radix(std::str::from_utf8(&hex).ok()?, 16).ok()?;
+            bytes.push(value);
+        } else {
+            bytes.push(b);
+        }
+    }
+    let text = String::from_utf8(bytes).ok()?;
+    // A drive letter keeps no leading slash; everything else is absolute.
+    let path = if text.as_bytes().get(1) == Some(&b':') {
+        PathBuf::from(text)
+    } else {
+        PathBuf::from(format!("/{text}"))
+    };
+    path.is_absolute().then_some(path)
+}
+
+/// The `file://` address of a folder: the inverse of [`file_uri_folder`].
+fn file_uri(path: &Path) -> String {
+    let text = path.to_string_lossy().replace('\\', "/");
+    let mut out = String::from("file://");
+    if !text.starts_with('/') {
+        out.push('/');
+    }
+    for b in text.bytes() {
+        if b.is_ascii_alphanumeric() || b"/-._~:".contains(&b) {
+            out.push(char::from(b));
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
 
 impl Api {
+    /// Who opens projects for `projects.open`.
+    pub fn set_project_opener(&self, opener: Arc<dyn ProjectOpener>) {
+        *self
+            .opener
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(opener);
+    }
+
+    /// `projects.open`: a folder becomes the active project of the calling window.
+    fn projects_open(
+        &self,
+        origin: &Origin<'_>,
+        permissions: &[Value],
+        params: &Value,
+    ) -> Result<Value, CallError> {
+        let uri = text(params, "uri")?;
+        let folder = file_uri_folder(uri).ok_or_else(|| {
+            invalid(
+                "croft-projects-open-invalid",
+                "`uri` is a file:// address of a folder on this device.",
+            )
+        })?;
+        let notfound = || missing("croft-projects-open-notFound", "That folder doesn't exist.");
+        // Links are followed so the user is asked about, and a grant is kept for, the real folder.
+        let real = std::fs::canonicalize(folder).map_err(|_| notfound())?;
+        if !real.is_dir() {
+            return Err(notfound());
+        }
+        let opener = self
+            .opener
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+            .ok_or_else(|| super::not_served("projects.open"))?;
+        // A project the window has open is nothing new to ask about.
+        let known = origin
+            .open
+            .iter()
+            .any(|p| p.root == real || std::fs::canonicalize(&p.root).is_ok_and(|r| r == real));
+        if !known {
+            self.allow(origin, permissions, &Request::ProjectsOpen(real.clone()))?;
+        }
+        let project = opener
+            .open(origin.field, &real)
+            .map_err(|e| super::fail(-32603, "croft-projects-open-failed", e))?;
+        let state = self.lock();
+        Ok(json!({ "project": project_json(&project, state.kinds.get(&project.id)) }))
+    }
+
+    /// `projects.worktrees`: the worktrees of the repository a project is in.
+    fn projects_worktrees(
+        &self,
+        origin: &Origin<'_>,
+        permissions: &[Value],
+        params: &Value,
+    ) -> Result<Value, CallError> {
+        self.require_fs_read(origin, permissions)?;
+        let wanted = params.get("projectId").and_then(Value::as_str);
+        let project = match wanted {
+            Some(id) => origin
+                .open
+                .iter()
+                .chain(origin.project)
+                .find(|p| p.id == id)
+                .ok_or_else(|| {
+                    missing(
+                        "croft-api-projects-worktrees-notFound",
+                        "That project isn't open here.",
+                    )
+                })?,
+            None => origin.project.ok_or_else(|| {
+                missing(
+                    "croft-api-projects-worktrees-noProject",
+                    "No project is open.",
+                )
+            })?,
+        };
+        let worktrees: Vec<Value> = crate::worktrees::list(&project.root)
+            .into_iter()
+            .map(|w| {
+                let mut entry = json!({ "uri": file_uri(&w.root), "current": w.current });
+                if let Some(branch) = w.branch {
+                    entry["branch"] = json!(branch);
+                }
+                if let Some(head) = w.head {
+                    entry["head"] = json!(head);
+                }
+                entry
+            })
+            .collect();
+        Ok(json!({ "worktrees": worktrees }))
+    }
+
     pub(super) fn projects(
         &self,
         origin: &Origin<'_>,
+        permissions: &[Value],
         method: &str,
         params: &Value,
     ) -> Result<Value, CallError> {
@@ -29,6 +183,8 @@ impl Api {
             open
         };
         match method {
+            "projects.open" => self.projects_open(origin, permissions, params),
+            "projects.worktrees" => self.projects_worktrees(origin, permissions, params),
             "projects.list" => {
                 let state = self.lock();
                 Ok(json!({
@@ -97,7 +253,7 @@ impl Api {
                         .ok_or_else(|| invalid("croft-api-call-invalid", "A uri is text."))?;
                     let inside = uri
                         .parse::<Address>()
-                        .is_ok_and(|a| a.is_local() && a.project() == id);
+                        .is_ok_and(|a| a.is_local() && a.project() == id && a.query().is_none());
                     if !inside {
                         return Err(invalid(
                             "croft-api-projects-selection-outside",

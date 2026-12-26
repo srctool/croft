@@ -27,6 +27,7 @@ pub const HOST_TOPICS: &[&str] = &[
     "fs.rescan",
     "theme.changed",
     "keymap.changed",
+    "sidecar.restarted",
 ];
 
 /// The largest payload a sprout publishes.
@@ -56,6 +57,7 @@ fn typed(topic: &str, payload: &Value) -> bool {
         "fs.rescan" => shaped::<types::EventsFsRescanPayload>(payload),
         "theme.changed" => shaped::<types::EventsThemePayload>(payload),
         "keymap.changed" => shaped::<types::EventsKeymapPayload>(payload),
+        "sidecar.restarted" => shaped::<types::EventsSidecarRestartedPayload>(payload),
         _ => false,
     }
 }

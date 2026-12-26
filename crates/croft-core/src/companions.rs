@@ -72,6 +72,9 @@ pub struct CompanionState {
     pub dismissed: BTreeSet<String>,
     /// Open beside every sprout.
     pub keep_open: bool,
+    /// Docked by its own sprout (`companions.dock`): shows beside whichever sprout is focused,
+    /// until the sprout, or the user, closes it.
+    pub follow: bool,
     pub mode: Mode,
     pub width: Option<u32>,
     /// The last one used, for the toggle key.
@@ -241,6 +244,7 @@ pub fn shown<'a>(
     if let Some(key) = &state.open
         && let Some(companion) = companions.iter().find(|c| c.key() == *key)
         && (state.keep_open
+            || state.follow
             || focused.is_some_and(|f| {
                 state.opened_on.as_deref() == Some(f) || beside(integrations, &companion.sprout, f)
             })
@@ -267,15 +271,50 @@ pub fn toggle(
     if showing.as_deref() == Some(key) {
         state.open = None;
         state.opened_on = None;
+        state.follow = false;
         state.dismissed.insert(key.to_owned());
     } else if companions.iter().any(|c| c.key() == key) {
         state.open = Some(key.to_owned());
         state.opened_on = focused.map(str::to_owned);
+        state.follow = false;
         state.dismissed.remove(key);
         state.last = Some(key.to_owned());
         // Opening it again from the strip also expands it.
         state.mode = Mode::Docked;
     }
+}
+
+/// A sprout asked for its companion to show (`companions.show`): it opens beside the sprout that
+/// asked, like the rail icon does, and is not dismissed any more.
+pub fn show(state: &mut CompanionState, key: &str, beside_sprout: &str) {
+    state.open = Some(key.to_owned());
+    state.opened_on = Some(beside_sprout.to_owned());
+    state.follow = false;
+    state.dismissed.remove(key);
+    state.last = Some(key.to_owned());
+    state.mode = Mode::Docked;
+}
+
+/// A sprout asked for its companion to hide (`companions.hide`): the one that is open closes and
+/// does not open by itself again, as when the user closes it. Any other state is left alone.
+pub fn hide(state: &mut CompanionState, key: &str) {
+    if state.open.as_deref() == Some(key) {
+        state.open = None;
+        state.opened_on = None;
+        state.follow = false;
+    }
+    state.dismissed.insert(key.to_owned());
+}
+
+/// A sprout asked to move to its companion (`companions.dock`): the companion opens and follows
+/// the focus, so it stays when the shell focuses the sprout that was focused before.
+pub fn dock(state: &mut CompanionState, key: &str) {
+    state.open = Some(key.to_owned());
+    state.opened_on = None;
+    state.follow = true;
+    state.dismissed.remove(key);
+    state.last = Some(key.to_owned());
+    state.mode = Mode::Docked;
 }
 
 /// The width the area is dragged to, kept inside the limits.

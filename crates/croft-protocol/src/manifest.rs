@@ -460,6 +460,15 @@ fn semantic_checks(report: &mut Report, manifest: &Value) {
             format!("`{}` isn't a SemVer range like ^0.6: {error}", text("api")),
         ),
         Ok(range) => {
+            // A 0.6 to 0.8 host refuses the whole manifest over a key it doesn't know.
+            let older =
+                (6..=8).any(|minor| range.matches(&semver::Version::new(0, minor, u64::MAX)));
+            if older && manifest.get("icon_art").is_some() {
+                report.warning(
+                    "api",
+                    "icon_art needs api = \"^0.9\": older hosts refuse a manifest that has it",
+                );
+            }
             let served = crate::api_version();
             if !crate::handshake::serves(&range, &served) {
                 report.warning("api", format!("`{}` doesn't match plugin API {served}, the version these tools serve, so a host that serves it would refuse this sprout", text("api")));
@@ -607,7 +616,12 @@ fn semantic_checks(report: &mut Report, manifest: &Value) {
         .flatten()
         .enumerate()
     {
-        if entry.get("kind").and_then(Value::as_str) != Some("button") {
+        let kind = entry.get("kind").and_then(Value::as_str);
+        if let Some(kind) = kind.filter(|k| SETTING_KINDS.contains(k)) {
+            check_setting(report, index, kind, entry);
+            continue;
+        }
+        if kind != Some("button") {
             continue;
         }
         if let Some(command) = entry.get("command").and_then(Value::as_str)
@@ -803,6 +817,68 @@ fn wide_permissions(report: &mut Report, at: &str, permissions: Option<&Value>) 
             format!("{at}.network"),
             "`*` allows every host: the installer flags it; name the hosts instead",
         );
+    }
+}
+
+/// The kinds of setting that hold a value (srctool/croft#252), beside the `button`.
+const SETTING_KINDS: [&str; 5] = ["number", "text", "path", "choice", "switch"];
+
+/// What the schema can't say: the default is of the kind's type, a number's range holds together
+/// and its default is in it, a choice's default is one of its options.
+fn check_setting(report: &mut Report, index: usize, kind: &str, entry: &Value) {
+    let at = |field: &str| format!("contributes.settings[{index}].{field}");
+    let Some(default) = entry.get("default") else {
+        return; // the schema already reports a missing default
+    };
+    let wrong = |report: &mut Report, what: &str| {
+        report.error(
+            at("default"),
+            format!("the default of a `{kind}` must be {what}"),
+        );
+    };
+    match kind {
+        "number" => {
+            let Some(value) = default.as_f64() else {
+                return wrong(report, "a number");
+            };
+            let min = entry.get("min").and_then(Value::as_f64);
+            let max = entry.get("max").and_then(Value::as_f64);
+            if let (Some(min), Some(max)) = (min, max)
+                && min > max
+            {
+                report.error(at("min"), "`min` is larger than `max`");
+            }
+            if min.is_some_and(|min| value < min) || max.is_some_and(|max| value > max) {
+                report.error(at("default"), "the default is outside `min` and `max`");
+            }
+        }
+        "switch" => {
+            if !default.is_boolean() {
+                wrong(report, "true or false");
+            }
+        }
+        "choice" => {
+            let Some(value) = default.as_str() else {
+                return wrong(report, "one of the option values");
+            };
+            let options = entry.get("options").and_then(Value::as_array);
+            let listed = options.is_some_and(|options| {
+                options
+                    .iter()
+                    .any(|o| o.get("value").and_then(Value::as_str) == Some(value))
+            });
+            if !listed {
+                report.error(
+                    at("default"),
+                    "the default must be one of the option values",
+                );
+            }
+        }
+        _ => {
+            if !default.is_string() {
+                wrong(report, "text");
+            }
+        }
     }
 }
 
