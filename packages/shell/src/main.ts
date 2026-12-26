@@ -23,6 +23,7 @@ import { createFakeDock } from "./fake-core/dock.ts";
 import { createFakeNotices } from "./fake-core/notices.ts";
 import { createFakeProjects } from "./fake-core/projects.ts";
 import { createFakeSprouts } from "./fake-core/sprouts.ts";
+import { escContext, escLeavesPage } from "./page-header/model.ts";
 import type { CroftPalette, PaletteChoice } from "./palette/croft-palette.ts";
 import "./palette/croft-palette.ts";
 import { type Agents, appAgents, createFakeAgents } from "./agents.ts";
@@ -278,6 +279,12 @@ export class CroftApp extends LitElement {
     if (event.key === "Escape" && this.fullScreen) {
       event.preventDefault();
       void this.ui.exitFullScreen();
+      return;
+    }
+    // Esc leaves a full page the way Back does, unless something inside has the key (#302).
+    if (this.settingsPage && !this.takeover && escLeavesPage(escContext(event))) {
+      event.preventDefault();
+      this.settingsPage = null;
       return;
     }
     const shortcut = shortcutFor(event, this.chrome?.mac ?? false);
@@ -1179,6 +1186,7 @@ export class CroftApp extends LitElement {
                 .permissions=${this.permissions}
                 .settingsButtons=${this.settingsButtons}
                 .settingsTick=${this.settingsTick}
+                .backTo=${this.dock.items.find((i) => i.id === this.focused)?.name ?? ""}
                 .keymap=${this.keymapPort}
                 .agents=${this.agentsPort}
                 .companions=${this.companionsPort}

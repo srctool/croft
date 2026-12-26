@@ -66,13 +66,13 @@ test("FR-11 Memory shows numbers and keeps the budget", async ({ page }) => {
   await expect(settings(page).getByRole("spinbutton")).toHaveValue("800");
 });
 
-test("FR-11 unbuilt pages say so, and Close returns to the workbench", async ({ page }) => {
+test("FR-11 unbuilt pages say so, and Back returns to the workbench", async ({ page }) => {
   await open(page);
   await nav(page, "Updates").click();
   await expect(
     settings(page).getByText("Updates are checked once releases of Croft exist."),
   ).toBeVisible();
-  await settings(page).locator('camo-button[text="Close"]').click();
+  await settings(page).locator("camo-button[data-page-back]").click();
   await expect(settings(page)).toHaveCount(0);
   await expect(page.getByText("No sprout focused.")).toBeVisible();
 });
@@ -140,3 +140,11 @@ for (const name of ["Look", "Permissions", "Storage", "Memory"]) {
     expect(found).toEqual([]);
   });
 }
+
+test("#302 Settings names the sprout Back returns to, and Esc leaves it too", async ({ page }) => {
+  await open(page);
+  await expect(settings(page).locator("camo-button[data-page-back]")).toBeVisible();
+  await expect(settings(page).getByRole("heading", { name: /Settings/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(settings(page)).toHaveCount(0);
+});

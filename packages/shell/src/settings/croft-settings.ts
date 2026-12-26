@@ -17,6 +17,7 @@ import type { Permissions, PermissionsPage } from "../permissions.ts";
 import type { SettingsButton, SettingsButtons, SettingsItem } from "../settings-buttons.ts";
 import { ACCENTS, schemeFor } from "../theme/compact.ts";
 import type { MemoryReport, Storage, Usage } from "../usage.ts";
+import "../page-header/croft-page-header.ts";
 import "./croft-agents.ts";
 import "./croft-integrations.ts";
 import "./croft-keymap.ts";
@@ -159,6 +160,8 @@ export class CroftSettings extends LitElement {
   @property({ attribute: false }) settingsButtons!: SettingsButtons;
   /** Counts the `settings.changed` notices of sprouts, so the buttons' status text is read again. */
   @property({ type: Number }) settingsTick = 0;
+  /** The sprout Back returns to ("Tend"): the one that was focused when Settings opened. */
+  @property() backTo = "";
   @state() private buttons: SettingsButton[] | null = null;
   @state() private settingItems: SettingsItem[] = [];
   /** Whether keys are shown the Mac way. */
@@ -672,14 +675,12 @@ export class CroftSettings extends LitElement {
         )}
       </nav>
       <section aria-label=${title}>
-        <header>
-          <h1>${title}</h1>
-          <camo-button
-            appearance="ghost"
-            text="Close"
-            @click=${() => this.emit("croft-settings-close")}
-          ></camo-button>
-        </header>
+        <croft-page-header
+          place=${this.backTo}
+          heading="Settings"
+          trail=${title}
+          @croft-page-back=${() => this.emit("croft-settings-close")}
+        ></croft-page-header>
         ${this.error ? html`<p role="alert">${this.error}</p>` : nothing} ${this.body()}
       </section>`;
   }
