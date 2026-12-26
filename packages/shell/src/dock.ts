@@ -16,6 +16,8 @@ export interface DockItem {
   readonly dev: boolean;
   /** SVG source, or `null` to draw the initial. */
   readonly icon: string | null;
+  /** SVG source of the color tile art, if the sprout has any. */
+  readonly iconArt: string | null;
 }
 
 export interface DockState {
@@ -42,7 +44,15 @@ const bindings = () => import("./bindings.ts");
 const commands = async () => (await bindings()).commands;
 
 export const appDock: Dock = {
-  state: async (field) => (await (await commands()).dockState(field)) as DockState,
+  state: async (field) => {
+    const dock = await (await commands()).dockState(field);
+    const items = dock.items.map(({ icon_art, ...item }) => ({
+      ...item,
+      icon: item.icon ?? null,
+      iconArt: icon_art ?? null,
+    }));
+    return { prefs: dock.prefs as DockPrefs, items };
+  },
   save: async (field, prefs) => {
     await (await commands()).dockSave(field, prefs);
   },

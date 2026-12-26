@@ -12,6 +12,7 @@ import type { Agents } from "../agents.ts";
 import type { Companions } from "../companions.ts";
 import type { Core, FieldDto, LookDto } from "../core.ts";
 import type { Keymap } from "../keymap.ts";
+import { defaultLook, type IconLook, type Looks } from "../look.ts";
 import type { Permissions, PermissionsPage } from "../permissions.ts";
 import type { SettingsButton, SettingsButtons } from "../settings-buttons.ts";
 import { ACCENTS, schemeFor } from "../theme/compact.ts";
@@ -87,6 +88,9 @@ export class CroftSettings extends LitElement {
       margin: 0;
       font-size: 17px;
     }
+    section h2 {
+      margin: 20px 0 4px;
+    }
     fieldset {
       margin: 20px 0 0;
       padding: 0;
@@ -144,6 +148,8 @@ export class CroftSettings extends LitElement {
   `;
 
   @property({ attribute: false }) core!: Core;
+  @property({ attribute: false }) looks!: Looks;
+  @property({ attribute: false }) iconLook: IconLook = defaultLook;
   @property({ attribute: false }) usage!: Usage;
   @property({ attribute: false }) field: FieldDto | null = null;
   /** Sprouts with a live view; shown on the About page. */
@@ -274,6 +280,43 @@ export class CroftSettings extends LitElement {
         @change=${(e: Event) =>
           void this.setLook({ font: (e.target as HTMLElement & { value: string }).value.trim() })}
       ></camo-text-field>`;
+  }
+
+  private iconChoices<K extends keyof IconLook>(
+    legend: string,
+    key: K,
+    options: readonly (readonly [value: IconLook[K], label: string])[],
+  ) {
+    return html`<fieldset>
+      <legend>${legend}</legend>
+      ${options.map(
+        ([value, label]) => html`<label>
+          <input
+            type="radio"
+            name=${`icon-${key}`}
+            value=${value}
+            .checked=${this.iconLook[key] === value}
+            @change=${() => void this.act(() => this.looks.set({ ...this.iconLook, [key]: value }))}
+          />
+          ${label}
+        </label>`,
+      )}
+    </fieldset>`;
+  }
+
+  private appearancePage() {
+    return html`<h2>Icons</h2>
+      <p>For every field. Sprouts without color art keep their one-color icon on your accent.</p>
+      ${this.iconChoices("Shape", "shape", [
+        ["squircle", "Squircle"],
+        ["circle", "Circle"],
+        ["rounded", "Rounded square"],
+      ])}
+      ${this.iconChoices("Style", "style", [
+        ["color", "Color"],
+        ["tinted", "Tinted"],
+        ["mono", "One-color"],
+      ])}`;
   }
 
   private storagePage() {
@@ -492,6 +535,7 @@ export class CroftSettings extends LitElement {
   private body() {
     if (this.page === "options") return this.optionsPage();
     if (this.page === "look") return this.look();
+    if (this.page === "appearance") return this.appearancePage();
     if (this.page === "keymap") {
       return html`<croft-keymap
         .keymap=${this.keymap}

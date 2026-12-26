@@ -511,3 +511,6 @@ Ruling: "tabs" means the project chips in the title bar; the active one keeps `�
 - 2026-12-26 — I1 merged into `milestone/icon-appearance` (srctool/croft#308, c183fd5).
 - 2026-12-26 — I2: the core reads `icon_art` beside `icon` with the same checks; `croft_core::look` keeps `look.iconShape` and `look.iconStyle` in `settings.toml`; host commands `icon_look`, `icon_look_set` and the event `IconLookChanged`. Fmt, clippy, `cargo test --workspace` (487), codegen check, `biome ci`, `pnpm -r build` and `pnpm test` pass.
 - 2026-12-26 — Ruling: the milestone goes on without GitHub issues or project cards (Wiki: "Continue on autopilot") — none were made for I1 and nobody asked for them — cost if wrong: the board misses I1 to I5 until they are added.
+- 2026-12-26 — I2 merged into `milestone/icon-appearance` (srctool/croft#322, d318e06).
+- 2026-12-26 — I3: sprout tiles (`icons/tile.ts`, `icons/shape.ts`) in the picker, the floating button and the Sprouts page; Settings › Appearance; sample sprouts declare `icon_art` and `api = "^0.9"`.
+- 2026-12-26 — Ruling: `tile.test.ts` tests the pure `tileFace`, and Playwright tests what is drawn (no child SVG, the `error` fallback) — the shell's unit tests have no DOM and a DOM library would be a new dependency — cost if wrong: a rendering slip is only caught by the slower suite.
