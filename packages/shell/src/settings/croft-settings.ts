@@ -13,14 +13,13 @@ import type { Companions } from "../companions.ts";
 import type { Core, FieldDto, LookDto } from "../core.ts";
 import type { Keymap } from "../keymap.ts";
 import type { Permissions, PermissionsPage } from "../permissions.ts";
-import type { SettingsButton, SettingsButtons } from "../settings-buttons.ts";
+import type { SettingsButton, SettingsButtons, SettingsItem } from "../settings-buttons.ts";
 import { ACCENTS, schemeFor } from "../theme/compact.ts";
 import type { MemoryReport, Storage, Usage } from "../usage.ts";
 import "./croft-agents.ts";
 import "./croft-integrations.ts";
 import "./croft-keymap.ts";
 import {
-  bySprout,
   formatBytes,
   GROUPS,
   LATER,
@@ -161,6 +160,7 @@ export class CroftSettings extends LitElement {
   /** Counts the `settings.changed` notices of sprouts, so the buttons' status text is read again. */
   @property({ type: Number }) settingsTick = 0;
   @state() private buttons: SettingsButton[] | null = null;
+  @state() private settingItems: SettingsItem[] = [];
   /** Whether keys are shown the Mac way. */
   @property({ type: Boolean }) mac = false;
   /** The project on screen, whose trust and grants Permissions shows. */
@@ -190,6 +190,7 @@ export class CroftSettings extends LitElement {
       } else if (this.page === "memory") this.memory = await this.usage.memory();
       else if (this.page === "options" && this.field) {
         this.buttons = await this.settingsButtons.list(this.field.id);
+        this.settingItems = await this.settingsButtons.items(this.field.id);
       } else if (this.page === "permissions" && this.field) {
         this.allowed = await this.permissions.page(this.field.id, this.project?.id ?? null);
       }
@@ -466,17 +467,87 @@ export class CroftSettings extends LitElement {
     }`;
   }
 
+  /** Saves one value; a refusal is shown, and the list is read again so the control shows the truth. */
+  private async save(item: SettingsItem, value: unknown): Promise<void> {
+    if (!this.field) return;
+    await this.act(() =>
+      this.settingsButtons.set(this.field?.id ?? "", item.sprout, item.key, JSON.stringify(value)),
+    );
+    await this.load();
+  }
+
+  private settingItem(item: SettingsItem) {
+    const value: unknown = JSON.parse(item.value);
+    const id = `${item.sprout}:${item.key}`;
+    if (item.kind === "switch") {
+      return html`<p>
+        <label
+          ><input
+            type="checkbox"
+            data-setting=${id}
+            .checked=${value === true}
+            @change=${(e: Event) => void this.save(item, (e.target as HTMLInputElement).checked)}
+          />
+          ${item.label}</label
+        >
+      </p>`;
+    }
+    if (item.kind === "choice") {
+      return html`<p>
+        <label
+          >${item.label}
+          <select
+            data-setting=${id}
+            @change=${(e: Event) => void this.save(item, (e.target as HTMLSelectElement).value)}
+          >
+            ${item.options.map(
+              (o) =>
+                html`<option value=${o.value} ?selected=${o.value === value}>${o.label}</option>`,
+            )}
+          </select></label
+        >
+      </p>`;
+    }
+    const number = item.kind === "number";
+    return html`<camo-text-field
+      data-setting=${id}
+      label=${item.label}
+      label-placement="above"
+      type=${number ? "number" : "text"}
+      min=${item.min ?? nothing}
+      max=${item.max ?? nothing}
+      step=${item.step ?? nothing}
+      supporting-text=${item.kind === "path" ? `A ${item.mode ?? "file"} on this computer` : nothing}
+      .value=${String(value ?? "")}
+      @change=${(e: Event) => {
+        const text = (e.target as HTMLElement & { value: string }).value;
+        void this.save(item, number ? Number(text) : text);
+      }}
+    ></camo-text-field>`;
+  }
+
   /** Each sprout's buttons, with the text of the setting a button names beside it (#210). */
   private optionsPage() {
     if (!this.field) return html`<p>Make or pick a field first; sprouts are turned on in it.</p>`;
     const buttons = this.buttons;
     if (!buttons) return html`<p>Reading…</p>`;
-    if (!buttons.length) return html`<p>No sprout in this field has options to press.</p>`;
+    const settings = this.settingItems;
+    if (!buttons.length && !settings.length) {
+      return html`<p>No sprout in this field has options.</p>`;
+    }
     const field = this.field.id;
-    return html`${bySprout(buttons).map(
-      (own) => html`<h2>${own[0]?.sprout_name}</h2>
-        ${own.map(
-          (b) => html`<p>
+    const sprouts = [
+      ...new Map(
+        [...buttons, ...settings].map((x) => [x.sprout, x.sprout_name] as const),
+      ).entries(),
+    ];
+    return html`${sprouts.map(
+      ([sprout, name]) => html`<h2>${name}</h2>
+        ${settings.filter((i) => i.sprout === sprout).map((i) => this.settingItem(i))}
+        ${buttons
+          .filter((b) => b.sprout === sprout)
+          .map(
+            (b) => html`<p>
             <camo-button
               appearance="tonal"
               text=${b.label}
@@ -485,7 +556,7 @@ export class CroftSettings extends LitElement {
             ></camo-button>
             ${b.status === null ? nothing : html` <span data-status=${b.id}>${b.status}</span>`}
           </p>`,
-        )}`,
+          )}`,
     )}`;
   }
 

@@ -150,6 +150,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             menu_cmd::menu_sync,
             menu_cmd::menu_run,
             settings_buttons_cmd::settings_buttons,
+            settings_buttons_cmd::settings_items,
+            settings_buttons_cmd::settings_set,
             keymap_cmd::keymap_page,
             keymap_cmd::keymap_check,
             keymap_cmd::keymap_bind,

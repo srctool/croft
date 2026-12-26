@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use super::CallError;
 use super::{Api, Notice, Origin, fail, invalid, text};
 use crate::settings::{Change, Scope, SettingValue, Settings, SettingsError};
+use crate::settings_items;
 
 fn to_json(value: &SettingValue) -> Value {
     match value {
@@ -32,7 +33,12 @@ impl Api {
             sprout: origin.sprout.to_owned(),
         };
         match Settings::new(self.paths.clone()).get(&scope, key) {
-            Ok(value) => Ok(json!({ "value": value.as_ref().map_or(Value::Null, to_json) })),
+            Ok(Some(value)) => Ok(json!({ "value": to_json(&value) })),
+            // Not set by the user: the default the sprout declared for it, else null.
+            Ok(None) => Ok(json!({
+                "value": settings_items::default_for(&self.paths, origin.field, origin.sprout, key)
+                    .unwrap_or(Value::Null)
+            })),
             Err(SettingsError::BadKey(_)) => Err(invalid(
                 "croft-api-settings-get-badKey",
                 "That isn't a setting name.",
@@ -56,13 +62,17 @@ impl Api {
             .get(&scope, &change.key)
             .ok()
             .flatten();
+        let fallback = || {
+            settings_items::default_for(&self.paths, field, sprout, &change.key)
+                .unwrap_or(Value::Null)
+        };
         self.notify(Notice::Deliver {
             field: field.clone(),
             sprout: sprout.clone(),
             method: "settings.changed",
             params: json!({
                 "key": change.key,
-                "value": value.as_ref().map_or(Value::Null, to_json),
+                "value": value.as_ref().map_or_else(fallback, to_json),
             }),
             from: None,
         });
