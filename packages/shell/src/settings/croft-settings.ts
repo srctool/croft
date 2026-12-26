@@ -19,13 +19,7 @@ import type { MemoryReport, Storage, Usage } from "../usage.ts";
 import "./croft-agents.ts";
 import "./croft-integrations.ts";
 import "./croft-keymap.ts";
-import {
-  formatBytes,
-  GROUPS,
-  LATER,
-  type RunningSprout,
-  type SettingsPage,
-} from "./model.ts";
+import { formatBytes, GROUPS, LATER, type RunningSprout, type SettingsPage } from "./model.ts";
 
 @customElement("croft-settings")
 export class CroftSettings extends LitElement {
