@@ -8,6 +8,78 @@
 #![allow(clippy::all, clippy::pedantic, clippy::nursery, missing_docs)]
 #![allow(unused_imports, dead_code, unreachable_pub)]
 
+///The payload of the topic `<farmhand id>.agent.command` (srctool.farmhand.agent.command), published by Farmhand, not by the host, for a sprout that wants to mirror an agent's own shell commands read only (Tend's agent tab). A sprout subscribes to it with events.subscribe and declares nothing to publish. Farmhand may extend the payload; a subscriber ignores fields it doesn't know.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct AgentCommandPayload {
+    ///The agent that ran the command.
+    pub agent: AgentCommandPayloadAgent,
+    ///The chat it ran in, when known.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub chat: ::std::option::Option<McpChat>,
+    ///The command line as the agent ran it.
+    pub command: ::std::string::String,
+    ///A croft:// address of the folder it ran in, when it is in a project.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub cwd: ::std::option::Option<::std::string::String>,
+    ///The output so far, as text; absent until there is some.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub output: ::std::option::Option<::std::string::String>,
+}
+///The agent that ran the command.
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct AgentCommandPayloadAgent(::std::string::String);
+impl ::std::ops::Deref for AgentCommandPayloadAgent {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<AgentCommandPayloadAgent> for ::std::string::String {
+    fn from(value: AgentCommandPayloadAgent) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for AgentCommandPayloadAgent {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for AgentCommandPayloadAgent {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for AgentCommandPayloadAgent {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for AgentCommandPayloadAgent {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
 ///Binary data sent as text.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct Bytes {
@@ -1920,6 +1992,9 @@ pub struct LifecycleSaveStateResult {
 ///`McpCallParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct McpCallParams {
+    ///Who is calling. Always sent by a host that has it; absent from an older host.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub caller: ::std::option::Option<McpCaller>,
     pub input: Json,
     pub tool: McpCallParamsTool,
 }
@@ -1984,6 +2059,132 @@ pub struct McpCallResult {
     #[serde(rename = "isError", skip_serializing_if = "::std::option::Option::is_none")]
     pub is_error: ::std::option::Option<bool>,
     pub output: Json,
+}
+///`McpCaller`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct McpCaller {
+    ///The agent's name, as its MCP client gave it.
+    pub agent: McpCallerAgent,
+    ///The chat the call comes from, only when the agent's client said it (in the tools/call request's _meta["croft/chat"] as { id, title? }). Never guessed.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub chat: ::std::option::Option<McpChat>,
+}
+///The agent's name, as its MCP client gave it.
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct McpCallerAgent(::std::string::String);
+impl ::std::ops::Deref for McpCallerAgent {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<McpCallerAgent> for ::std::string::String {
+    fn from(value: McpCallerAgent) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for McpCallerAgent {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for McpCallerAgent {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for McpCallerAgent {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for McpCallerAgent {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///`McpChat`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct McpChat {
+    pub id: McpChatId,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub title: ::std::option::Option<::std::string::String>,
+}
+///`McpChatId`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct McpChatId(::std::string::String);
+impl ::std::ops::Deref for McpChatId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<McpChatId> for ::std::string::String {
+    fn from(value: McpChatId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for McpChatId {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for McpChatId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for McpChatId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for McpChatId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
 }
 ///The result of a method that returns nothing.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
