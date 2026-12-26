@@ -185,3 +185,32 @@ fn fr3_the_icon_is_the_sprouts_own_svg_and_never_from_outside_it() {
         ]
     );
 }
+
+#[test]
+fn fr3_the_art_is_read_with_the_same_checks_as_the_icon() {
+    let world = World::new();
+    fs::write(world.sources.path().join("secret.svg"), "<svg>secret</svg>").unwrap();
+    let big = "x".repeat(64 * 1024 + 1);
+    let art = "icon_art = \"art.svg\"\n";
+    world.sprout("Big", art, &[("art.svg", &big)]);
+    world.sprout("Escape", "icon_art = \"../secret.svg\"\n", &[]);
+    world.sprout("Good", art, &[("art.svg", "<svg/>")]);
+    world.sprout("Raster", "icon_art = \"art.png\"\n", &[("art.png", "png")]);
+
+    let found: Vec<(String, Option<String>)> = world
+        .dock()
+        .items(&world.field)
+        .unwrap()
+        .into_iter()
+        .map(|item| (item.name, item.icon_art))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("Big".to_owned(), None),
+            ("Escape".to_owned(), None),
+            ("Good".to_owned(), Some("<svg/>".to_owned())),
+            ("Raster".to_owned(), None),
+        ]
+    );
+}

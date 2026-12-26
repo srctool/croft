@@ -13,6 +13,7 @@ export type SettingsPage =
   | "permissions"
   | "options"
   | "general"
+  | "appearance"
   | "storage"
   | "memory"
   | "agents"
@@ -38,6 +39,7 @@ export const GROUPS: readonly {
     title: "Croft",
     pages: [
       ["general", "General"],
+      ["appearance", "Appearance"],
       ["storage", "Storage"],
       ["memory", "Memory"],
       ["agents", "Agents"],

@@ -36,6 +36,10 @@ const NOTE_METHODS: &[&str] = &[
     "projects.selection",
     "projects.setSelection",
     "projects.addKind",
+    // Not in the vault note yet: srctool/croft#260 (Wiki adds it to the Plugin API note).
+    "projects.open",
+    // Not in the vault note yet: srctool/croft#275 (Wiki adds it to the Plugin API note).
+    "projects.worktrees",
     "events.subscribe",
     "events.unsubscribe",
     "events.publish",
@@ -110,6 +114,8 @@ const NOTE_METHODS: &[&str] = &[
     "switchers.setCurrent",
     "companions.show",
     "companions.hide",
+    "companions.dock",
+    "companions.openWorkbench",
     "integrations.available",
     "integrations.changed",
     "mcp.call",

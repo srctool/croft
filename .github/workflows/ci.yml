@@ -174,3 +174,33 @@ jobs:
                 git log -1 --format='%(trailers:key=Signed-off-by)' "$sha" | grep -q . || echo "$sha"
               done)
           if [ -n "$missing" ]; then echo "Commits without Signed-off-by:"; echo "$missing"; exit 1; fi
+
+  # `croft mcp` against `croft serve --headless`, for real, on every system (srctool/croft#288):
+  # a Unix socket on macOS and Linux, a named pipe on Windows. The programs keep the agent token
+  # in the OS keychain, so this is the one job that writes one, on a throw-away runner.
+  agent-e2e:
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux packages (the Secret Service the keychain needs, and Tauri's libraries)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf gnome-keyring libsecret-1-0 dbus-x11
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test (macOS, Windows)
+        if: runner.os != 'Linux'
+        run: cargo test -p croft-cli --test agent_e2e -- --ignored --nocapture
+      - name: Test (Linux, in a session bus with an unlocked keyring)
+        if: runner.os == 'Linux'
+        run: |
+          dbus-run-session -- bash -c '
+            echo "" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+            cargo test -p croft-cli --test agent_e2e -- --ignored --nocapture
+          '

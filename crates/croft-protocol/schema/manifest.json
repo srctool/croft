@@ -18,6 +18,7 @@
     "api": { "description": "The plugin API versions the sprout needs, as a SemVer range, for example ^0.6.", "type": "string", "minLength": 1 },
     "license": { "description": "An SPDX license expression, for example MPL-2.0.", "type": "string", "minLength": 1 },
     "icon": { "description": "Path of the icon inside the sprout, for example icon.svg.", "type": "string", "minLength": 1 },
+    "icon_art": { "description": "Path of the color art for the sprout's tile, inside the sprout: a square, full-bleed SVG with the important content inside the middle circle and no rounded corners, at most 64 KiB, for example icon-art.svg. Croft cuts it to the shape the user chose (API 0.9).", "type": "string", "minLength": 1 },
     "kind": {
       "description": "sprout (the default) is a mini app; extension adds to one sprout through an interface it publishes, has no dock icon or workbench of its own, and shows inside that sprout (ADR-35).",
       "enum": ["sprout", "extension"]
@@ -214,7 +215,7 @@
       }
     },
     "settingsEntry": {
-      "description": "An entry on the sprout's Settings page. Only `kind = \"button\"` has specified keys; any other kind passes with its other keys, as for every contribution point not yet specified.",
+      "description": "An entry on the sprout's Settings page. `kind` = `button`, `number`, `text`, `path`, `choice` or `switch` have specified keys; any other kind passes with its other keys, as for every contribution point not yet specified.",
       "type": "object",
       "required": ["part"],
       "properties": {
@@ -223,10 +224,39 @@
         "id": { "type": "string", "minLength": 1 },
         "label": { "type": "string", "minLength": 1 },
         "command": { "description": "For a button: the id of a declared contributes.commands entry, run when the button is pressed.", "type": "string", "minLength": 1 },
-        "status": { "description": "For a button: a settings key whose value is shown beside it as text.", "type": "string", "minLength": 1 }
+        "status": { "description": "For a button: a settings key whose value is shown beside it as text.", "type": "string", "minLength": 1 },
+        "key": { "description": "For a number, text, path, choice or switch: the settings key the value is kept under and read with settings.get.", "type": "string", "minLength": 1 },
+        "default": { "description": "For those kinds: the value when the user hasn't set one, of the kind's type (a number, a string, or a boolean for a switch; a choice's default is one of its options)." },
+        "min": { "description": "For a number: the smallest allowed value.", "type": "number" },
+        "max": { "description": "For a number: the largest allowed value.", "type": "number" },
+        "step": { "description": "For a number: how much the field moves by.", "type": "number", "exclusiveMinimum": 0 },
+        "options": {
+          "description": "For a choice: the values to pick from.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["value", "label"],
+            "additionalProperties": false,
+            "properties": { "value": { "type": "string", "minLength": 1 }, "label": { "type": "string", "minLength": 1 } }
+          }
+        },
+        "mode": { "description": "For a path: whether it names a file or a folder.", "enum": ["file", "folder"] }
       },
-      "if": { "required": ["kind"], "properties": { "kind": { "const": "button" } } },
-      "then": { "required": ["id", "label", "command"] }
+      "allOf": [
+        {
+          "if": { "required": ["kind"], "properties": { "kind": { "const": "button" } } },
+          "then": { "required": ["id", "label", "command"] }
+        },
+        {
+          "if": { "required": ["kind"], "properties": { "kind": { "enum": ["number", "text", "path", "choice", "switch"] } } },
+          "then": { "required": ["key", "label", "default"] }
+        },
+        {
+          "if": { "required": ["kind"], "properties": { "kind": { "const": "choice" } } },
+          "then": { "required": ["options"] }
+        }
+      ]
     },
     "opener": {
       "description": "A resource opener (FR-43). Other keys pass, as for every contribution point not yet specified.",

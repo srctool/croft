@@ -125,6 +125,9 @@ pub enum Request {
     /// `process.spawn` with a `cwdPath` outside the open project: the canonical folder. Always
     /// asks, once per folder, because a sprout names a folder only at run time.
     ProcessCwd(PathBuf),
+    /// `projects.open` of a folder that isn't a project of the field yet: the canonical folder.
+    /// Asks once per folder: it grants access to a place the sprout was never given.
+    ProjectsOpen(PathBuf),
     Terminal,
     Network(String),
     Secret(String),
@@ -143,6 +146,7 @@ impl Request {
             Self::SystemOpen { .. } => "system.open",
             Self::Process(_) | Self::ProcessStorage => "process",
             Self::ProcessCwd(_) => "process.cwd",
+            Self::ProjectsOpen(_) => "projects.open",
             Self::Terminal => "terminal",
             Self::Network(_) => "network",
             Self::Secret(_) => "secrets",
@@ -155,7 +159,9 @@ impl Request {
     fn subject(&self) -> Option<String> {
         match self {
             Self::Process(program) => Some(program.clone()),
-            Self::ProcessCwd(folder) => Some(folder.display().to_string()),
+            Self::ProcessCwd(folder) | Self::ProjectsOpen(folder) => {
+                Some(folder.display().to_string())
+            }
             Self::Network(host) => Some(host.to_ascii_lowercase()),
             _ => None,
         }
@@ -394,6 +400,8 @@ fn rule(context: &Context<'_>, request: &Request, trusted: bool) -> Option<Resul
                 .is_none()
                 .then_some(Err(Reason::Undeclared))
         }
+        // No declaration: the user's answer is the only rule.
+        Request::ProjectsOpen(_) => None,
         Request::Process(program) => {
             if listed(permissions, "/process").next().is_none() {
                 Some(Err(Reason::Undeclared))

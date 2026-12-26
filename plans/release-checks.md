@@ -1,0 +1,59 @@
+# What to check by hand on the release build
+
+Nothing below was run in a real window or on a real Windows or Linux install: CI proves the code
+and the tests, not the app on a screen. Check these on the release build and tell me what fails.
+
+## Any system
+1. **Start the app** from the installed build (not a dev run): it opens, the dock and the
+   Settings page appear, and quitting and starting again keeps your fields.
+2. **Settings › Options** (a sprout that declares settings, such as Tend after its next release):
+   a number, a text, a path, a choice and a switch each show under the sprout's name; a change
+   is kept after restarting Croft; a number outside its limits is refused with a message; the
+   sprout's view hears the change at once (`settings.changed`).
+3. **A sprout that moves between its workbench and its companion** (Farmhand after its next
+   release): the move button focuses the sprout you were on and shows the companion beside it;
+   "open my workbench" closes the companion and focuses the sprout.
+4. **Agents** (Settings › Agents): an agent connected over MCP is listed under its own name and a
+   tool call reaches the sprout with that agent's name (the chat name appears only when the
+   agent says it).
+5. **`projects.open` and worktrees** (Tend, Graft after their next releases): the worktree list of
+   a repository is right (branch, current), and opening another worktree opens it as a project.
+6. **A terminal that runs a command** (Tend): a tab started with a program and an environment runs
+   it by itself, shows its output and reports its exit code.
+
+## macOS
+7. **Install from the `.dmg`**: drag to Applications, first start passes Gatekeeper the way the
+   notes say, the Dock icon is the new one.
+8. **The `croft` command-line archive**: unpack it, run `croft --version`, and start the MCP server
+   from it; the version is the release's.
+
+## Windows (new in this release; never run on a real PC)
+9. **Install** with the `.exe` (NSIS) or the `.msi`: it installs, starts from the Start menu and
+   uninstalls cleanly.
+10. **Agent socket**: with Croft running, an MCP agent started with the `croft` archive's command
+    connects (a named pipe, not a file); the call shows in Settings › Agents.
+11. **Paths**: open a project on a drive other than `C:`; files open, and the project's address
+    looks right.
+
+## Linux (new in this release; never run on a real PC)
+12. **Install** the `.deb`, or run the `AppImage` (`chmod +x` first): it starts, the window and
+    Settings render, and the keychain prompt (Secret Service) works when a sprout stores a secret.
+13. **The `croft` archive** runs the same as on macOS (item 8).
+
+
+## Icon appearance (`plans/icon-appearance.md`, API 0.9)
+
+- [ ] Sprouts you already have installed, built for API 0.7 or 0.8, still load and run on 0.9.0. (I1)
+- [ ] After choosing a shape or style, `settings.toml` keeps your comments and other keys. (I2)
+- [ ] In the real app, not the browser shell: all three styles in all three shapes, in One Dark and One Light, in the picker, the floating button and Settings › Sprouts. Color art shows (the webview's CSP allows it). (I3)
+- [ ] Open two windows, change the shape in one: the other follows. (I3)
+- [ ] The white glyph on the blue accent tile is readable enough for you (about 2.4:1 in One Dark). (I3)
+- [ ] macOS, a bundled build: at start and on every change in Settings › Appearance, the Dock icon changes without a restart, and it is right again after quitting and opening. Nobody has watched this yet. (I4)
+- [ ] macOS: the Dock icon is full-bleed, like the new app icon. Check it doesn't look too big next to other apps. (I4)
+- [ ] Windows and Linux: what follows the choice. Not tried by hand. On Windows expect the taskbar to keep the bundled icon: the Tauri call only sets the small window icon, which a window without a title bar doesn't show. (I4)
+- [ ] In the real app, drag a sprout in the picker by its color art: it moves, and the next click still opens it. (review fix)
+- [ ] The new Croft app icon (srctool/croft#299, in `milestone/tend-needs`) is in the release, or Finder shows the old icon while the Dock shows the new art. (I4)
+
+## Release notes to check
+
+- [x] Done in the release prep: every entry sits under `[0.9.0]`.

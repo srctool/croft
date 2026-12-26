@@ -100,6 +100,23 @@ fn number(params: &Value, key: &str) -> Result<Option<u64>, CallError> {
     }
 }
 
+impl Api {
+    /// Whether the sprout may read the project's files: the permission `projects.worktrees` rests
+    /// on, since it tells a sprout things about the project's repository that `fs` could read.
+    pub(super) fn require_fs_read(
+        &self,
+        origin: &Origin<'_>,
+        permissions: &[Value],
+    ) -> Result<(), CallError> {
+        Files {
+            api: self,
+            origin,
+            permissions,
+        }
+        .declared(Access::Read)
+    }
+}
+
 /// What one call works with.
 struct Files<'a> {
     api: &'a Api,

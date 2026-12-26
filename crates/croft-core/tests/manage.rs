@@ -49,6 +49,7 @@ version = "1.0.0"
 api = "^0.7"
 license = "Apache-2.0"
 icon = "icon.svg"
+icon_art = "art.svg"
 
 [[parts]]
 id = "list"
@@ -83,6 +84,7 @@ title = "Show preview"
             fs::write(folder.join(file), "<!doctype html>").unwrap();
         }
         fs::write(folder.join("icon.svg"), "<svg/>").unwrap();
+        fs::write(folder.join("art.svg"), "<svg>art</svg>").unwrap();
         folder
     }
 
@@ -168,6 +170,7 @@ fn fr23_the_page_splits_sprouts_on_here_from_the_others() {
     assert_eq!(page.here[0].id, mine);
     assert_eq!(page.here[0].signer, Signer::Dev);
     assert_eq!(page.here[0].icon.as_deref(), Some("<svg/>"));
+    assert_eq!(page.here[0].icon_art.as_deref(), Some("<svg>art</svg>"));
     assert!(page.here[0].elsewhere.is_empty());
     assert_eq!(page.others[0].id, theirs);
     assert_eq!(page.others[0].elsewhere, ["Home"]);

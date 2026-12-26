@@ -3,6 +3,7 @@
 
 import { type Dock, type DockPrefs, emptyDock } from "../dock.ts";
 import type { InstalledSprout } from "../install.ts";
+import { fakeIcons } from "./icons.ts";
 
 /** The dock over the fake installer's list, with the core's ordering rule. */
 export function createFakeDock(
@@ -29,7 +30,7 @@ export function createFakeDock(
       return {
         prefs: kept,
         items: (installed[field] ?? [])
-          .map((s) => ({ id: s.id, name: s.name, dev: s.dev, icon: null }))
+          .map((s) => ({ id: s.id, name: s.name, dev: s.dev, ...fakeIcons(s.name) }))
           .sort((a, b) => place(a.id) - place(b.id)),
       };
     },
