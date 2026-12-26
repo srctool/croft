@@ -5,9 +5,10 @@
 
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { sproutTile, tileStyles } from "../icons/tile.ts";
+import { defaultLook, type IconLook } from "../look.ts";
 import type { SproutRow, Sprouts, SproutsPage } from "../sprouts.ts";
 import { signer } from "./model.ts";
-import { sproutGlyph } from "./sprout-glyph.ts";
 
 export type SproutsAction =
   | { readonly kind: "install" }
@@ -22,7 +23,9 @@ export type SproutsAction =
 
 @customElement("croft-sprouts-page")
 export class CroftSproutsPage extends LitElement {
-  static override styles = css`
+  static override styles = [
+    tileStyles,
+    css`
     :host {
       display: block;
     }
@@ -57,20 +60,8 @@ export class CroftSproutsPage extends LitElement {
       margin: 2px 0;
       color: var(--camo-color-on-surface-variant);
     }
-    .glyph,
-    .letter {
-      flex: none;
-      width: 20px;
-      height: 20px;
-    }
-    .glyph {
-      background: currentColor;
-      mask: center / contain no-repeat;
-    }
-    .letter {
-      display: grid;
-      place-items: center;
-      font-weight: 600;
+    .tile {
+      --croft-tile-size: 28px;
     }
     label {
       display: flex;
@@ -89,9 +80,11 @@ export class CroftSproutsPage extends LitElement {
     p[role="alert"] {
       color: var(--camo-color-error);
     }
-  `;
+  `,
+  ];
 
   @property({ attribute: false }) sprouts!: Sprouts;
+  @property({ attribute: false }) look: IconLook = defaultLook;
   @property() field = "";
   /** Bumped when sprouts change, to read the page again. */
   @property({ type: Number }) revision = 0;
@@ -130,7 +123,7 @@ export class CroftSproutsPage extends LitElement {
   private row(sprout: SproutRow, on: boolean) {
     const live = this.memory.get(sprout.id);
     return html`<li data-id=${sprout.id}>
-      ${sproutGlyph(sprout.name, sprout.icon)}
+      ${sproutTile(sprout, this.look)}
       <div>
         <strong>${sprout.name}</strong> ${sprout.version}
         <p>${signer(sprout)}</p>
