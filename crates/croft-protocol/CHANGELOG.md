@@ -6,6 +6,8 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ## [Unreleased]
 
+## [0.9.0], 2026-12-26
+
 ### Added
 - **`companions.dock { viewId }` and `companions.openWorkbench { viewId }`** (Farmhand's two modes; srctool/croft#314). `dock` moves the sprout from its workbench to its companion: Croft focuses the sprout focused before it and shows the companion there, and keeps showing it beside whichever sprout is focused next until the sprout hides it or the user closes it. `openWorkbench` moves it back: the companion closes and Croft focuses the calling sprout. Both need an open project (what the project keeps) and a declared companion, as `show`; `dock` with no earlier sprout leaves the focus where it is.
 - **`contributes.settings` entries of kind `number`, `text`, `path`, `choice` and `switch`** (srctool/croft#252), beside `button`. Each has `key`, `label` and `default` of the kind's type; a number may have `min`, `max`, `step`, a choice needs `options = [{ value, label }]` and its default is one of them, a path may have `mode = "file" | "folder"`. A wrong default is refused at install. Croft shows them under the sprout in Settings, keeps the value in the field's settings, `settings.get` answers the default until the user sets one, and `settings.changed { key, value }` is sent when the user changes it.
