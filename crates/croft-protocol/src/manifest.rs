@@ -460,6 +460,15 @@ fn semantic_checks(report: &mut Report, manifest: &Value) {
             format!("`{}` isn't a SemVer range like ^0.6: {error}", text("api")),
         ),
         Ok(range) => {
+            // A 0.6 to 0.8 host refuses the whole manifest over a key it doesn't know.
+            let older =
+                (6..=8).any(|minor| range.matches(&semver::Version::new(0, minor, u64::MAX)));
+            if older && manifest.get("icon_art").is_some() {
+                report.warning(
+                    "api",
+                    "icon_art needs api = \"^0.9\": older hosts refuse a manifest that has it",
+                );
+            }
             let served = crate::api_version();
             if !crate::handshake::serves(&range, &served) {
                 report.warning("api", format!("`{}` doesn't match plugin API {served}, the version these tools serve, so a host that serves it would refuse this sprout", text("api")));

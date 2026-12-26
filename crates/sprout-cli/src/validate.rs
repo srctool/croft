@@ -85,6 +85,9 @@ fn check_files(dir: &Path, manifest: &Value, report: &mut Report) {
     if let Some(icon) = manifest.get("icon").and_then(Value::as_str) {
         require("icon".to_owned(), icon);
     }
+    if let Some(art) = manifest.get("icon_art").and_then(Value::as_str) {
+        require("icon_art".to_owned(), art);
+    }
     let contributes = manifest.get("contributes");
     for (index, view) in contributes
         .and_then(|c| c.get("views"))
