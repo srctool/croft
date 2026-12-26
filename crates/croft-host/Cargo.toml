@@ -34,7 +34,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 specta = { version = "=2.0.0-rc.28", features = ["derive"] }
 specta-typescript = "0.0.15"
-tauri = { version = "2.13", features = [] }
+tauri = { version = "2.13", features = ["image-png"] }
 tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
 thiserror = "2"
 tracing = "0.1"
@@ -52,3 +52,7 @@ custom-protocol = ["tauri/custom-protocol"]
 
 [dev-dependencies]
 tempfile.workspace = true
+
+# The macOS Dock icon (the one `unsafe` AppKit call, in its own crate).
+[target.'cfg(target_os = "macos")'.dependencies]
+croft-dock-icon = { path = "../croft-dock-icon" }

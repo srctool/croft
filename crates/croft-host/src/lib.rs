@@ -7,6 +7,7 @@
 //! `tauri-specta` generates their TypeScript types so the two sides cannot drift.
 
 mod api_cmd;
+mod app_icon;
 mod assets_cmd;
 pub mod automation;
 pub mod broker_cmd;
@@ -376,6 +377,10 @@ pub fn run() {
             // No sidecar outlives the app (FR-26).
             if matches!(event, tauri::RunEvent::Exit) {
                 sidecar_cmd::stop_all(app);
+            }
+            // Not in `setup`: a dev build sets its own icon when it gets here.
+            if matches!(event, tauri::RunEvent::Ready) {
+                app_icon::refresh(app);
             }
         });
 }

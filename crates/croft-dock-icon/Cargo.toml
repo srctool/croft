@@ -1,0 +1,25 @@
+[package]
+name = "croft-dock-icon"
+description = "Sets the macOS Dock icon while Croft runs: Tauri has no call for it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# Not `workspace = true`: the workspace forbids `unsafe` everywhere, and Wiki ruled
+# (plans/icon-appearance.md) that this crate may have it in one module, `macos`, which calls
+# NSApplication.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+
+# MIT or Apache-2.0, and already in the build through tauri.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSImage", "NSResponder"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSData"] }

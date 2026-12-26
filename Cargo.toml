@@ -6,6 +6,7 @@ members = [
     "crates/croft-cli",
     "crates/croft-host",
     "crates/croft-snapshot",
+    "crates/croft-dock-icon",
     "crates/sprout",
     "crates/sprout-cli",
     "tools/codegen",
