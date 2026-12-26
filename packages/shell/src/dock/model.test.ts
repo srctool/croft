@@ -11,6 +11,7 @@ import {
   neighbour,
   pickerSide,
   project,
+  showsSproutButton,
   snap,
 } from "./model.ts";
 
@@ -102,4 +103,8 @@ describe("FR-3 sprout button", () => {
     expect(pickerSide(0.1, 0.1)).toEqual({ below: true, right: false });
     expect(pickerSide(0.9, 0.9)).toEqual({ below: false, right: true });
   });
+});
+
+it("FR-3 the sprout button is hidden with no or one sprout on and shown with two or more (#301)", () => {
+  expect([0, 1, 2, 3].map(showsSproutButton)).toEqual([false, false, true, true]);
 });
