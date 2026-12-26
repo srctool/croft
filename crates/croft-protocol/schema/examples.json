@@ -25,6 +25,8 @@
   "projects.selection": { "result": { "selection": { "projectId": "p1", "uris": ["croft://local/p1/src/main.rs"] } } },
   "projects.setSelection": { "params": { "selection": { "uris": [] } }, "result": null },
   "projects.addKind": { "params": { "projectId": "p1", "kind": "media" }, "result": null },
+  "projects.worktrees": { "params": {}, "result": { "worktrees": [{ "uri": "file:///Users/me/work/croft", "branch": "main", "head": "1111111111111111111111111111111111111111", "current": true }, { "uri": "file:///Users/me/work/croft-feature", "head": "2222222222222222222222222222222222222222", "current": false }] } },
+  "projects.open": { "params": { "uri": "file:///Users/me/work/croft-feature" }, "result": { "project": { "id": "p2", "name": "croft-feature", "kinds": ["git"] } } },
 
   "events.subscribe": { "params": { "topic": "srctool.bloom.folderOpened" }, "result": null },
   "events.unsubscribe": { "params": { "topic": "srctool.bloom.folderOpened" }, "result": null },
@@ -54,7 +56,7 @@
   "process.output": { "params": { "processId": "pr1", "stream": "stdout", "data": "On branch main\n", "encoding": "utf8" } },
   "process.exit": { "params": { "processId": "pr1", "code": 0 } },
 
-  "terminal.open": { "params": { "cwd": "croft://local/p1/", "shell": "zsh", "name": "build" }, "result": { "terminalId": "t1" } },
+  "terminal.open": { "params": { "cwd": "croft://local/p1/", "name": "build", "command": { "program": "pnpm", "args": ["run", "build"] }, "env": { "NODE_ENV": "production" } }, "result": { "terminalId": "t1" } },
   "terminal.write": { "params": { "terminalId": "t1", "data": "ls\r" }, "result": null },
   "terminal.resize": { "params": { "terminalId": "t1", "cols": 120, "rows": 30 }, "result": null },
   "terminal.close": { "params": { "terminalId": "t1" }, "result": null },
@@ -129,10 +131,12 @@
   "switchers.selected": { "params": { "switcherId": "environment", "itemId": "dev" } },
 
   "companions.show": { "params": { "viewId": "mirror" }, "result": null },
+  "companions.dock": { "params": { "viewId": "mirror" }, "result": null },
+  "companions.openWorkbench": { "params": { "viewId": "mirror" }, "result": null },
   "companions.hide": { "params": { "viewId": "mirror" }, "result": null },
 
   "integrations.available": { "params": { "interface": "scm" }, "result": { "available": false } },
   "integrations.changed": { "params": { "interface": "scm", "available": true } },
 
-  "mcp.call": { "params": { "tool": "bloom.open", "input": { "uri": "croft://local/p1/shots" } }, "result": { "output": { "opened": true } } }
+  "mcp.call": { "params": { "tool": "bloom.open", "input": { "uri": "croft://local/p1/shots" }, "caller": { "agent": "claude-code", "chat": { "id": "c1", "title": "Fix the build" } } }, "result": { "output": { "opened": true } } }
 }

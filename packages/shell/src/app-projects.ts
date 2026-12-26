@@ -37,6 +37,12 @@ export const appProjects: Projects = {
   reveal: async (id) => {
     await (await commands()).projectsReveal(id);
   },
+  watch: async (label, handler) => {
+    const { events } = await import("./bindings.ts");
+    await events.projectsChanged.listen(({ payload }) => {
+      if (payload.window === label) handler();
+    });
+  },
   list: async (id, path) => (await commands()).projectsList(id, path),
   files: async (id) => (await commands()).projectsFiles(id),
   treeState: async (id) => (await commands()).projectsTreeState(id),

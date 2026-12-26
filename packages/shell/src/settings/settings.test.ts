@@ -149,3 +149,23 @@ test("FR-11 buttons are grouped by sprout, in the order the sprouts appear", () 
   ]);
   expect(bySprout([])).toEqual([]);
 });
+
+test("FR-11 a sprout's settings of each kind are listed, saved when they fit and refused when not", async () => {
+  const fake = createFakeSettingsButtons();
+  const items = await fake.items("f1");
+  expect(items.map((i) => [i.key, i.kind, i.value])).toEqual([
+    ["fontSize", "number", "13"],
+    ["shell", "choice", '"zsh"'],
+    ["ligatures", "switch", "false"],
+  ]);
+  await fake.set("f1", "acme.keeper", "fontSize", "16");
+  await fake.set("f1", "acme.keeper", "shell", '"bash"');
+  expect(fake.saved).toEqual([
+    ["acme.keeper", "fontSize", "16"],
+    ["acme.keeper", "shell", '"bash"'],
+  ]);
+  expect((await fake.items("f1"))[0]?.value).toBe("16");
+  await expect(fake.set("f1", "acme.keeper", "fontSize", "99")).rejects.toThrow("range");
+  await expect(fake.set("f1", "acme.keeper", "shell", '"fish"')).rejects.toThrow("choices");
+  await expect(fake.set("f1", "acme.keeper", "nope", "1")).rejects.toThrow("declared");
+});

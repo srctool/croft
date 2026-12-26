@@ -29,6 +29,8 @@ export interface FakeManifest {
   layouts?: Array<{ id: string; title: string }>;
   /** `[[contributes.openers]]`: `sprout dev --open` hands a resource to the first. */
   openers?: Array<{ id?: string; view?: string }>;
+  /** `[[contributes.companions]]`: the views `companions.show` may show (ADR-52). */
+  companions?: Array<{ id: string }>;
 }
 
 /** One side of a sprout the fake host talks to: its view, or its sidecar. */
@@ -101,6 +103,17 @@ function fromBase64(text: string): Uint8Array {
 
 const invalid = (message: string) =>
   new RpcError(ErrorCode.InvalidParams, message, { code: "croft-fake-host-params-invalid" });
+
+/** The folder a `file://` address names, or `null` when it is not one on this device. */
+function fileUriPath(uri: string): string | null {
+  const match = /^file:\/\/(?:localhost)?(\/.*)$/.exec(uri);
+  if (!match?.[1]) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+}
 
 /** The real host's rule for a topic: letters, digits and `.`, `-`, `_`, at most 128 characters. */
 function topicOf(params: Record<string, unknown>): string {
@@ -402,6 +415,16 @@ export class FakeHost {
     return job;
   }
 
+  #declaredCompanion(params: Record<string, unknown>): string {
+    const id = str(params, "viewId");
+    if (!this.manifest.companions?.some((companion) => companion.id === id)) {
+      throw new RpcError(ErrorCode.NotFound, "This sprout has no such companion.", {
+        code: "croft-companions-call-notFound",
+      });
+    }
+    return id;
+  }
+
   #endpoint(name: string): Endpoint {
     const endpoint = this.#endpoints.get(name);
     if (!endpoint) {
@@ -510,6 +533,39 @@ export class FakeHost {
         this.#selection = [...selection.uris];
         this.emit("selection.changed", { projectId: this.project.id, uris: this.#selection });
         return null;
+      },
+      // The fake host has one project and nobody to ask: its own folder is the only one it opens,
+      // as the real host does for a project the window already has; any other folder is a "no".
+      "projects.open": (_context, params) => {
+        const uri = str(params, "uri");
+        const folder = fileUriPath(uri);
+        if (folder === null) {
+          throw new RpcError(
+            ErrorCode.InvalidParams,
+            "`uri` is a file:// address of a folder on this device.",
+            { code: "croft-projects-open-invalid" },
+          );
+        }
+        const root = (this.#options.localRoot ?? `/croft-fake/${this.project.id}`).replace(
+          /\/+$/,
+          "",
+        );
+        if (folder.replace(/\/+$/, "") !== root) {
+          throw new RpcError(ErrorCode.PermissionDenied, "Permission denied", {
+            code: "croft-broker-call-denied",
+          });
+        }
+        return { project: { ...this.project, kinds: [...this.#kinds] } };
+      },
+      // The fake host's project is not a repository: it has no worktrees to list.
+      "projects.worktrees": (_context, params) => {
+        const id = params.projectId;
+        if (id !== undefined && id !== this.project.id) {
+          throw new RpcError(ErrorCode.NotFound, "That project isn't open here.", {
+            code: "croft-fake-host-projects-notFound",
+          });
+        }
+        return { worktrees: [] };
       },
       "projects.addKind": (_context, params) => {
         if (str(params, "projectId") !== this.project.id) {
@@ -976,12 +1032,22 @@ export class FakeHost {
         return null;
       },
 
+      // As the real host: only a companion the sprout declared, kept with the open project.
       "companions.show": (_context, params) => {
-        this.companions.add(str(params, "viewId"));
+        this.companions.add(this.#declaredCompanion(params));
         return null;
       },
       "companions.hide": (_context, params) => {
-        this.companions.delete(str(params, "viewId"));
+        this.companions.delete(this.#declaredCompanion(params));
+        return null;
+      },
+
+      "companions.dock": (_context, params) => {
+        this.companions.add(this.#declaredCompanion(params));
+        return null;
+      },
+      "companions.openWorkbench": (_context, params) => {
+        this.companions.delete(this.#declaredCompanion(params));
         return null;
       },
 

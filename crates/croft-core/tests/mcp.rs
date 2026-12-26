@@ -11,7 +11,9 @@ use std::sync::{Arc, Mutex};
 
 use croft_core::api::MemoryVault;
 use croft_core::fields::{FieldSpec, Fields};
-use croft_core::mcp::{Activity, AgentState, Agents, Failure, Host, Server, Tool, token};
+use croft_core::mcp::{
+    Activity, AgentState, Agents, Caller, Chat, Failure, Host, Server, Tool, token,
+};
 use croft_core::paths::Paths;
 use croft_core::sprouts::Sprouts;
 use serde_json::{Value, json};
@@ -19,6 +21,7 @@ use serde_json::{Value, json};
 #[derive(Default)]
 struct Seen {
     calls: Vec<(String, String, Value)>,
+    callers: Vec<Caller>,
     asked: Vec<String>,
 }
 
@@ -33,7 +36,14 @@ impl Host for FakeHost {
         Some(self.field.clone())
     }
 
-    fn call(&self, _field: &str, tool: &Tool, input: &Value) -> Result<Value, Failure> {
+    fn call(
+        &self,
+        _field: &str,
+        tool: &Tool,
+        input: &Value,
+        caller: &Caller,
+    ) -> Result<Value, Failure> {
+        self.seen.lock().unwrap().callers.push(caller.clone());
         self.seen.lock().unwrap().calls.push((
             tool.sprout.clone(),
             tool.name.clone(),
@@ -203,6 +213,61 @@ fn fr_45_a_new_agent_is_pending_a_blocked_one_is_refused_and_an_allowed_one_work
         names(&call(&server, &mut session, "tools/list", Value::Null)).len(),
         3
     );
+}
+
+#[test]
+fn fr_45_a_tool_call_tells_its_sprout_which_agent_and_chat_called() {
+    let world = World::new();
+    world.devices();
+    world.allow("claude-code");
+    let server = world.server(true);
+    let mut session = server.open(Some("claude-code"), None).unwrap();
+    let ask = |meta: Value, session: &mut _| {
+        call(
+            &server,
+            session,
+            "tools/call",
+            json!({ "name": "devices_screenshot", "arguments": {}, "_meta": meta }),
+        )
+    };
+    // No chat named: the agent only, nothing guessed.
+    ask(Value::Null, &mut session);
+    // A chat with and without a title.
+    ask(
+        json!({ "croft/chat": { "id": "c1", "title": "Fix the build" } }),
+        &mut session,
+    );
+    ask(json!({ "croft/chat": { "id": "c2" } }), &mut session);
+    // A chat that isn't `{ id }` is not a chat.
+    ask(json!({ "croft/chat": { "title": "no id" } }), &mut session);
+    ask(json!({ "croft/chat": "c3" }), &mut session);
+    let agent = |chat| Caller {
+        agent: "claude-code".into(),
+        chat,
+    };
+    let chat = |id: &str, title: Option<&str>| {
+        Some(Chat {
+            id: id.into(),
+            title: title.map(str::to_owned),
+        })
+    };
+    let seen = world.seen.lock().unwrap().callers.clone();
+    assert_eq!(
+        seen,
+        [
+            agent(None),
+            agent(chat("c1", Some("Fix the build"))),
+            agent(chat("c2", None)),
+            agent(None),
+            agent(None),
+        ]
+    );
+    // What the sprout gets on the wire.
+    assert_eq!(
+        agent(chat("c1", Some("T"))).to_json(),
+        json!({ "agent": "claude-code", "chat": { "id": "c1", "title": "T" } })
+    );
+    assert_eq!(agent(None).to_json(), json!({ "agent": "claude-code" }));
 }
 
 #[test]
@@ -468,6 +533,101 @@ mod over_a_socket {
         )
         .await;
         assert_eq!(init["result"]["serverInfo"]["name"], "croft");
+        let list = send(
+            &mut agent,
+            json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" }),
+        )
+        .await;
+        assert_eq!(names(&list)[0], "devices_screenshot");
+        let called = send(
+            &mut agent,
+            json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": { "name": "devices_screenshot" } }),
+        )
+        .await;
+        assert_eq!(called["result"]["isError"], false);
+        assert_eq!(world.seen.lock().unwrap().calls[0].0, devices);
+    }
+}
+
+#[cfg(windows)]
+mod over_a_pipe {
+    use std::time::Duration;
+
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+    use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeClient};
+
+    use super::*;
+    use croft_core::mcp::{bind_pipe, pipe_name};
+
+    /// The error Windows gives while the server is between two instances of the pipe.
+    const PIPE_BUSY: i32 = 231;
+
+    async fn connect(name: &str) -> BufReader<NamedPipeClient> {
+        for _ in 0..50 {
+            match ClientOptions::new().open(name) {
+                Ok(client) => return BufReader::new(client),
+                Err(e) if e.raw_os_error() == Some(PIPE_BUSY) => {
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+                Err(e) => panic!("couldn't open the pipe: {e}"),
+            }
+        }
+        panic!("the pipe stayed busy");
+    }
+
+    async fn send(stream: &mut BufReader<NamedPipeClient>, line: Value) -> Value {
+        stream
+            .get_mut()
+            .write_all(format!("{line}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut reply = String::new();
+        stream.read_line(&mut reply).await.unwrap();
+        serde_json::from_str(&reply).unwrap_or(Value::Null)
+    }
+
+    #[tokio::test]
+    async fn fr_45_the_pipe_name_is_the_same_for_a_data_folder_and_differs_between_two() {
+        let (a, b) = (World::new(), World::new());
+        assert_eq!(pipe_name(&a.paths), pipe_name(&a.paths));
+        assert_ne!(pipe_name(&a.paths), pipe_name(&b.paths));
+        assert!(pipe_name(&a.paths).starts_with(r"\\.\pipe\croft-mcp-"));
+    }
+
+    #[tokio::test]
+    async fn fr_45_a_second_croft_cannot_take_the_same_pipe() {
+        let world = World::new();
+        let name = pipe_name(&world.paths);
+        let _first = bind_pipe(&name).unwrap();
+        assert!(bind_pipe(&name).is_err());
+    }
+
+    #[tokio::test]
+    async fn fr_45_an_agent_lists_and_calls_a_sprouts_tool_over_the_pipe() {
+        let world = World::new();
+        let devices = world.devices();
+        world.allow("claude-code");
+        let name = pipe_name(&world.paths);
+        let first = bind_pipe(&name).unwrap();
+        let server = world.server(true);
+        tokio::spawn(server.serve_pipe(first, name.clone(), "secret-token".into()));
+
+        // A wrong token is refused before anything is answered.
+        let mut bad = connect(&name).await;
+        let refused = send(
+            &mut bad,
+            json!({ "hello": { "token": "nope", "agent": "claude-code" } }),
+        )
+        .await;
+        assert_eq!(refused["hello"], "refused");
+
+        let mut agent = connect(&name).await;
+        let hello = send(
+            &mut agent,
+            json!({ "hello": { "token": "secret-token", "agent": "claude-code" } }),
+        )
+        .await;
+        assert_eq!(hello["hello"], "ok");
         let list = send(
             &mut agent,
             json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" }),

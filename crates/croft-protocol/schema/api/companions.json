@@ -2,10 +2,12 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://croft.srctool.dev/schema/api/v0/companions.json",
   "title": "companions",
-  "description": "Shows or hides a companion view the sprout declared (ADR-52).",
+  "description": "Shows or hides a companion view the sprout declared (ADR-52). `dock` moves the sprout from its workbench to the companion: Croft focuses the sprout that was focused before and shows the companion beside it, and keeps showing it beside whichever sprout is focused next. `openWorkbench` moves it back: the companion closes and Croft focuses the calling sprout.",
   "x-methods": {
     "companions.show": { "kind": "request", "direction": "sprout-to-host", "params": "CompanionsViewParams", "result": "Null" },
-    "companions.hide": { "kind": "request", "direction": "sprout-to-host", "params": "CompanionsViewParams", "result": "Null" }
+    "companions.hide": { "kind": "request", "direction": "sprout-to-host", "params": "CompanionsViewParams", "result": "Null" },
+    "companions.dock": { "kind": "request", "direction": "sprout-to-host", "params": "CompanionsViewParams", "result": "Null" },
+    "companions.openWorkbench": { "kind": "request", "direction": "sprout-to-host", "params": "CompanionsViewParams", "result": "Null" }
   },
   "definitions": {
     "CompanionsViewParams": {
