@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Deserialize;
 use thiserror::Error;
 
-use crate::fields::{COLORS, DENSITIES, FieldSpec, ICONS, Look, SKINS, THEMES};
+use crate::fields::{COLORS, DENSITIES, FieldSpec, ICONS, Look, MODES, SKINS, THEMES};
 use crate::paths::check_id;
 
 /// A field file is a small text file; anything bigger isn't one.
@@ -43,6 +43,7 @@ struct Raw {
     icon: String,
     color: String,
     purpose: Option<String>,
+    mode: Option<String>,
     look: Option<RawLook>,
     #[serde(default)]
     sprouts: Vec<RawSprout>,
@@ -149,11 +150,15 @@ pub fn parse(text: &str) -> Result<FieldFile, FieldFileError> {
     check_id(&look.keymap).map_err(|_| invalid("look.keymap"))?;
     one_of("icon", &raw.icon, ICONS)?;
     one_of("color", &raw.color, COLORS)?;
+    if let Some(mode) = &raw.mode {
+        one_of("mode", mode, MODES)?;
+    }
     let spec = FieldSpec {
         name: raw.name,
         icon: raw.icon,
         color: raw.color,
         purpose: raw.purpose.unwrap_or_default(),
+        mode: raw.mode.unwrap_or_else(|| "project".into()),
         look,
     };
     spec.validate().map_err(|_| invalid("name"))?;
@@ -251,6 +256,19 @@ fontSize = 13
         let f = parse("name = \"X\"\nicon = \"folder\"\ncolor = \"gray\"\n").expect("parse");
         assert_eq!(f.spec.look, Look::default());
         assert!(f.sprouts.is_empty());
+    }
+
+    #[test]
+    fn fr_7_a_field_file_carries_its_mode_and_defaults_to_project() {
+        let minimal = "name = \"X\"\nicon = \"folder\"\ncolor = \"gray\"\n";
+        assert_eq!(parse(minimal).expect("parse").spec.mode, "project");
+        let general = format!("{minimal}mode = \"general\"\n");
+        assert_eq!(parse(&general).expect("parse").spec.mode, "general");
+        let bad = format!("{minimal}mode = \"remote\"\n");
+        assert_eq!(
+            parse(&bad).expect_err("unknown mode").code(),
+            "croft-fields-import-invalid"
+        );
     }
 
     /// One row per way a file can be wrong; each is refused with its code.

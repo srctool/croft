@@ -90,7 +90,14 @@ export class CroftFieldDialog extends LitElement {
   @state() private fieldId = "";
 
   private blank(): FieldSpecDto {
-    return { name: "", icon: "folder", color: "blue", purpose: "", look: { ...DEFAULT_LOOK } };
+    return {
+      name: "",
+      icon: "folder",
+      color: "blue",
+      purpose: "",
+      mode: "project",
+      look: { ...DEFAULT_LOOK },
+    };
   }
 
   open(mode: FieldDialogMode, field: FieldDto | null): void {
