@@ -5,7 +5,7 @@
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { fab, icon, openPicker, pickSprout } from "./picker.ts";
+import { fab, icon, openPicker, picker, pickSprout } from "./picker.ts";
 
 const settings = (page: Page) => page.locator("croft-settings");
 const tile = (page: Page, name: string) => icon(page, name).locator(".tile");
@@ -72,6 +72,25 @@ test("FR-11 the tinted tile takes the field's theme and accent", async ({ page }
   await settings(page).getByRole("radio", { name: "Green" }).check();
   await openPicker(page);
   await expect.poll(async () => (await face(page, "Pollen")) === (await accent(page))).toBe(true);
+});
+
+test("FR-3 a sprout with art is reordered by dragging its picture, and then still opens", async ({
+  page,
+}) => {
+  await open(page);
+  await openPicker(page);
+  const names = () => picker(page).getByRole("menuitem").allInnerTexts();
+  const before = await names();
+  // `hover` waits for the picker to finish opening; boxes read before that are still moving.
+  await tile(page, "Graft").hover();
+  const to = await icon(page, "Tend").boundingBox();
+  if (!to) throw new Error("no entry");
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 40 });
+  await page.mouse.up();
+  await expect.poll(names).not.toEqual(before);
+  await expect(icon(page, "Graft")).not.toHaveAttribute("data-dragging", /.*/);
+  await pickSprout(page, "Graft");
 });
 
 test("FR-3 the floating button shows the focused sprout's tile", async ({ page }) => {

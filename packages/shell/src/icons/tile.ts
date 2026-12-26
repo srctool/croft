@@ -95,8 +95,10 @@ export function sproutTile(item: TileItem, look: IconLook) {
   >
     ${
       face.art
-        ? html`<img
+        ? // An image drags itself, which would take the pointer from the picker's reorder.
+          html`<img
             alt=""
+            draggable="false"
             src=${face.art}
             @load=${(e: Event) => {
               (e.target as HTMLImageElement).hidden = false;
