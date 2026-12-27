@@ -302,6 +302,22 @@ root: Uri
 watchId: string
 }
 /**
+ * Copies a file of the calling project into another project the field has open. It needs fs.read, gives the sprout no write access there, and Croft asks the user every time, naming the destination (Allow once or Don't allow: no "always"). -32003 when something is already at the destination; -32000 for a project the field doesn't have open, a path that leaves it, .git or .croft.
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "FsCopyToParams".
+ */
+export interface FsCopyToParams {
+/**
+ * A resource address: croft://<device>/<project>/<path>, with the local device implied (ADR-58). Views never see OS paths. An address may end in a query (?review=a.rs&review=b.rs): it is meant for `openers.open`, which hands it to the opener unchanged and finds the file by the path alone; every other call refuses an address with a query.
+ */
+to: string
+/**
+ * A resource address: croft://<device>/<project>/<path>, with the local device implied (ADR-58). Views never see OS paths. An address may end in a query (?review=a.rs&review=b.rs): it is meant for `openers.open`, which hands it to the opener unchanged and finds the file by the path alone; every other call refuses an address with a query.
+ */
+uri: string
+}
+/**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "FsEntry".
  */
@@ -1553,6 +1569,7 @@ export const METHODS = {
   "fields.changed": { kind: "notification", direction: "hostToSprout", params: "FieldsChangedParams" },
   "fields.current": { kind: "request", direction: "sproutToHost", result: "FieldsCurrentResult" },
   "fs.changed": { kind: "notification", direction: "hostToSprout", params: "FsChangedParams" },
+  "fs.copyTo": { kind: "request", direction: "sproutToHost", params: "FsCopyToParams", result: "Null" },
   "fs.delete": { kind: "request", direction: "sproutToHost", params: "FsUriParams", result: "Null" },
   "fs.imageReady": { kind: "notification", direction: "hostToSprout", params: "FsImageReadyParams" },
   "fs.imageUrl": { kind: "request", direction: "sproutToHost", params: "FsImageUrlParams", result: "FsImageUrlResult" },
@@ -1666,6 +1683,7 @@ export interface MethodTypes {
   "fields.changed": { params: FieldsChangedParams; result: undefined };
   "fields.current": { params: undefined; result: FieldsCurrentResult };
   "fs.changed": { params: FsChangedParams; result: undefined };
+  "fs.copyTo": { params: FsCopyToParams; result: Null };
   "fs.delete": { params: FsUriParams; result: Null };
   "fs.imageReady": { params: FsImageReadyParams; result: undefined };
   "fs.imageUrl": { params: FsImageUrlParams; result: FsImageUrlResult };

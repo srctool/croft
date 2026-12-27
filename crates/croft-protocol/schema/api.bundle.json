@@ -386,6 +386,25 @@
       ],
       "type": "object"
     },
+    "FsCopyToParams": {
+      "additionalProperties": false,
+      "description": "Copies a file of the calling project into another project the field has open. It needs fs.read, gives the sprout no write access there, and Croft asks the user every time, naming the destination (Allow once or Don't allow: no \"always\"). -32003 when something is already at the destination; -32000 for a project the field doesn't have open, a path that leaves it, .git or .croft.",
+      "properties": {
+        "to": {
+          "$ref": "#/definitions/Uri",
+          "description": "Where the copy goes: a croft:// address in another open project. The folder must exist."
+        },
+        "uri": {
+          "$ref": "#/definitions/Uri",
+          "description": "The file to copy, in the calling project."
+        }
+      },
+      "required": [
+        "uri",
+        "to"
+      ],
+      "type": "object"
+    },
     "FsEntry": {
       "properties": {
         "kind": {
@@ -2557,6 +2576,12 @@
       "direction": "host-to-sprout",
       "kind": "notification",
       "params": "FsChangedParams"
+    },
+    "fs.copyTo": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "FsCopyToParams",
+      "result": "Null"
     },
     "fs.delete": {
       "direction": "sprout-to-host",

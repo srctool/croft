@@ -652,6 +652,14 @@ export class FakeHost {
         this.#changed("removed", key);
         return null;
       },
+      // The fake host has one project: there is no other project to copy into.
+      "fs.copyTo": (_context, params) => {
+        str(params, "uri");
+        str(params, "to");
+        throw new RpcError(ErrorCode.PermissionDenied, "Permission denied", {
+          code: "croft-fs-call-denied",
+        });
+      },
       "fs.rename": (_context, params) => {
         const from = this.#key(str(params, "from"));
         const to = this.#key(str(params, "to"));

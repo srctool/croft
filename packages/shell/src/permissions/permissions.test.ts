@@ -14,6 +14,9 @@ test("FR-42 a prompt names the sprout and what it wants", () => {
   expect(question({ ...ask, permission: "process", subject: "cargo" })).toBe(
     "Pollen wants to run cargo.",
   );
+  expect(question({ ...ask, permission: "fs.copy", subject: "/work/b/docs/a.md" })).toBe(
+    "Pollen wants to copy a file to /work/b/docs/a.md.",
+  );
   expect(question({ ...ask, permission: "system.open", subject: "clip.mp4" })).toBe(
     "Pollen wants to open clip.mp4 in its default app.",
   );

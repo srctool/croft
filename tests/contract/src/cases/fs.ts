@@ -91,6 +91,19 @@ export const fs: Case[] = [
     },
   },
   {
+    name: "FR-29 fs.copyTo only goes to another project the field has open, and never by a climbing path",
+    permissions: ["fs.read"],
+    async run({ fails, uri }) {
+      await fails("fs.copyTo", { uri: uri("notes/a.md") }, -32602);
+      await fails("fs.copyTo", { uri: uri("notes/a.md"), to: "croft://local/p9/a.md" }, -32000);
+      await fails(
+        "fs.copyTo",
+        { uri: uri("notes/a.md"), to: "croft://local/p1/../p2/a.md" },
+        -32000,
+      );
+    },
+  },
+  {
     name: "FR-49 fs.imageUrl needs fs.read and a size, and names a file inside the project",
     permissions: ["fs.read"],
     async run({ fails, uri, call }) {
