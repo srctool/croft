@@ -75,3 +75,45 @@ export function choiceFor(review: Review, parts: readonly string[], agreed: bool
     downgrade: review.change === "downgrade" && agreed,
   };
 }
+
+/** The screens of the new-field flow, in the order a user meets them. */
+export type FlowStep =
+  | "welcome"
+  | "field"
+  | "custom"
+  | "sprouts"
+  | "review"
+  | "installing"
+  | "project";
+
+/** What a flow's Back does: the step before, `"leave"` for the flow's first screen, or `null` where there is no Back. */
+export function flowBack(
+  step: FlowStep,
+  mode: "first" | "new" | "install",
+  fromKit: boolean,
+): FlowStep | "leave" | null {
+  switch (step) {
+    case "welcome":
+    case "installing":
+    case "project":
+      return null;
+    case "field":
+      return mode === "first" ? "welcome" : "leave";
+    case "custom":
+      return "field";
+    case "sprouts":
+      if (mode === "install") return "leave";
+      // A kit came from the welcome step; otherwise the field was being named.
+      return fromKit ? (mode === "first" ? "welcome" : "field") : "custom";
+    case "review":
+      return "sprouts";
+  }
+}
+
+/** The name of the place Back leads to, for the header's "Back to …". */
+export const STEP_NAMES: Partial<Record<FlowStep, string>> = {
+  welcome: "Welcome",
+  field: "Set up a field",
+  custom: "Your field",
+  sprouts: "Sprouts",
+};
