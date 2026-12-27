@@ -99,6 +99,20 @@ impl croft_core::api::ProjectOpener for HostProjectOpener {
     }
 }
 
+/// `projects.open` with no `uri` in a general field: the OS's folder picker. The user choosing
+/// the folder is the consent. It blocks the API call's own thread, never the main one.
+pub struct HostFolderPicker(pub AppHandle);
+
+impl croft_core::api::FolderPicker for HostFolderPicker {
+    fn pick_folder(&self, _field: &str) -> Option<std::path::PathBuf> {
+        self.0
+            .dialog()
+            .file()
+            .blocking_pick_folder()
+            .and_then(|picked| picked.into_path().ok())
+    }
+}
+
 impl From<ProjectsError> for CommandError {
     fn from(e: ProjectsError) -> Self {
         Self {

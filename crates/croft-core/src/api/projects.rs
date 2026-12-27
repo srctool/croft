@@ -27,6 +27,13 @@ pub trait ProjectOpener: Send + Sync + 'static {
     fn open(&self, field: &str, root: &Path) -> Result<Project, String>;
 }
 
+/// Who shows the system folder picker (`projects.open` with no `uri` in a general field): the
+/// user choosing the folder is the consent.
+pub trait FolderPicker: Send + Sync + 'static {
+    /// The folder the user chose, or `None` when they cancelled.
+    fn pick_folder(&self, field: &str) -> Option<PathBuf>;
+}
+
 /// The folder a `file://` address names on this device.
 fn file_uri_folder(uri: &str) -> Option<PathBuf> {
     let rest = uri.strip_prefix("file://")?;
@@ -72,6 +79,14 @@ fn file_uri(path: &Path) -> String {
 }
 
 impl Api {
+    /// Who shows the folder picker for `projects.open` without a `uri` in a general field.
+    pub fn set_folder_picker(&self, picker: Arc<dyn FolderPicker>) {
+        *self
+            .folder_picker
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(picker);
+    }
+
     /// Who opens projects for `projects.open`.
     pub fn set_project_opener(&self, opener: Arc<dyn ProjectOpener>) {
         *self
@@ -87,18 +102,47 @@ impl Api {
         permissions: &[Value],
         params: &Value,
     ) -> Result<Value, CallError> {
-        let uri = text(params, "uri")?;
-        let folder = file_uri_folder(uri).ok_or_else(|| {
-            invalid(
-                "croft-projects-open-invalid",
-                "`uri` is a file:// address of a folder on this device.",
-            )
-        })?;
+        let general = self.is_general(origin.field);
+        // The user's choice in the picker is the consent; a `uri` still asks, once per folder.
+        let picked = if general && params.get("uri").is_none() {
+            let picker = self
+                .folder_picker
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .clone()
+                .ok_or_else(|| super::not_served("projects.open"))?;
+            Some(picker.pick_folder(origin.field).ok_or_else(|| {
+                super::fail(
+                    -32001,
+                    "croft-projects-open-cancelled",
+                    "No folder was chosen.",
+                )
+            })?)
+        } else {
+            None
+        };
+        let uri = if picked.is_some() {
+            ""
+        } else {
+            text(params, "uri")?
+        };
+        let folder = picked
+            .clone()
+            .or_else(|| file_uri_folder(uri))
+            .ok_or_else(|| {
+                invalid(
+                    "croft-projects-open-invalid",
+                    "`uri` is a file:// address of a folder on this device.",
+                )
+            })?;
         let notfound = || missing("croft-projects-open-notFound", "That folder doesn't exist.");
         // Links are followed so the user is asked about, and a grant is kept for, the real folder.
         let real = std::fs::canonicalize(folder).map_err(|_| notfound())?;
         if !real.is_dir() {
             return Err(notfound());
+        }
+        if general {
+            return self.hidden_open(origin, permissions, &real, picked.is_some());
         }
         let opener = self
             .opener
@@ -119,6 +163,62 @@ impl Api {
             .map_err(|e| super::fail(-32603, "croft-projects-open-failed", e))?;
         let state = self.lock();
         Ok(json!({ "project": project_json(&project, state.kinds.get(&project.id)) }))
+    }
+
+    /// `projects.open` in a general field: the folder becomes a hidden project of the calling
+    /// sprout, never shown in the title bar. A folder picked by the user needs no question.
+    fn hidden_open(
+        &self,
+        origin: &Origin<'_>,
+        permissions: &[Value],
+        real: &Path,
+        chosen: bool,
+    ) -> Result<Value, CallError> {
+        let known = origin.open.iter().any(|p| p.root == real);
+        if !known && !chosen {
+            self.allow(
+                origin,
+                permissions,
+                &Request::ProjectsOpen(real.to_path_buf()),
+            )?;
+        }
+        let project = Project::at(real);
+        let mut state = self.lock();
+        let list = state
+            .hidden
+            .entry((origin.field.to_owned(), origin.sprout.to_owned()))
+            .or_default();
+        // Opening it again makes it the active one.
+        list.retain(|p| p.id != project.id);
+        list.push(project.clone());
+        Ok(json!({ "project": project_json(&project, state.kinds.get(&project.id)) }))
+    }
+
+    /// `projects.close`: ends a hidden project; a project field has none to close.
+    fn projects_close(&self, origin: &Origin<'_>, params: &Value) -> Result<Value, CallError> {
+        if !self.is_general(origin.field) {
+            return Err(super::fail(
+                -32004,
+                "croft-api-projects-close-unavailable",
+                "Only a general field has projects a sprout can close.",
+            ));
+        }
+        let id = text(params, "projectId")?;
+        let mut state = self.lock();
+        let key = (origin.field.to_owned(), origin.sprout.to_owned());
+        let removed = state.hidden.get_mut(&key).is_some_and(|list| {
+            let before = list.len();
+            list.retain(|p| p.id != id);
+            list.len() != before
+        });
+        if removed {
+            Ok(json!({}))
+        } else {
+            Err(missing(
+                "croft-api-projects-close-notFound",
+                "That project isn't open here.",
+            ))
+        }
     }
 
     /// `projects.worktrees`: the worktrees of the repository a project is in.
@@ -185,6 +285,7 @@ impl Api {
         match method {
             "projects.open" => self.projects_open(origin, permissions, params),
             "projects.worktrees" => self.projects_worktrees(origin, permissions, params),
+            "projects.close" => self.projects_close(origin, params),
             "projects.list" => {
                 let state = self.lock();
                 Ok(json!({

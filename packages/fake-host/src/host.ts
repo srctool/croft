@@ -538,7 +538,15 @@ export class FakeHost {
       },
       // The fake host has one project and nobody to ask: its own folder is the only one it opens,
       // as the real host does for a project the window already has; any other folder is a "no".
+      // In a general field a sprout's folders are hidden projects, and the fake host has one.
+      "projects.close": () => {
+        if (this.#options.fieldMode !== "general") throw unavailable("projects.close");
+        return {};
+      },
       "projects.open": (_context, params) => {
+        if (this.#options.fieldMode === "general") {
+          return { project: { ...this.project, kinds: [...this.#kinds] } };
+        }
         const uri = str(params, "uri");
         const folder = fileUriPath(uri);
         if (folder === null) {
