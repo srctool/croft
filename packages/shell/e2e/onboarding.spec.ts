@@ -94,15 +94,15 @@ test("FR-1 Blank ends at once with an empty field that offers a first sprout", a
 test("FR-1 every step but install goes back, and going back leaves no field", async ({ page }) => {
   await first(page);
   await button(page, "Get started").click();
-  await button(page, "Back").click();
+  await page.locator("camo-button[data-page-back]").click();
   await button(page, "Get started").click();
   await option(page, "Create your own field").click();
   await page.keyboard.type("Draft");
   await button(page, "Next").click();
-  await button(page, "Back").click();
+  await page.locator("camo-button[data-page-back]").click();
   await expect(heading(page, "Create your own field")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Draft");
-  await button(page, "Back").click();
+  await page.locator("camo-button[data-page-back]").click();
   await expect(heading(page, "Set up a field")).toBeVisible();
   await expect(fieldButton(page)).toHaveCount(0);
 });
@@ -191,4 +191,16 @@ test("NFR-8 first start by keyboard, and axe finds nothing", async ({ page }) =>
   await page.keyboard.press("Enter");
   await expect(heading(page, "Add sprouts")).toBeVisible();
   await check();
+});
+
+test("#303 the flow's Back names the screen before and Esc steps back too", async ({ page }) => {
+  await first(page);
+  await button(page, "Get started").click();
+  await expect(page.locator("camo-button[data-page-back]")).toHaveAttribute(
+    "aria-label",
+    "Back to Welcome",
+  );
+  await page.keyboard.press("Escape");
+  await expect(heading(page, "Welcome to Croft")).toBeVisible();
+  await expect(button(page, "Get started")).toBeVisible();
 });

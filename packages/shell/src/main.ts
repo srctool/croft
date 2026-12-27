@@ -924,6 +924,7 @@ export class CroftApp extends LitElement {
       .installer=${this.installer}
       .projects=${this.projects}
       .mode=${this.flow}
+      .backTo=${this.dock.items.find((i) => i.id === this.focused)?.name ?? ""}
       .field=${this.field}
       @croft-onboarding-done=${() => void this.finishFlow()}
     ></croft-onboarding>`;
