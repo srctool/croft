@@ -1280,3 +1280,149 @@ fn fr_7_a_change_of_mode_is_told_to_each_sprout_on_in_the_field() {
     assert!(seen.iter().all(|p| p == &json!({ "mode": "general" })));
     let _ = (one, two);
 }
+
+/// A folder picker that answers the same folder (or none) every time.
+struct Picks(std::sync::Mutex<Option<std::path::PathBuf>>);
+
+impl croft_core::api::FolderPicker for Picks {
+    fn pick_folder(&self, _field: &str) -> Option<std::path::PathBuf> {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+impl World {
+    fn general(&self) {
+        Fields::new(self.paths.clone())
+            .edit(
+                &self.field,
+                croft_core::fields::FieldPatch {
+                    mode: Some("general".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+    }
+}
+
+#[test]
+fn fr_40_in_a_general_field_projects_open_makes_a_hidden_project_of_the_sprout() {
+    let world = World::new();
+    world.general();
+    let one = world.sprout("one", "");
+    let two = world.sprout("two", "");
+    let opens = Arc::new(Opens::default());
+    world.api.set_project_opener(opens.clone());
+    let folder = world.root.path().join("music");
+    fs::create_dir_all(&folder).unwrap();
+    let open =
+        |sprout: &str| world.call(sprout, "projects.open", json!({ "uri": file_uri(&folder) }));
+    // A folder asks once, like `projects.open` does in a project field.
+    assert_eq!(open(&one), Err(-32000));
+    world
+        .api
+        .set_asker(Arc::new(Answers(world.broker.clone(), Answer::Always)));
+    let reply = open(&one).unwrap();
+    assert_eq!(reply["project"]["name"], "music");
+    // The window's projects are never touched: nothing shows in the title bar.
+    assert!(opens.0.lock().unwrap().is_empty());
+    // The sprout sees it as its project; another sprout (and the window's own project) never do.
+    let id = reply["project"]["id"].as_str().unwrap().to_owned();
+    let listed = world.call(&one, "projects.list", json!({})).unwrap();
+    assert_eq!(listed["projects"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        world.call(&one, "projects.active", json!({})).unwrap()["project"]["id"],
+        json!(id)
+    );
+    assert!(
+        world
+            .call(&one, "projects.roots", json!({ "projectId": id }))
+            .is_ok()
+    );
+    let theirs = world.call(&two, "projects.list", json!({})).unwrap();
+    assert!(theirs["projects"].as_array().unwrap().is_empty());
+    assert_eq!(
+        world.call(&two, "projects.active", json!({})).unwrap()["project"],
+        Value::Null
+    );
+    assert_eq!(
+        world.call(&two, "projects.roots", json!({ "projectId": id })),
+        Err(-32002)
+    );
+}
+
+#[test]
+fn fr_40_in_a_general_field_the_folder_picker_is_the_consent() {
+    let world = World::new();
+    world.general();
+    let id = world.sprout("files", "");
+    let call = || world.call(&id, "projects.open", json!({}));
+    // No host to show a picker.
+    assert_eq!(call(), Err(-32601));
+    let folder = world.root.path().join("photos");
+    fs::create_dir_all(&folder).unwrap();
+    let picks = Arc::new(Picks(std::sync::Mutex::new(None)));
+    world.api.set_folder_picker(picks.clone());
+    // Cancelled: nothing opens, and nobody is asked.
+    assert_eq!(call(), Err(-32001));
+    *picks.0.lock().unwrap() = Some(folder);
+    let reply = call().unwrap();
+    assert_eq!(reply["project"]["name"], "photos");
+    assert_eq!(
+        world.call(&id, "projects.list", json!({})).unwrap()["projects"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn fr_40_projects_close_ends_a_hidden_project_and_a_project_field_has_none() {
+    let world = World::new();
+    let id = world.sprout("files", "");
+    // In a project field there is nothing to close, and `uri` is still required.
+    assert_eq!(
+        world.call(&id, "projects.close", json!({ "projectId": "p1" })),
+        Err(-32004)
+    );
+    world.general();
+    let folder = world.root.path().join("docs");
+    fs::create_dir_all(&folder).unwrap();
+    world
+        .api
+        .set_folder_picker(Arc::new(Picks(std::sync::Mutex::new(Some(folder)))));
+    let project = world.call(&id, "projects.open", json!({})).unwrap()["project"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    world
+        .call(&id, "projects.close", json!({ "projectId": project }))
+        .unwrap();
+    assert!(
+        world.call(&id, "projects.list", json!({})).unwrap()["projects"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        world.call(&id, "projects.close", json!({ "projectId": project })),
+        Err(-32002)
+    );
+    // Turning the sprout off drops what it still has open.
+    world.call(&id, "projects.open", json!({})).unwrap();
+    world.api.forget(&world.field, &id);
+    assert!(
+        world.call(&id, "projects.list", json!({})).unwrap()["projects"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn fr_40_a_project_field_still_needs_a_uri() {
+    let world = World::new();
+    let id = world.sprout("files", "");
+    world.api.set_project_opener(Arc::new(Opens::default()));
+    assert_eq!(world.call(&id, "projects.open", json!({})), Err(-32602));
+}

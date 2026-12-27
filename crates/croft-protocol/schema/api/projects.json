@@ -11,7 +11,8 @@
     "projects.setSelection": { "kind": "request", "direction": "sprout-to-host", "params": "ProjectsSetSelectionParams", "result": "Null" },
     "projects.addKind": { "kind": "request", "direction": "sprout-to-host", "params": "ProjectsAddKindParams", "result": "Null" },
     "projects.open": { "kind": "request", "direction": "sprout-to-host", "params": "ProjectsOpenParams", "result": "ProjectsOpenResult" },
-    "projects.worktrees": { "kind": "request", "direction": "sprout-to-host", "params": "ProjectsWorktreesParams", "result": "ProjectsWorktreesResult" }
+    "projects.worktrees": { "kind": "request", "direction": "sprout-to-host", "params": "ProjectsWorktreesParams", "result": "ProjectsWorktreesResult" },
+    "projects.close": { "kind": "request", "direction": "sprout-to-host", "params": "ProjectsCloseParams", "result": "ProjectsCloseResult" }
   },
   "definitions": {
     "ProjectsListResult": {
@@ -46,10 +47,16 @@
     },
     "ProjectsOpenParams": {
       "type": "object",
-      "required": ["uri"],
-      "properties": { "uri": { "description": "A file:// address of a folder on this device. Opening a folder grants access to a place the sprout was not given, so the user is asked once per folder (Allow once, Allow for this session, Always allow). A folder that already is a project of the field needs no question.", "type": "string", "minLength": 1 } },
+      "properties": { "uri": { "description": "A file:// address of a folder on this device. Opening a folder grants access to a place the sprout was not given, so the user is asked once per folder (Allow once, Allow for this session, Always allow). A folder that already is a project of the field needs no question. Required in a project field. In a general field the folder becomes a hidden project of the calling sprout (shown nowhere, seen by no other sprout), and without a uri Croft shows the system folder picker: the user choosing the folder is the consent.", "type": "string", "minLength": 1 } },
       "additionalProperties": false
     },
+    "ProjectsCloseParams": {
+      "type": "object",
+      "required": ["projectId"],
+      "properties": { "projectId": { "description": "A project the calling sprout opened in a general field.", "type": "string", "minLength": 1 } },
+      "additionalProperties": false
+    },
+    "ProjectsCloseResult": { "type": "object", "additionalProperties": false },
     "ProjectsOpenResult": {
       "type": "object",
       "required": ["project"],

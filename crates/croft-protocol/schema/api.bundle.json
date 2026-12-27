@@ -1277,6 +1277,24 @@
       ],
       "type": "object"
     },
+    "ProjectsCloseParams": {
+      "additionalProperties": false,
+      "properties": {
+        "projectId": {
+          "description": "A project the calling sprout opened in a general field.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "projectId"
+      ],
+      "type": "object"
+    },
+    "ProjectsCloseResult": {
+      "additionalProperties": false,
+      "type": "object"
+    },
     "ProjectsListResult": {
       "properties": {
         "projects": {
@@ -1295,14 +1313,11 @@
       "additionalProperties": false,
       "properties": {
         "uri": {
-          "description": "A file:// address of a folder on this device. Opening a folder grants access to a place the sprout was not given, so the user is asked once per folder (Allow once, Allow for this session, Always allow). A folder that already is a project of the field needs no question.",
+          "description": "A file:// address of a folder on this device. Opening a folder grants access to a place the sprout was not given, so the user is asked once per folder (Allow once, Allow for this session, Always allow). A folder that already is a project of the field needs no question. Required in a project field. In a general field the folder becomes a hidden project of the calling sprout (shown nowhere, seen by no other sprout), and without a uri Croft shows the system folder picker: the user choosing the folder is the consent.",
           "minLength": 1,
           "type": "string"
         }
       },
-      "required": [
-        "uri"
-      ],
       "type": "object"
     },
     "ProjectsOpenResult": {
@@ -2762,6 +2777,12 @@
       "kind": "request",
       "params": "ProjectsAddKindParams",
       "result": "Null"
+    },
+    "projects.close": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "ProjectsCloseParams",
+      "result": "ProjectsCloseResult"
     },
     "projects.list": {
       "direction": "sprout-to-host",

@@ -804,6 +804,23 @@ projectId: ProjectId
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "ProjectsCloseParams".
+ */
+export interface ProjectsCloseParams {
+/**
+ * A project the calling sprout opened in a general field.
+ */
+projectId: string
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "ProjectsCloseResult".
+ */
+export interface ProjectsCloseResult {
+
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "ProjectsListResult".
  */
 export interface ProjectsListResult {
@@ -815,9 +832,9 @@ projects: Project[]
  */
 export interface ProjectsOpenParams {
 /**
- * A file:// address of a folder on this device. Opening a folder grants access to a place the sprout was not given, so the user is asked once per folder (Allow once, Allow for this session, Always allow). A folder that already is a project of the field needs no question.
+ * A file:// address of a folder on this device. Opening a folder grants access to a place the sprout was not given, so the user is asked once per folder (Allow once, Allow for this session, Always allow). A folder that already is a project of the field needs no question. Required in a project field. In a general field the folder becomes a hidden project of the calling sprout (shown nowhere, seen by no other sprout), and without a uri Croft shows the system folder picker: the user choosing the folder is the consent.
  */
-uri: string
+uri?: string
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
@@ -1575,6 +1592,7 @@ export const METHODS = {
   "process.write": { kind: "request", direction: "sproutToHost", params: "ProcessWriteParams", result: "Null" },
   "projects.active": { kind: "request", direction: "sproutToHost", result: "ProjectsActiveResult" },
   "projects.addKind": { kind: "request", direction: "sproutToHost", params: "ProjectsAddKindParams", result: "Null" },
+  "projects.close": { kind: "request", direction: "sproutToHost", params: "ProjectsCloseParams", result: "ProjectsCloseResult" },
   "projects.list": { kind: "request", direction: "sproutToHost", result: "ProjectsListResult" },
   "projects.open": { kind: "request", direction: "sproutToHost", params: "ProjectsOpenParams", result: "ProjectsOpenResult" },
   "projects.roots": { kind: "request", direction: "sproutToHost", params: "ProjectsRootsParams", result: "ProjectsRootsResult" },
@@ -1687,6 +1705,7 @@ export interface MethodTypes {
   "process.write": { params: ProcessWriteParams; result: Null };
   "projects.active": { params: undefined; result: ProjectsActiveResult };
   "projects.addKind": { params: ProjectsAddKindParams; result: Null };
+  "projects.close": { params: ProjectsCloseParams; result: ProjectsCloseResult };
   "projects.list": { params: undefined; result: ProjectsListResult };
   "projects.open": { params: ProjectsOpenParams; result: ProjectsOpenResult };
   "projects.roots": { params: ProjectsRootsParams; result: ProjectsRootsResult };
