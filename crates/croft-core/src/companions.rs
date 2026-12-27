@@ -27,6 +27,9 @@ pub struct Companion {
     pub title: String,
     /// The view's HTML file inside the sprout.
     pub entry: String,
+    /// The sprout's icon (SVG source) and color tile art, for the rail; `None` draws its initial.
+    pub icon: Option<String>,
+    pub icon_art: Option<String>,
 }
 
 impl Companion {
@@ -121,6 +124,12 @@ pub fn list(sprouts: &Sprouts, field: &str) -> Result<Vec<Companion>, SproutsErr
                     .and_then(|v| text(v, "entry"))
             });
             let Some(entry) = entry else { continue };
+            let manifest = sprouts.manifest(&sprout).ok();
+            let svg = |key: &str| {
+                manifest
+                    .as_ref()
+                    .and_then(|m| crate::dock::svg_of(&sprout, m, key))
+            };
             out.push(Companion {
                 sprout: sprout.id.clone(),
                 sprout_name: sprout.name.clone(),
@@ -128,6 +137,8 @@ pub fn list(sprouts: &Sprouts, field: &str) -> Result<Vec<Companion>, SproutsErr
                 id: id.to_owned(),
                 title: text(item, "title").unwrap_or(&sprout.name).to_owned(),
                 entry: entry.to_owned(),
+                icon: svg("icon"),
+                icon_art: svg("icon_art"),
             });
         }
     }
