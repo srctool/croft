@@ -253,11 +253,31 @@ test("FR-3 the menu disables in this field and uninstalls after asking", async (
   // The menu still works after a dialog (WebKit once left it marked open).
   await menu("Tend", "Uninstall…");
   await page.locator('camo-button[text="Uninstall"]').click();
-  await openPicker(page);
-  await expect.poll(() => names(page)).toEqual(["Graft"]);
+  // One sprout is left: there is nothing to switch to, so the button goes away (#301).
+  await expect(fab(page)).toBeHidden();
+});
 
-  await menu("Graft", "Show in Sprouts");
+test("FR-3 the menu's Show in Sprouts opens Settings › Sprouts", async ({ page }) => {
+  await open(page);
+  await openPicker(page);
+  await icon(page, "Graft").click({ button: "right" });
+  await entry(page, "Show in Sprouts").click();
   await expect(page.locator("croft-settings")).toBeVisible();
+});
+
+test("FR-3 the button is hidden while one sprout is on, and shows at two (#301)", async ({
+  page,
+}) => {
+  await open(page);
+  await expect(fab(page)).toBeVisible();
+  const menu = async (sprout: string, text: string) => {
+    await openPicker(page);
+    await icon(page, sprout).click({ button: "right" });
+    await entry(page, text).click();
+  };
+  await menu("Pollen", "Disable in this field");
+  await menu("Tend", "Disable in this field");
+  await expect(fab(page)).toBeHidden();
 });
 
 test("FR-3 the picker ends with Add Sprout, which installs the sprout", async ({ page }) => {
