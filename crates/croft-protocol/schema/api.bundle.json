@@ -317,6 +317,43 @@
       "minLength": 1,
       "type": "string"
     },
+    "FieldMode": {
+      "enum": [
+        "project",
+        "general"
+      ]
+    },
+    "FieldsChangedParams": {
+      "properties": {
+        "mode": {
+          "$ref": "#/definitions/FieldMode"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "type": "object"
+    },
+    "FieldsCurrentResult": {
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "mode": {
+          "$ref": "#/definitions/FieldMode"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "mode"
+      ],
+      "type": "object"
+    },
     "FsChangedParams": {
       "properties": {
         "kind": {
@@ -2490,6 +2527,16 @@
     "exit": {
       "direction": "host-to-sprout",
       "kind": "notification"
+    },
+    "fields.changed": {
+      "direction": "host-to-sprout",
+      "kind": "notification",
+      "params": "FieldsChangedParams"
+    },
+    "fields.current": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "result": "FieldsCurrentResult"
     },
     "fs.changed": {
       "direction": "host-to-sprout",

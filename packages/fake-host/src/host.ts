@@ -64,6 +64,8 @@ export interface FakeHostOptions {
   theme?: Record<string, string>;
   /** The OS folder `fs.localPath` answers inside; a virtual `/croft-fake/<project>` by default. */
   localRoot?: string;
+  /** The kind of field the sprout is in (`fields.current`); a project field by default. */
+  fieldMode?: "project" | "general";
   /** The paths `storage.path` and `storage.cachePath` return (OS paths, for sidecars). */
   storagePath?: string;
   cachePath?: string;
@@ -785,6 +787,12 @@ export class FakeHost {
         return { path: this.#options.cachePath ?? `/fake-host/cache/${this.manifest.id}` };
       },
       "storage.usage": () => ({ dataBytes: 0, cacheBytes: 0 }),
+
+      "fields.current": () => ({
+        id: "fake-field",
+        name: "Fake field",
+        mode: this.#options.fieldMode ?? "project",
+      }),
 
       "tools.ensure": () => {
         throw unavailable("tool cache");

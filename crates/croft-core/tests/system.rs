@@ -1241,3 +1241,42 @@ fn fr_48_a_sprout_can_only_show_a_companion_it_declared() {
         Err(-32002)
     );
 }
+
+#[test]
+fn fr_7_a_sprout_asks_which_kind_of_field_it_is_in() {
+    let world = World::new();
+    let id = world.sprout("modes", "");
+    let current = |world: &World| world.call(&id, "fields.current", json!({}));
+    let ok = current(&world).unwrap();
+    assert_eq!(ok["id"], json!(world.field));
+    assert_eq!(ok["mode"], json!("project"));
+    assert!(ok["name"].is_string());
+    // The call needs no permission, and a sidecar may ask too.
+    assert!(
+        world
+            .call_as(&id, Endpoint::Sidecar, "fields.current", json!({}))
+            .is_ok()
+    );
+    Fields::new(world.paths.clone())
+        .edit(
+            &world.field,
+            croft_core::fields::FieldPatch {
+                mode: Some("general".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(current(&world).unwrap()["mode"], json!("general"));
+}
+
+#[test]
+fn fr_7_a_change_of_mode_is_told_to_each_sprout_on_in_the_field() {
+    let world = World::new();
+    let one = world.sprout("one", "");
+    let two = world.sprout("two", "");
+    world.api.field_mode_changed(&world.field, "general");
+    let seen = world.collect("fields.changed", |seen| seen.len() >= 2);
+    assert_eq!(seen.len(), 2, "{seen:?}");
+    assert!(seen.iter().all(|p| p == &json!({ "mode": "general" })));
+    let _ = (one, two);
+}

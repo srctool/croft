@@ -883,6 +883,128 @@ impl<'de> ::serde::Deserialize<'de> for FieldId {
             })
     }
 }
+///`FieldMode`
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum FieldMode {
+    #[serde(rename = "project")]
+    Project,
+    #[serde(rename = "general")]
+    General,
+}
+impl ::std::fmt::Display for FieldMode {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Project => f.write_str("project"),
+            Self::General => f.write_str("general"),
+        }
+    }
+}
+impl ::std::str::FromStr for FieldMode {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "project" => Ok(Self::Project),
+            "general" => Ok(Self::General),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for FieldMode {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for FieldMode {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+///`FieldsChangedParams`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct FieldsChangedParams {
+    pub mode: FieldMode,
+}
+///`FieldsCurrentResult`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct FieldsCurrentResult {
+    pub id: FieldsCurrentResultId,
+    pub mode: FieldMode,
+    pub name: ::std::string::String,
+}
+///`FieldsCurrentResultId`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct FieldsCurrentResultId(::std::string::String);
+impl ::std::ops::Deref for FieldsCurrentResultId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<FieldsCurrentResultId> for ::std::string::String {
+    fn from(value: FieldsCurrentResultId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for FieldsCurrentResultId {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for FieldsCurrentResultId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for FieldsCurrentResultId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for FieldsCurrentResultId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
 ///`FsChangedParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct FsChangedParams {
@@ -5500,6 +5622,20 @@ pub const METHODS: &[MethodInfo] = &[
         direction: Direction::HostToSprout,
         params: None,
         result: None,
+    },
+    MethodInfo {
+        name: "fields.changed",
+        kind: MethodKind::Notification,
+        direction: Direction::HostToSprout,
+        params: Some("FieldsChangedParams"),
+        result: None,
+    },
+    MethodInfo {
+        name: "fields.current",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: None,
+        result: Some("FieldsCurrentResult"),
     },
     MethodInfo {
         name: "fs.changed",

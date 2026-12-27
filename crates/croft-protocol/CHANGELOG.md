@@ -6,6 +6,10 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ## [Unreleased]
 
+### Added
+- **`fields.current` and `fields.changed`** (field modes, srctool/croft#291). `fields.current` answers `{ id, name, mode }` for the field the calling sprout is on in; `mode` is `"project"` (Croft manages projects) or `"general"` (each sprout opens the folders it needs). It needs no permission. `fields.changed { mode }` tells each sprout on in the field when the field's mode is edited. A client that treats an unknown mode as `"project"` keeps working if a mode is added later.
+- **Manifest `[field] modes = ["project", "general"]`** (default `["project"]`): the kinds of field the sprout works in. Croft doesn't offer a sprout in a field of a kind it doesn't list (the dock hides it), so every sprout that exists today stays project-only until its author opts in.
+
 ## [0.9.0], 2026-12-26
 
 ### Added
