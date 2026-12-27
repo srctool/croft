@@ -324,3 +324,79 @@ fn fr_44_a_sprout_never_calls_itself_and_a_call_needs_a_delivery_and_a_sane_size
         Err(-32602)
     );
 }
+
+impl World {
+    /// An extension of `extends`, with a `[language]` table of its own.
+    fn extension(&self, name: &str, extends: &str) -> String {
+        let folder = self.root.path().join(name);
+        fs::create_dir_all(&folder).unwrap();
+        let id = format!("test.{name}");
+        fs::write(
+            folder.join("sprout.toml"),
+            format!(
+                "id = \"{id}\"\nname = \"{name}\"\nversion = \"2.0.0\"\napi = \"^0.7\"\n\
+                 license = \"Apache-2.0\"\nkind = \"extension\"\nextends = \"{extends}\"\n\n\
+                 [language]\nserver = \"dart\"\n"
+            ),
+        )
+        .unwrap();
+        let sprouts = Sprouts::new(self.paths.clone());
+        sprouts.add_dev(&folder).unwrap();
+        sprouts.enable(&self.field, &id).unwrap();
+        id
+    }
+}
+
+#[test]
+fn fr_44_the_provider_lists_the_enabled_extensions_of_its_interface() {
+    let world = World::new();
+    let tend = world.sprout_with(
+        "tend",
+        "",
+        &interfaces("provides = [\"srctool.tend/language@1\"]"),
+    );
+    let dart = world.extension("dart", "srctool.tend/language@1");
+    // Another version of the interface, and one that is installed but off in this field.
+    world.extension("future", "srctool.tend/language@2");
+    let off = world.extension("off", "srctool.tend/language@1");
+    Sprouts::new(world.paths.clone())
+        .disable(&world.field, &off)
+        .unwrap();
+    let ask = json!({ "interface": "srctool.tend/language@1" });
+    let reply = world
+        .call_as(
+            &tend,
+            Endpoint::Sidecar,
+            "providers.extensions",
+            ask.clone(),
+        )
+        .unwrap();
+    let list = reply["extensions"].as_array().unwrap();
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0]["id"], json!(dart));
+    assert_eq!(list[0]["version"], "2.0.0");
+    assert_eq!(list[0]["manifest"]["language"]["server"], "dart");
+    // The sidecar gets the folder the files are in; a view never gets an OS path (ADR-58).
+    assert!(list[0]["dir"].as_str().unwrap().ends_with("dart"));
+    let view = world
+        .call(&tend, "providers.extensions", ask.clone())
+        .unwrap();
+    assert!(view["extensions"][0].get("dir").is_none());
+}
+
+#[test]
+fn fr_44_only_the_provider_of_an_interface_lists_its_extensions() {
+    let world = World::new();
+    world.sprout_with(
+        "tend",
+        "",
+        &interfaces("provides = [\"srctool.tend/language@1\"]"),
+    );
+    let other = world.sprout("other", "");
+    world.extension("dart", "srctool.tend/language@1");
+    let ask = json!({ "interface": "srctool.tend/language@1" });
+    assert_eq!(
+        world.call_as(&other, Endpoint::Sidecar, "providers.extensions", ask),
+        Err(-32000)
+    );
+}
