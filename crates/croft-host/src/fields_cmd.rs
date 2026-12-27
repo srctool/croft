@@ -197,6 +197,7 @@ pub fn fields_create(
 #[specta::specta]
 pub fn fields_edit(
     state: State<'_, AppState>,
+    api: State<'_, crate::api_cmd::ApiState>,
     id: String,
     patch: FieldPatchDto,
 ) -> Result<FieldDto, CommandError> {
@@ -209,7 +210,11 @@ pub fn fields_edit(
         mode: patch.mode,
         look: patch.look.map(Into::into),
     };
+    let before = w.fields.get(&id).ok().map(|f| f.spec.mode);
     let field = w.fields.edit(&id, patch)?;
+    if before.is_some_and(|m| m != field.spec.mode) {
+        api.api.field_mode_changed(&id, &field.spec.mode);
+    }
     let open_in = w.windows.windows_of(&id);
     Ok(dto(field, open_in))
 }

@@ -10,6 +10,7 @@ use std::fs;
 use serde_json::Value;
 use toml_edit::{Array, Item, Table, value};
 
+use crate::fields::Fields;
 use crate::paths::Paths;
 use crate::sprouts::{InstalledSprout, Sprouts, SproutsError};
 
@@ -60,6 +61,10 @@ impl Dock {
     pub fn items(&self, field: &str) -> Result<Vec<DockItem>, SproutsError> {
         let enabled = self.sprouts.enabled_in(field)?;
         let order = self.prefs(field)?.order;
+        // A field that can't be read is a project field, the default.
+        let mode = Fields::new(self.paths.clone())
+            .get(field)
+            .map_or_else(|_| "project".to_owned(), |f| f.spec.mode);
         let mut items = Vec::new();
         // `list` is already by name, and the sort below is stable.
         for sprout in self.sprouts.list()? {
@@ -67,6 +72,9 @@ impl Dock {
                 continue;
             }
             let manifest = self.sprouts.manifest(&sprout)?;
+            if !works_in(&manifest, &mode) {
+                continue;
+            }
             if !self.has_workbench(field, &sprout.id, &manifest)? {
                 continue;
             }
@@ -166,4 +174,18 @@ pub(crate) fn svg_of(sprout: &InstalledSprout, manifest: &Value, key: &str) -> O
         return None;
     }
     fs::read_to_string(path).ok()
+}
+
+/// Whether a sprout works in a field of this mode: `[field] modes` in its manifest, project only
+/// when it has no such list, so every sprout made before modes existed stays out of a general field.
+#[must_use]
+pub fn works_in(manifest: &Value, mode: &str) -> bool {
+    match manifest
+        .get("field")
+        .and_then(|f| f.get("modes"))
+        .and_then(Value::as_array)
+    {
+        Some(modes) => modes.iter().any(|m| m.as_str() == Some(mode)),
+        None => mode == "project",
+    }
 }

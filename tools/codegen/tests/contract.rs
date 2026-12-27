@@ -90,6 +90,8 @@ const NOTE_METHODS: &[&str] = &[
     "workbench.layoutChanged",
     "settings.get",
     "settings.changed",
+    "fields.current",
+    "fields.changed",
     "storage.path",
     "storage.cachePath",
     "storage.usage",

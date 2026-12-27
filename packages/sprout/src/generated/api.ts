@@ -49,6 +49,11 @@ export type Uri = string
 export type SproutId = string
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "FieldMode".
+ */
+export type FieldMode = ("project" | "general")
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "FsEntryKind".
  */
 export type FsEntryKind = ("file" | "dir" | "symlink")
@@ -269,6 +274,22 @@ tokens: {
  */
 export interface EventsTopicParams {
 topic: string
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "FieldsChangedParams".
+ */
+export interface FieldsChangedParams {
+mode: FieldMode
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "FieldsCurrentResult".
+ */
+export interface FieldsCurrentResult {
+id: string
+mode: FieldMode
+name: string
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
@@ -1512,6 +1533,8 @@ export const METHODS = {
   "events.subscribe": { kind: "request", direction: "sproutToHost", params: "EventsTopicParams", result: "Null" },
   "events.unsubscribe": { kind: "request", direction: "sproutToHost", params: "EventsTopicParams", result: "Null" },
   "exit": { kind: "notification", direction: "hostToSprout" },
+  "fields.changed": { kind: "notification", direction: "hostToSprout", params: "FieldsChangedParams" },
+  "fields.current": { kind: "request", direction: "sproutToHost", result: "FieldsCurrentResult" },
   "fs.changed": { kind: "notification", direction: "hostToSprout", params: "FsChangedParams" },
   "fs.delete": { kind: "request", direction: "sproutToHost", params: "FsUriParams", result: "Null" },
   "fs.imageReady": { kind: "notification", direction: "hostToSprout", params: "FsImageReadyParams" },
@@ -1622,6 +1645,8 @@ export interface MethodTypes {
   "events.subscribe": { params: EventsTopicParams; result: Null };
   "events.unsubscribe": { params: EventsTopicParams; result: Null };
   "exit": { params: undefined; result: undefined };
+  "fields.changed": { params: FieldsChangedParams; result: undefined };
+  "fields.current": { params: undefined; result: FieldsCurrentResult };
   "fs.changed": { params: FsChangedParams; result: undefined };
   "fs.delete": { params: FsUriParams; result: Null };
   "fs.imageReady": { params: FsImageReadyParams; result: undefined };

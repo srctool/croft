@@ -21,6 +21,7 @@ mod commands;
 mod companions_api;
 mod desktop;
 mod events;
+mod fields_api;
 mod fs;
 mod http;
 mod images;
@@ -448,6 +449,7 @@ impl Api {
             "settings" => self.settings(origin, method, params),
             "storage" => self.storage(origin, method),
             "tools" => self.tools(origin, params),
+            "fields" => self.fields_call(origin),
             "jobs" => self.jobs(origin, method, params),
             "process" => self.process(origin, &permissions, method, params),
             "terminal" => self.terminal(origin, &permissions, method, params),
@@ -535,6 +537,7 @@ const SERVED: &[&str] = &[
     "storage.cachePath",
     "storage.usage",
     "tools.ensure",
+    "fields.current",
     "jobs.start",
     "jobs.update",
     "jobs.finish",

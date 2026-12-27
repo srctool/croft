@@ -87,6 +87,9 @@
   "settings.get": { "params": { "key": "thumbnails.size" }, "result": { "value": 128 } },
   "settings.changed": { "params": { "key": "thumbnails.size", "value": 256 } },
 
+  "fields.current": { "result": { "id": "software", "name": "Software", "mode": "project" } },
+  "fields.changed": { "params": { "mode": "general" } },
+
   "storage.path": { "result": { "path": "/Users/a/Library/Application Support/Croft/data/software/srctool.bloom" } },
   "storage.cachePath": { "result": { "path": "/Users/a/Library/Caches/Croft/srctool.bloom" } },
   "storage.usage": { "result": { "dataBytes": 1024, "cacheBytes": 2048 } },
