@@ -326,7 +326,8 @@ fn fr_44_a_sprout_never_calls_itself_and_a_call_needs_a_delivery_and_a_sane_size
 }
 
 impl World {
-    /// An extension of `extends`, with a `[language]` table of its own.
+    /// An extension of `extends`. The manifest has no table of its own for an extension's data
+    /// (it lives in files in its folder), so what a provider reads is `extends` and the folder.
     fn extension(&self, name: &str, extends: &str) -> String {
         let folder = self.root.path().join(name);
         fs::create_dir_all(&folder).unwrap();
@@ -335,8 +336,7 @@ impl World {
             folder.join("sprout.toml"),
             format!(
                 "id = \"{id}\"\nname = \"{name}\"\nversion = \"2.0.0\"\napi = \"^0.7\"\n\
-                 license = \"Apache-2.0\"\nkind = \"extension\"\nextends = \"{extends}\"\n\n\
-                 [language]\nserver = \"dart\"\n"
+                 license = \"Apache-2.0\"\nkind = \"extension\"\nextends = \"{extends}\"\n"
             ),
         )
         .unwrap();
@@ -375,7 +375,7 @@ fn fr_44_the_provider_lists_the_enabled_extensions_of_its_interface() {
     assert_eq!(list.len(), 1);
     assert_eq!(list[0]["id"], json!(dart));
     assert_eq!(list[0]["version"], "2.0.0");
-    assert_eq!(list[0]["manifest"]["language"]["server"], "dart");
+    assert_eq!(list[0]["manifest"]["extends"], "srctool.tend/language@1");
     // The sidecar gets the folder the files are in; a view never gets an OS path (ADR-58).
     assert!(list[0]["dir"].as_str().unwrap().ends_with("dart"));
     let view = world

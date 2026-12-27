@@ -3577,7 +3577,7 @@ pub struct ProvidersExtensionsResultExtensionsItem {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub dir: ::std::option::Option<::std::string::String>,
     pub id: ::std::string::String,
-    ///The extension's manifest, including its own tables such as [language].
+    ///The extension's manifest (its id, kind, extends, version and the rest). Data of its own belongs in files in its folder, read through dir.
     pub manifest: Json,
     pub version: ::std::string::String,
 }

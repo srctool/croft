@@ -37,7 +37,7 @@
             "properties": {
               "id": { "type": "string" },
               "version": { "type": "string" },
-              "manifest": { "description": "The extension's manifest, including its own tables such as [language].", "$ref": "common.json#/definitions/Json" },
+              "manifest": { "description": "The extension's manifest (its id, kind, extends, version and the rest). Data of its own belongs in files in its folder, read through dir.", "$ref": "common.json#/definitions/Json" },
               "dir": { "description": "The folder its files are in. Given to the provider's sidecar only; a view never gets an OS path.", "type": "string" }
             }
           }

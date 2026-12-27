@@ -1607,7 +1607,7 @@
               },
               "manifest": {
                 "$ref": "#/definitions/Json",
-                "description": "The extension's manifest, including its own tables such as [language]."
+                "description": "The extension's manifest (its id, kind, extends, version and the rest). Data of its own belongs in files in its folder, read through dir."
               },
               "version": {
                 "type": "string"
