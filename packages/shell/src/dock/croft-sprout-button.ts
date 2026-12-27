@@ -13,6 +13,8 @@ import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { BadgeStore } from "../badges.ts";
 import type { DockItem, DockPrefs } from "../dock.ts";
+import { sproutTile, tileStyles } from "../icons/tile.ts";
+import { defaultLook, type IconLook } from "../look.ts";
 import { keepMenuOpen } from "./keep-menu-open.ts";
 import {
   clampPosition,
@@ -40,7 +42,9 @@ const NUDGE = 0.02;
 
 @customElement("croft-sprout-button")
 export class CroftSproutButton extends LitElement {
-  static override styles = css`
+  static override styles = [
+    tileStyles,
+    css`
     :host {
       display: contents;
     }
@@ -185,28 +189,27 @@ export class CroftSproutButton extends LitElement {
       font: 500 11px/1.2 system-ui, sans-serif;
       color: rgb(255 255 255 / 0.92);
     }
-    .glyph {
-      flex: none;
-      width: 28px;
-      height: 28px;
-      background: currentColor;
-      mask: no-repeat center / contain;
-      -webkit-mask: no-repeat center / contain;
-    }
-    .letter {
-      font: 600 24px/1 system-ui, sans-serif;
-    }
     .dev {
       font-size: 9px;
       line-height: 1;
       opacity: 0.7;
     }
-  `;
+    /* A tile is the button's face: the button's own circle goes, except in one-color. */
+    .fab[data-tile] {
+      --croft-tile-size: 44px;
+      background: none;
+      border: 0;
+      box-shadow: none;
+      filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.35));
+    }
+  `,
+  ];
 
   @property({ attribute: false }) items: readonly DockItem[] = [];
   @property({ attribute: false }) prefs: DockPrefs = { order: [], x: null, y: null };
   @property({ attribute: false }) focused: string | null = null;
   @property({ attribute: false }) badges: BadgeStore | null = null;
+  @property({ attribute: false }) look: IconLook = defaultLook;
 
   @state() private open = false;
   @state() private cursor = 0;
@@ -460,19 +463,6 @@ export class CroftSproutButton extends LitElement {
     if (changed.has("items") && this.open && this.items.length === 0) this.open = false;
   }
 
-  private glyph(item: DockItem) {
-    if (!item.icon) {
-      return html`<span class="letter" aria-hidden="true">${item.name.charAt(0).toUpperCase()}</span>`;
-    }
-    // A mask, so the sprout's one-color icon takes the theme's color. SVG in a mask runs nothing.
-    const image = `url("data:image/svg+xml,${encodeURIComponent(item.icon)}")`;
-    return html`<span
-      class="glyph"
-      aria-hidden="true"
-      style=${styleMap({ "mask-image": image, "-webkit-mask-image": image })}
-    ></span>`;
-  }
-
   private menu(item: DockItem) {
     const entry = (text: string, run: () => void, disabled = false) =>
       html`<camo-menu-item slot="items" text=${text} ?disabled=${disabled} @click=${run}></camo-menu-item>`;
@@ -519,7 +509,7 @@ export class CroftSproutButton extends LitElement {
             this.act({ kind: "focus", id: item.id });
           }}
         >
-          ${this.glyph(item)}<span class="name">${item.name}</span>${item.dev ? html`<span class="dev">(Dev)</span>` : nothing}
+          ${sproutTile(item, this.look)}<span class="name">${item.name}</span>${item.dev ? html`<span class="dev">(Dev)</span>` : nothing}
         </button>
         ${
           badge
@@ -549,6 +539,7 @@ export class CroftSproutButton extends LitElement {
   override render() {
     const at = this.place();
     const dragging = this.moving !== null;
+    const focused = this.items.find((i) => i.id === this.focused);
     return html`<button
         type="button"
         class="fab"
@@ -557,6 +548,7 @@ export class CroftSproutButton extends LitElement {
         title="Sprouts (drag to move)"
         aria-haspopup="menu"
         aria-expanded=${this.open}
+        ?data-tile=${focused !== undefined && this.look.style !== "mono"}
         ?data-dragging=${dragging}
         ?data-away=${this.open}
         style=${styleMap({
@@ -567,7 +559,7 @@ export class CroftSproutButton extends LitElement {
         @click=${this.clickButton}
         @keydown=${this.keyButton}
       >
-        <camo-icon name="spa"></camo-icon>
+        ${focused ? sproutTile(focused, this.look) : html`<camo-icon name="spa"></camo-icon>`}
       </button>
       ${
         this.open

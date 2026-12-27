@@ -12,6 +12,8 @@ export interface SproutRow {
   readonly dev: boolean;
   /** SVG source, or `null` to draw the initial. */
   readonly icon: string | null;
+  /** SVG source of the color tile art, if the sprout has any. */
+  readonly iconArt: string | null;
   /** The pinned signing key; `null` for an unsigned sprout or a dev folder. */
   readonly key: string | null;
   /** The titles of the parts on in this field. */
@@ -43,7 +45,15 @@ export interface Sprouts {
 const commands = async () => (await import("./bindings.ts")).commands;
 
 export const appSprouts: Sprouts = {
-  page: async (field) => (await (await commands()).sproutsPage(field)) as SproutsPage,
+  page: async (field) => {
+    const page = await (await commands()).sproutsPage(field);
+    const rows = (list: typeof page.here) =>
+      list.map(
+        ({ icon_art, ...row }) =>
+          ({ ...row, icon: row.icon ?? null, iconArt: icon_art ?? null }) as SproutRow,
+      );
+    return { here: rows(page.here), others: rows(page.others) };
+  },
   parts: async (field, id) => (await (await commands()).sproutsParts(field, id)) as SproutParts,
   setParts: async (field, id, parts) => {
     await (await commands()).sproutsSetParts(field, id, [...parts]);

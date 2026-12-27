@@ -51,6 +51,8 @@ export interface Projects {
   move(id: string, toIndex: number): Promise<void>;
   moveToNewWindow(id: string): Promise<void>;
   reveal(id: string): Promise<void>;
+  /** Calls `handler` when a sprout opened a project in the window `label` (`projects.open`). */
+  watch?(label: string, handler: () => void): Promise<void>;
 }
 
 const nothing = async (): Promise<void> => {};

@@ -106,6 +106,8 @@ export class CroftTitleBar extends LitElement {
     // Another window may have changed fields since this one was last looked at.
     window.addEventListener("focus", this.onFocus);
     void this.refresh();
+    // A sprout opened a project here (`projects.open`).
+    void this.projects.watch?.(this.chrome.label, () => void this.refreshProjects());
     void this.chrome.watchFullscreen((value) => {
       this.fullscreen = value;
     });

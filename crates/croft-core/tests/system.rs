@@ -13,7 +13,7 @@ use std::net::TcpListener;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use croft_core::api::{Api, Asker, Endpoint, MemoryVault, Notice, Origin};
+use croft_core::api::{Api, Asker, Endpoint, MemoryVault, Notice, Origin, ProjectOpener};
 use croft_core::broker::{Answer, Broker, Prompt};
 use croft_core::fields::{FieldSpec, Fields};
 use croft_core::paths::Paths;
@@ -823,4 +823,421 @@ fn fr_40_storage_needs_its_declaration_and_a_trusted_project() {
     assert_eq!(run(&storage), Err(-32002));
     world.broker.set_trusted("p1", false).unwrap();
     assert_eq!(run(&storage), Err(-32000));
+}
+
+/// What a terminal that ends by itself printed, and its exit code.
+#[cfg(unix)]
+fn terminal_run(world: &World, id: &str, params: Value) -> (String, i64) {
+    let opened = world.call(id, "terminal.open", params).unwrap();
+    let tid = opened["terminalId"].as_str().unwrap().to_owned();
+    // Output comes before the exit, so reading until the exit has all of it.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut text = String::new();
+    let mut notices = world.notices.lock().unwrap();
+    while Instant::now() < deadline {
+        match notices.try_recv() {
+            Ok(Notice::Deliver {
+                method: "terminal.data",
+                params,
+                ..
+            }) if params["terminalId"] == tid => text.push_str(params["data"].as_str().unwrap()),
+            Ok(Notice::Deliver {
+                method: "terminal.exit",
+                params,
+                ..
+            }) if params["terminalId"] == tid => {
+                return (text, params["code"].as_i64().unwrap());
+            }
+            Ok(_) => {}
+            Err(_) => std::thread::sleep(Duration::from_millis(20)),
+        }
+    }
+    panic!("the terminal didn't end: {text}");
+}
+
+#[cfg(unix)]
+#[test]
+fn fr_40_a_terminal_command_runs_by_itself_with_its_env_and_reports_its_exit_code() {
+    let world = World::new();
+    let id = world.sprout(
+        "term",
+        r#"permissions = { terminal = true, process = ["sh"] }"#,
+    );
+    let (text, code) = terminal_run(
+        &world,
+        &id,
+        json!({
+            "cwd": "croft://local/p1/sub",
+            "command": { "program": "sh", "args": ["-c", "pwd; echo v=$GREETING; exit 7"] },
+            "env": { "GREETING": "hello" }
+        }),
+    );
+    assert!(text.contains("/project/sub"), "{text}");
+    assert!(text.contains("v=hello"), "{text}");
+    assert_eq!(code, 7);
+}
+
+#[cfg(unix)]
+#[test]
+fn fr_40_a_terminal_command_is_checked_as_process_spawn_is() {
+    let world = World::new();
+    let open = |id: &str, command: Value| {
+        world.call(
+            id,
+            "terminal.open",
+            json!({ "cwd": "croft://local/p1/", "command": command }),
+        )
+    };
+    // The terminal permission alone doesn't name a program.
+    let bare = world.sprout("bare", "permissions = { terminal = true }");
+    assert_eq!(open(&bare, json!({ "program": "sh" })), Err(-32000));
+    // A program that isn't the one named.
+    let other = world.sprout(
+        "other",
+        r#"permissions = { terminal = true, process = ["git"] }"#,
+    );
+    assert_eq!(open(&other, json!({ "program": "sh" })), Err(-32000));
+    // A path is a program in the sprout's own storage, which needs its declaration.
+    assert_eq!(open(&other, json!({ "program": "bin/tool" })), Err(-32000));
+    // Not a program command at all.
+    let term = world.sprout(
+        "term",
+        r#"permissions = { terminal = true, process = ["sh"] }"#,
+    );
+    assert_eq!(open(&term, json!({})), Err(-32602));
+    assert_eq!(
+        open(&term, json!({ "program": "sh", "args": [1] })),
+        Err(-32602)
+    );
+    assert_eq!(
+        open(&term, json!({ "program": "no-such-program-here" })),
+        Err(-32000)
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn fr_40_a_terminal_refuses_env_names_that_are_crofts_own() {
+    let world = World::new();
+    let id = world.sprout(
+        "term",
+        r#"permissions = { terminal = true, process = ["sh"] }"#,
+    );
+    for env in [
+        json!({ "CROFT_TOKEN": "x" }),
+        json!({ "croft_field": "x" }),
+        json!({ "OK": 1 }),
+        json!({ "A=B": "x" }),
+        json!("not a map"),
+    ] {
+        assert_eq!(
+            world.call(
+                &id,
+                "terminal.open",
+                json!({ "cwd": "croft://local/p1/", "shell": "sh", "env": env }),
+            ),
+            Err(-32602),
+            "{env}"
+        );
+    }
+}
+
+/// Opens nothing for real: it records the folders it was asked for.
+#[derive(Default)]
+struct Opens(std::sync::Mutex<Vec<std::path::PathBuf>>);
+
+impl ProjectOpener for Opens {
+    fn open(&self, _field: &str, root: &std::path::Path) -> Result<Project, String> {
+        self.0.lock().unwrap().push(root.to_path_buf());
+        Ok(Project {
+            id: croft_core::projects::project_id(root),
+            root: root.to_path_buf(),
+            name: root.file_name().unwrap().to_string_lossy().into_owned(),
+            kinds: Vec::new(),
+            nested: Vec::new(),
+        })
+    }
+}
+
+/// The address of a folder: `file:///tmp/x`, and `file:///C:/x` on Windows.
+fn file_uri(path: &std::path::Path) -> String {
+    let text = path.display().to_string().replace('\\', "/");
+    let slash = if text.starts_with('/') { "" } else { "/" };
+    format!("file://{slash}{text}")
+}
+
+#[test]
+fn fr_40_projects_open_asks_once_per_new_folder_and_opens_it_in_the_calling_field() {
+    let world = World::new();
+    // No permission declared: the user's answer is the only rule.
+    let id = world.sprout("switcher", "");
+    let opens = Arc::new(Opens::default());
+    world.api.set_project_opener(opens.clone());
+    let elsewhere = world.root.path().join("worktree");
+    fs::create_dir_all(&elsewhere).unwrap();
+    let open =
+        |dir: &std::path::Path| world.call(&id, "projects.open", json!({ "uri": file_uri(dir) }));
+    // Nobody to ask, and "no": refused, and nothing opened.
+    assert_eq!(open(&elsewhere), Err(-32000));
+    world
+        .api
+        .set_asker(Arc::new(Answers(world.broker.clone(), Answer::No)));
+    assert_eq!(open(&elsewhere), Err(-32000));
+    assert!(opens.0.lock().unwrap().is_empty());
+    // "Always": the project comes back, by id and name and never by path (ADR-58).
+    world
+        .api
+        .set_asker(Arc::new(Answers(world.broker.clone(), Answer::Always)));
+    let reply = open(&elsewhere).unwrap();
+    assert_eq!(reply["project"]["name"], "worktree");
+    assert!(!reply.to_string().contains(elsewhere.to_str().unwrap()));
+    assert_eq!(
+        opens.0.lock().unwrap().as_slice(),
+        [fs::canonicalize(&elsewhere).unwrap()]
+    );
+    // That folder no longer asks; another one still does.
+    world
+        .api
+        .set_asker(Arc::new(Answers(world.broker.clone(), Answer::No)));
+    open(&elsewhere).unwrap();
+    let other = world.root.path().join("other");
+    fs::create_dir_all(&other).unwrap();
+    assert_eq!(open(&other), Err(-32000));
+}
+
+#[test]
+fn fr_40_projects_open_needs_no_question_for_a_project_the_window_has_open() {
+    let world = World::new();
+    let id = world.sprout("switcher", "");
+    let opens = Arc::new(Opens::default());
+    world.api.set_project_opener(opens.clone());
+    // No asker at all, and the folder is the open project: it is only activated.
+    let reply = world
+        .call(
+            &id,
+            "projects.open",
+            json!({ "uri": file_uri(&world.project.root) }),
+        )
+        .unwrap();
+    assert_eq!(reply["project"]["name"], "project");
+    assert_eq!(opens.0.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn fr_40_projects_open_refuses_what_is_not_a_folder_address() {
+    let world = World::new();
+    let id = world.sprout("switcher", "");
+    world.api.set_project_opener(Arc::new(Opens::default()));
+    world
+        .api
+        .set_asker(Arc::new(Answers(world.broker.clone(), Answer::Always)));
+    let call = |uri: &str| world.call(&id, "projects.open", json!({ "uri": uri }));
+    // Not a file:// address: invalid params.
+    assert_eq!(call("relative/dir"), Err(-32602));
+    assert_eq!(call("croft://local/p1/sub"), Err(-32602));
+    assert_eq!(call("file://remote-host/etc"), Err(-32602));
+    // A folder that isn't there, and a file: not found.
+    let missing = world.root.path().join("nope");
+    assert_eq!(call(&file_uri(&missing)), Err(-32002));
+    let file = world.root.path().join("a-file");
+    fs::write(&file, "x").unwrap();
+    assert_eq!(call(&file_uri(&file)), Err(-32002));
+}
+
+#[test]
+fn fr_40_projects_open_is_not_served_without_a_host_to_open_it() {
+    let world = World::new();
+    let id = world.sprout("switcher", "");
+    assert_eq!(
+        world.call(
+            &id,
+            "projects.open",
+            json!({ "uri": file_uri(&world.project.root) })
+        ),
+        Err(-32601)
+    );
+}
+
+/// A git repository in the world's project folder with one linked worktree next to it.
+fn linked_worktree(world: &World) -> std::path::PathBuf {
+    // Not `canonicalize`: on Windows that adds a `\\?\` prefix the host takes off.
+    let main = world.project.root.clone();
+    let git = main.join(".git");
+    fs::create_dir_all(git.join("refs/heads")).unwrap();
+    fs::write(git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+    fs::write(git.join("refs/heads/main"), format!("{}\n", "a".repeat(40))).unwrap();
+    let linked = main.parent().unwrap().join("linked");
+    let meta = git.join("worktrees/linked");
+    fs::create_dir_all(&meta).unwrap();
+    fs::create_dir_all(&linked).unwrap();
+    fs::write(meta.join("HEAD"), format!("{}\n", "b".repeat(40))).unwrap();
+    fs::write(meta.join("commondir"), "../..\n").unwrap();
+    fs::write(
+        meta.join("gitdir"),
+        format!("{}\n", linked.join(".git").display()),
+    )
+    .unwrap();
+    fs::write(linked.join(".git"), format!("gitdir: {}\n", meta.display())).unwrap();
+    linked
+}
+
+#[test]
+fn fr_26_projects_worktrees_lists_the_repository_worktrees_in_the_form_projects_open_takes() {
+    let world = World::new();
+    let id = world.sprout("pill", r#"permissions = { fs = { read = ["project"] } }"#);
+    let linked = linked_worktree(&world);
+    let reply = world.call(&id, "projects.worktrees", json!({})).unwrap();
+    let list = reply["worktrees"].as_array().unwrap();
+    assert_eq!(list.len(), 2);
+    // The project is the main one: it comes first and is current; the other has a detached head.
+    assert_eq!(list[0]["branch"], "main");
+    assert_eq!(list[0]["head"], "a".repeat(40));
+    assert_eq!(list[0]["current"], true);
+    // The host spells the folder canonically (links followed, no `\\?\` prefix on Windows).
+    let real = linked.canonicalize().unwrap();
+    let plain = real.to_string_lossy().replacen(r"\\?\", "", 1);
+    assert_eq!(list[1]["uri"], file_uri(std::path::Path::new(&plain)));
+    assert_eq!(list[1].get("branch"), None);
+    assert_eq!(list[1]["head"], "b".repeat(40));
+    assert_eq!(list[1]["current"], false);
+    // The same project named by id.
+    let named = world
+        .call(&id, "projects.worktrees", json!({ "projectId": "p1" }))
+        .unwrap();
+    assert_eq!(named, reply);
+}
+
+#[test]
+fn fr_26_projects_worktrees_needs_the_permission_to_read_the_project_and_an_open_project() {
+    let world = World::new();
+    linked_worktree(&world);
+    let without = world.sprout("nosy", "");
+    assert_eq!(
+        world.call(&without, "projects.worktrees", json!({})),
+        Err(-32000)
+    );
+    let id = world.sprout("pill", r#"permissions = { fs = { read = ["project"] } }"#);
+    assert_eq!(
+        world.call(&id, "projects.worktrees", json!({ "projectId": "other" })),
+        Err(-32002)
+    );
+}
+
+#[test]
+fn fr_26_projects_worktrees_of_a_folder_that_is_not_a_repository_is_empty() {
+    let world = World::new();
+    let id = world.sprout("pill", r#"permissions = { fs = { read = ["project"] } }"#);
+    let reply = world.call(&id, "projects.worktrees", json!({})).unwrap();
+    assert_eq!(reply["worktrees"], json!([]));
+}
+
+const COMPANION: &str = "\n[[contributes.companions]]\nid = \"mirror\"\npart = \"main\"\ntitle = \"Mirror\"\nentry = \"mirror.html\"\n";
+
+#[test]
+fn fr_48_a_sprout_shows_and_hides_its_companion_and_the_project_keeps_it() {
+    let world = World::new();
+    let id = world.sprout("greenhouse", COMPANION);
+    let key = format!("{id}/mirror");
+    let state = || {
+        croft_core::projects::StateStore::new(world.paths.clone())
+            .load(&world.field, "p1")
+            .unwrap()
+            .companion
+    };
+    let told = || {
+        let mut notices = world.notices.lock().unwrap();
+        let mut told = false;
+        while let Ok(notice) = notices.try_recv() {
+            told |= matches!(notice, Notice::CompanionsChanged { .. });
+        }
+        told
+    };
+    world
+        .call(&id, "companions.show", json!({ "viewId": "mirror" }))
+        .unwrap();
+    // It opens beside the sprout that asked, and the shell is told to read the companions again.
+    let shown = state();
+    assert_eq!(shown.open.as_deref(), Some(key.as_str()));
+    assert_eq!(shown.opened_on.as_deref(), Some(id.as_str()));
+    assert!(told());
+    // Hiding closes it and keeps it from opening by itself again.
+    world
+        .call(&id, "companions.hide", json!({ "viewId": "mirror" }))
+        .unwrap();
+    let hidden = state();
+    assert_eq!(hidden.open, None);
+    assert!(hidden.dismissed.contains(&key));
+    assert!(told());
+    // Showing it again lifts the dismissal.
+    world
+        .call(&id, "companions.show", json!({ "viewId": "mirror" }))
+        .unwrap();
+    assert!(!state().dismissed.contains(&key));
+}
+
+#[test]
+fn fr_48_a_sprout_moves_between_its_workbench_and_its_companion() {
+    let world = World::new();
+    let id = world.sprout("greenhouse", COMPANION);
+    let key = format!("{id}/mirror");
+    let state = || {
+        croft_core::projects::StateStore::new(world.paths.clone())
+            .load(&world.field, "p1")
+            .unwrap()
+            .companion
+    };
+    let focus = || {
+        let mut notices = world.notices.lock().unwrap();
+        let mut found = None;
+        while let Ok(notice) = notices.try_recv() {
+            if let Notice::CompanionsChanged { focus, .. } = notice {
+                found = Some(focus);
+            }
+        }
+        found
+    };
+    // Workbench to companion: it follows the focus, and the shell is told to go back.
+    world
+        .call(&id, "companions.dock", json!({ "viewId": "mirror" }))
+        .unwrap();
+    let docked = state();
+    assert_eq!(docked.open.as_deref(), Some(key.as_str()));
+    assert!(docked.follow);
+    assert_eq!(focus(), Some(croft_core::api::Focus::Previous));
+    // Companion to workbench: it closes, and the shell focuses the caller.
+    world
+        .call(
+            &id,
+            "companions.openWorkbench",
+            json!({ "viewId": "mirror" }),
+        )
+        .unwrap();
+    let back = state();
+    assert_eq!(back.open, None);
+    assert!(!back.follow);
+    assert_eq!(focus(), Some(croft_core::api::Focus::Sprout(id.clone())));
+    // Showing it the plain way doesn't follow.
+    world
+        .call(&id, "companions.dock", json!({ "viewId": "mirror" }))
+        .unwrap();
+    world
+        .call(&id, "companions.show", json!({ "viewId": "mirror" }))
+        .unwrap();
+    assert!(!state().follow);
+}
+
+#[test]
+fn fr_48_a_sprout_can_only_show_a_companion_it_declared() {
+    let world = World::new();
+    let id = world.sprout("greenhouse", COMPANION);
+    let other = world.sprout("other", "");
+    let show =
+        |sprout: &str, view: &str| world.call(sprout, "companions.show", json!({ "viewId": view }));
+    assert_eq!(show(&id, "nope"), Err(-32002));
+    // Another sprout has no companion named `mirror`, whoever declared it.
+    assert_eq!(show(&other, "mirror"), Err(-32002));
+    assert_eq!(
+        world.call(&id, "companions.hide", json!({ "viewId": "nope" })),
+        Err(-32002)
+    );
 }

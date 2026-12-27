@@ -4,9 +4,10 @@
 id = "srctool.sample-clock"
 name = "Clock"
 version = "0.0.0"
-api = "^0.7"
+api = "^0.9"
 license = "Apache-2.0"
 icon = "icon.svg"
+icon_art = "icon-art.svg"
 
 # One binary per target, as a package carries it.
 [sidecar.command]

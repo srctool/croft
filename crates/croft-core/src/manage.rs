@@ -30,6 +30,7 @@ pub struct Row {
     pub version: String,
     pub dev: bool,
     pub icon: Option<String>,
+    pub icon_art: Option<String>,
     pub signer: Signer,
     /// The titles of the parts on in this field; empty when it isn't on here.
     pub parts: Vec<String>,
@@ -96,7 +97,8 @@ pub fn page(paths: &Paths, field: &str) -> Result<Page, InstallerError> {
         let manifest = sprouts.manifest(&sprout)?;
         let here = on.remove(&sprout.id);
         let row = Row {
-            icon: dock::icon(&sprout, &manifest),
+            icon: dock::svg_of(&sprout, &manifest, "icon"),
+            icon_art: dock::svg_of(&sprout, &manifest, "icon_art"),
             signer: if sprout.dev {
                 Signer::Dev
             } else {

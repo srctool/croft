@@ -83,6 +83,23 @@ fn fr60_missing_files_are_errors_that_name_the_key() {
 }
 
 #[test]
+fn fr60_a_missing_icon_art_is_an_error() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let manifest = MANIFEST
+        .replace("^0.7", "^0.9")
+        .replace("icon = \"icon.svg\"", "icon_art = \"icon-art.svg\"");
+    write(dir.path(), "sprout.toml", &manifest);
+    write(dir.path(), "views/index.html", "<html></html>");
+    let output = sprout(&["validate", dir.path().to_str().expect("utf8")]);
+    assert_eq!(output.status.code(), Some(1));
+    let err = text(&output.stderr);
+    assert!(
+        err.contains("error: icon_art: `icon-art.svg` doesn't exist"),
+        "{err}"
+    );
+}
+
+#[test]
 fn fr60_paths_that_climb_out_of_the_sprout_are_refused() {
     let dir = tempfile::tempdir().expect("tempdir");
     write(
