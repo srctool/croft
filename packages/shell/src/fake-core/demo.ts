@@ -12,6 +12,7 @@ const field = (name: string, icon: string, color: string): FieldSpecDto => ({
   icon,
   color,
   purpose: "",
+  mode: "project",
   look: {
     skin: "material",
     density: "compact",

@@ -33,6 +33,7 @@ const BLANK: FieldSpecDto = {
   icon: "folder",
   color: "blue",
   purpose: "",
+  mode: "project",
   look: {
     skin: "material",
     density: "compact",

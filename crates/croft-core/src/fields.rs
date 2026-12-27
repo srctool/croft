@@ -114,6 +114,11 @@ fn in_set(what: &'static str, value: &str, set: &[&str]) -> Result<(), FieldsErr
     }
 }
 
+/// How a field treats projects (plans/field-modes.md): a project field has Croft manage them, a
+/// general field has none and each sprout opens the folders it needs. A string so another mode
+/// can be added later without breaking a sprout that treats an unknown one as project.
+pub const MODES: &[&str] = &["project", "general"];
+
 /// What a field is, without its id.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FieldSpec {
@@ -122,6 +127,8 @@ pub struct FieldSpec {
     pub color: String,
     /// "What is this field for?", optional.
     pub purpose: String,
+    /// One of [`MODES`]; a field made before modes existed reads as `"project"`.
+    pub mode: String,
     pub look: Look,
 }
 
@@ -134,6 +141,7 @@ impl FieldSpec {
             icon: "folder".into(),
             color: "blue".into(),
             purpose: String::new(),
+            mode: "project".into(),
             look: Look::default(),
         }
     }
@@ -151,6 +159,7 @@ impl FieldSpec {
         }
         in_set("icon", &self.icon, ICONS)?;
         in_set("color", &self.color, COLORS)?;
+        in_set("mode", &self.mode, MODES)?;
         self.look.validate()
     }
 }
@@ -169,6 +178,7 @@ pub struct FieldPatch {
     pub icon: Option<String>,
     pub color: Option<String>,
     pub purpose: Option<String>,
+    pub mode: Option<String>,
     pub look: Option<Look>,
 }
 
@@ -212,6 +222,7 @@ fn schema() -> Schema {
         .key("icon", choice(ICONS), default("folder"))
         .key("color", choice(COLORS), default("blue"))
         .key("purpose", Kind::String, default(""))
+        .key("mode", choice(MODES), default("project"))
         .key("look.skin", choice(SKINS), default("material"))
         .key("look.density", choice(DENSITIES), default("compact"))
         .key("look.theme", choice(THEMES), default("one-dark"))
@@ -280,6 +291,7 @@ impl Fields {
                 icon: s("icon")?,
                 color: s("color")?,
                 purpose: s("purpose")?,
+                mode: s("mode")?,
                 look: Look {
                     skin: s("look.skin")?,
                     density: s("look.density")?,
@@ -340,6 +352,7 @@ impl Fields {
                 ("icon".into(), v(&spec.icon)),
                 ("color".into(), v(&spec.color)),
                 ("purpose".into(), v(spec.purpose.trim())),
+                ("mode".into(), v(&spec.mode)),
                 ("look.skin".into(), v(&spec.look.skin)),
                 ("look.density".into(), v(&spec.look.density)),
                 ("look.theme".into(), v(&spec.look.theme)),
@@ -382,6 +395,9 @@ impl Fields {
         }
         if let Some(v) = patch.purpose {
             spec.purpose = v;
+        }
+        if let Some(v) = patch.mode {
+            spec.mode = v;
         }
         if let Some(v) = patch.look {
             spec.look = v;
@@ -694,6 +710,68 @@ mod tests {
         // Listing reads files but leaves the five fields unloaded.
         w.list().expect("list");
         assert_eq!(w.windows.active_fields().len(), 2);
+    }
+
+    #[test]
+    fn fr_7_a_field_has_a_mode_and_an_old_field_reads_as_project() {
+        let dir = TempDir::new().expect("tempdir");
+        let paths = Paths::under(dir.path());
+        let f = Fields::new(paths.clone());
+        // A field made before modes existed has no `mode` key.
+        let old = f.create(spec("Old")).expect("create");
+        let file = paths.field_dir(&old.id).expect("dir").join("field.toml");
+        let text = fs::read_to_string(&file).expect("read");
+        let without: String = text
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("mode"))
+            .map(|l| format!("{l}\n"))
+            .collect();
+        fs::write(&file, without).expect("write");
+        assert_eq!(f.get(&old.id).expect("get").spec.mode, "project");
+        // Each mode is written and read back; another value is refused.
+        for mode in MODES {
+            let made = f
+                .create(FieldSpec {
+                    mode: (*mode).into(),
+                    ..spec(&format!("Made {mode}"))
+                })
+                .expect("create");
+            assert_eq!(f.get(&made.id).expect("get").spec.mode, *mode);
+        }
+        let err = f
+            .create(FieldSpec {
+                mode: "remote".into(),
+                ..spec("Bad")
+            })
+            .expect_err("unknown mode");
+        assert_eq!(err.code(), "croft-fields-validate-invalid");
+    }
+
+    #[test]
+    fn fr_7_edit_changes_a_fields_mode_and_refuses_an_unknown_one() {
+        let dir = TempDir::new().expect("tempdir");
+        let f = Fields::new(Paths::under(dir.path()));
+        let field = f.create(spec("Files")).expect("create");
+        assert_eq!(field.spec.mode, "project");
+        let edited = f
+            .edit(
+                &field.id,
+                FieldPatch {
+                    mode: Some("general".into()),
+                    ..FieldPatch::default()
+                },
+            )
+            .expect("edit");
+        assert_eq!(edited.spec.mode, "general");
+        let bad = FieldPatch {
+            mode: Some("nope".into()),
+            ..FieldPatch::default()
+        };
+        assert_eq!(
+            f.edit(&field.id, bad).expect_err("bad").code(),
+            "croft-fields-validate-invalid"
+        );
+        assert_eq!(f.get(&field.id).expect("get").spec.mode, "general");
     }
 
     #[test]
