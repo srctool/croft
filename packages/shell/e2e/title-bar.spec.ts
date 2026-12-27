@@ -225,3 +225,27 @@ test("FR-2 the field switcher sits at the right, beside notifications", async ({
   const menu = await item(page, "Edit…").boundingBox();
   expect((menu?.x ?? 0) + (menu?.width ?? 0)).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
 });
+
+test("FR-7 a general field shows no project tabs, and Edit… says what each kind means", async ({
+  page,
+}) => {
+  await open(page);
+  await fieldButton(page).click();
+  await item(page, "Edit…").click();
+  const general = page.locator('input[aria-label="General field"]');
+  await expect(page.locator('input[aria-label="Project field"]')).toBeChecked();
+  await expect(
+    page.getByText("Each sprout opens the folders it needs", { exact: false }),
+  ).toBeVisible();
+  await general.check();
+  await button(page, "Save").click();
+  // No tabs for open folders, and the welcome says where folders open instead.
+  await expect(chip(page, "croft")).toHaveCount(0);
+  // Back to a project field: the tabs return.
+  await fieldButton(page).click();
+  await item(page, "Edit…").click();
+  await expect(general).toBeChecked();
+  await page.locator('input[aria-label="Project field"]').check();
+  await button(page, "Save").click();
+  await expect(chip(page, "croft")).toBeVisible();
+});

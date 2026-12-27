@@ -11,6 +11,7 @@
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { Core, FieldDto, FieldSpecDto } from "../core.ts";
+import { MODE_CHOICES } from "../field-mode.ts";
 import type { FieldFile, Installer, Review } from "../install.ts";
 import type { Projects } from "../projects.ts";
 import { formatBytes } from "../settings/model.ts";
@@ -71,6 +72,21 @@ export class CroftOnboarding extends LitElement {
     }
     .end {
       margin-left: auto;
+    }
+    [data-field-mode] {
+      margin-top: 16px;
+    }
+    [data-field-mode] label {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      column-gap: 8px;
+      align-items: baseline;
+      margin-block: 6px;
+    }
+    [data-field-mode] label span {
+      grid-column: 2;
+      color: var(--camo-color-on-surface-variant);
+      font-size: 0.85em;
     }
     fieldset {
       display: flex;
@@ -364,6 +380,24 @@ export class CroftOnboarding extends LitElement {
         }}
       ></camo-text-field>
       ${this.choices("icon", FIELD_ICONS)} ${this.choices("color", Object.keys(ACCENTS.dark))}
+      <div data-field-mode role="radiogroup" aria-label="Projects">
+        <strong>Projects</strong>
+        ${MODE_CHOICES.map(
+          (choice) => html`<label>
+            <input
+              type="radio"
+              name="field-mode"
+              aria-label=${choice.label}
+              .checked=${this.spec.mode === choice.id}
+              @change=${() => {
+                this.spec = { ...this.spec, mode: choice.id };
+              }}
+            />
+            <strong>${choice.label}</strong>
+            <span>${choice.about}</span>
+          </label>`,
+        )}
+      </div>
       <camo-text-field
         label="What is this field for? (optional)"
         label-placement="above"

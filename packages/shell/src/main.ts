@@ -23,6 +23,7 @@ import { createFakeDock } from "./fake-core/dock.ts";
 import { createFakeNotices } from "./fake-core/notices.ts";
 import { createFakeProjects } from "./fake-core/projects.ts";
 import { createFakeSprouts } from "./fake-core/sprouts.ts";
+import { showsProjects } from "./field-mode.ts";
 import type { CroftPalette, PaletteChoice } from "./palette/croft-palette.ts";
 import "./palette/croft-palette.ts";
 import { type Agents, appAgents, createFakeAgents } from "./agents.ts";
@@ -975,6 +976,11 @@ export class CroftApp extends LitElement {
     return this.sprouts.length > 0;
   }
 
+  /** Whether Croft manages projects in this field: a general field has none (field modes). */
+  private get projectsShown(): boolean {
+    return showsProjects(this.field?.spec.mode);
+  }
+
   private async finishFlow(): Promise<void> {
     this.flow = null;
     await this.titleBar.refresh();
@@ -1014,7 +1020,7 @@ export class CroftApp extends LitElement {
         ? "Set up a field from this file"
         : installs.length
           ? "Install sprout"
-          : kinds.includes("folder") && this.hasSprouts
+          : kinds.includes("folder") && this.hasSprouts && this.projectsShown
             ? "Drop on the title bar to open the folder"
             : "";
       return;
@@ -1024,7 +1030,13 @@ export class CroftApp extends LitElement {
     if (installs.length) {
       if (kinds.includes("field") && !this.flow) this.flow = "new";
       await this.install(installs);
-    } else if (folders.length && drag.y <= 36 && this.hasSprouts && !this.flow) {
+    } else if (
+      folders.length &&
+      drag.y <= 36 &&
+      this.hasSprouts &&
+      this.projectsShown &&
+      !this.flow
+    ) {
       await this.titleBar.openDropped(folders);
     } else if (kinds.includes("other")) {
       if (this.onboarding) await this.onboarding.add(drag.paths);
@@ -1055,6 +1067,12 @@ export class CroftApp extends LitElement {
           @click=${async () => this.install(await this.installer.pick())}
         ></camo-button>
         <p>Or drop a .sprout file on the window.</p>
+      </div>`;
+    }
+    if (!this.projectsShown) {
+      return html`<div class="welcome">
+        <p>Open a folder in a sprout.</p>
+        <p>Sprouts in this field: ${this.sprouts.map((s) => s.name).join(", ")}.</p>
       </div>`;
     }
     if (this.projectsState.active) return html`<p>No sprout focused.</p>`;
@@ -1255,7 +1273,7 @@ export class CroftApp extends LitElement {
           .notices=${this.notices}
           .menus=${this.menus}
           ?bare=${this.flow === "first"}
-          .showProjects=${this.hasSprouts}
+          .showProjects=${this.hasSprouts && this.projectsShown}
           @croft-menu-run=${(e: CustomEvent<string>) => void this.runMenu(e.detail)}
           @croft-new-field=${() => {
             this.settingsPage = null;
@@ -1307,7 +1325,7 @@ export class CroftApp extends LitElement {
           .projects=${this.projects}
           .commands=${inApp ? appCommands : fakeCommands}
           .mac=${this.chrome.mac}
-          .showProjects=${this.hasSprouts}
+          .showProjects=${this.hasSprouts && this.projectsShown}
           @croft-palette-choice=${(e: CustomEvent<PaletteChoice>) => void this.choose(e.detail)}
         ></croft-palette>
       </div>
