@@ -105,6 +105,9 @@ const CLOSE_WAIT_MS = 3000;
 /** `?first` shows a browser the first start; `?empty` a field with no sprouts, `?areas` side and bottom views. */
 const flags = new URLSearchParams(location.search);
 
+/** The companion rail's width and gaps, which the floating button stays clear of. */
+const RAIL_RESERVE = 56;
+
 @customElement("croft-app")
 export class CroftApp extends LitElement {
   static override styles = css`
@@ -966,6 +969,7 @@ export class CroftApp extends LitElement {
       .focused=${this.takeover || this.settingsPage ? null : this.focused}
       .badges=${this.badges}
       .look=${this.iconLook}
+      .reserveRight=${this.companions.rail.length && this.field ? RAIL_RESERVE : 0}
       @croft-dock-action=${(e: CustomEvent<DockAction>) => void this.dockAction(e.detail)}
       @croft-dock-prefs=${(e: CustomEvent<DockPrefs>) => void this.saveDock(e.detail)}
     ></croft-sprout-button>`;
@@ -1102,6 +1106,7 @@ export class CroftApp extends LitElement {
                   void this.changeCompanion(e.detail)}
               ></croft-companion-area>
               <croft-companion-rail
+                .look=${this.iconLook}
                 .rail=${this.companions.rail}
                 .shown=${this.companions.shown}
                 @croft-companion-change=${(e: CustomEvent<CompanionChange>) =>
