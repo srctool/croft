@@ -357,7 +357,9 @@ export type CompanionChange =
 /**  `docked` or `collapsed`. */
 { kind: "mode"; mode: string } | { kind: "width"; width: number };
 
-export type CompanionDto = {
+export type CompanionDto = CompanionDto_Serialize | CompanionDto_Deserialize;
+
+export type CompanionDto_Deserialize = {
 	/**  `sprout/id`. */
 	key: string,
 	sprout: string,
@@ -365,6 +367,22 @@ export type CompanionDto = {
 	version: string,
 	title: string,
 	entry: string,
+	/**  The sprout's icon and tile art (SVG source), or `None` to draw its initial. */
+	icon?: string | null,
+	icon_art?: string | null,
+};
+
+export type CompanionDto_Serialize = {
+	/**  `sprout/id`. */
+	key: string,
+	sprout: string,
+	sprout_name: string,
+	version: string,
+	title: string,
+	entry: string,
+	/**  The sprout's icon and tile art (SVG source), or `None` to draw its initial. */
+	icon: string | null,
+	icon_art: string | null,
 };
 
 /**  A sprout showed or hid its companion (`companions.show`): the shell reads them again. */
@@ -392,7 +410,7 @@ export type CompanionsDto = CompanionsDto_Serialize | CompanionsDto_Deserialize;
 
 export type CompanionsDto_Deserialize = {
 	/**  One rail icon each, in the order the sprouts are listed. */
-	rail: CompanionDto[],
+	rail: CompanionDto_Deserialize[],
 	/**  The one that shows beside the focused sprout now. */
 	shown?: string | null,
 	keep_open: boolean,
@@ -405,7 +423,7 @@ export type CompanionsDto_Deserialize = {
 
 export type CompanionsDto_Serialize = {
 	/**  One rail icon each, in the order the sprouts are listed. */
-	rail: CompanionDto[],
+	rail: CompanionDto_Serialize[],
 	/**  The one that shows beside the focused sprout now. */
 	shown: string | null,
 	keep_open: boolean,
