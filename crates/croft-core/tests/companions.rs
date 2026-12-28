@@ -212,3 +212,36 @@ fn fr_48_a_project_remembers_its_companion() {
         CompanionState::default()
     );
 }
+
+#[test]
+fn fr_48_the_rail_gets_the_sprouts_icon_and_none_when_it_has_no_icon() {
+    let world = World::new();
+    // A sprout with an icon file beside its manifest.
+    let with = world.sprout(
+        "inked",
+        "icon = \"icon.svg\"\n",
+        "\n[[contributes.views]]\nid = \"v\"\npart = \"main\"\nentry = \"v.html\"\n\
+         \n[[contributes.companions]]\nid = \"c\"\npart = \"main\"\ntitle = \"Inked\"\nview = \"v\"\n",
+    );
+    fs::write(
+        world.root.path().join("inked").join("icon.svg"),
+        "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+    )
+    .unwrap();
+    let plain = world.sprout(
+        "plain",
+        "",
+        "\n[[contributes.views]]\nid = \"v\"\npart = \"main\"\nentry = \"v.html\"\n\
+         \n[[contributes.companions]]\nid = \"c\"\npart = \"main\"\ntitle = \"Plain\"\nview = \"v\"\n",
+    );
+    let rail = list(&world.sprouts(), &world.field).unwrap();
+    let of = |id: &str| rail.iter().find(|c| c.sprout == id).unwrap();
+    assert!(
+        of(&with)
+            .icon
+            .as_deref()
+            .is_some_and(|s| s.contains("<svg"))
+    );
+    assert_eq!(of(&plain).icon, None);
+    assert_eq!(of(&plain).icon_art, None);
+}
