@@ -41,6 +41,23 @@ and the tests, not the app on a screen. Check these on the release build and tel
 13. **The `croft` archive** runs the same as on macOS (item 8).
 
 
+## New in 0.10.0 (a pre-release: nothing below was run in a real window)
+
+**Field modes**
+- [ ] New Field and Edit field show "Project field" and "General field", each with a line saying what it means. A new field is a project field.
+- [ ] In a general field: no project tabs, no project menu and no folder drop on the title bar; the empty state reads "Open a folder in a sprout."; the dock lists only sprouts that declare `[field] modes` with `general` (none of the current first-party sprouts do yet, so expect an empty dock until Burrow ships it).
+- [ ] Switch a field from project to general and back: projects already open stay as they were, and the tabs come back.
+- [ ] A sprout that declares `general` (Burrow, once released): "Open folder" shows the system folder picker, the folder works as its own, and another sprout in the same field cannot see it.
+
+**Companion rail and navigation**
+- [ ] The rail shows each sprout's icon (not a letter). "Keep open" is not on the companion's title any more. The floating sprout button never sits on the rail (drag it near the right edge).
+- [ ] With one sprout on in a field the floating button is gone; with two or more it is there.
+- [ ] Settings, New Field and the first-run flow: one header with "Back to <place>" at the same spot, Esc leaves a page unless something inside it uses Esc, and Cancel is at the top right.
+
+**New API (needs sprouts that use it; try when they ship)**
+- [ ] Farmhand's handoff (`fs.copyTo`): copying a file into another open project asks every time and names the destination; "Don't allow" writes nothing; a file already there is not replaced.
+- [ ] Tend's language features (`providers.extensions`): an installed language extension (Dart, Kotlin, Swift) is found by Tend; one turned off in the field is not.
+
 ## Icon appearance (`plans/icon-appearance.md`, API 0.9)
 
 - [ ] Sprouts you already have installed, built for API 0.7 or 0.8, still load and run on 0.9.0. (I1)
@@ -56,4 +73,4 @@ and the tests, not the app on a screen. Check these on the release build and tel
 
 ## Release notes to check
 
-- [x] Done in the release prep: every entry sits under `[0.9.0]`.
+- [x] Done in the release prep: every entry sits under `[0.10.0]`.

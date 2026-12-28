@@ -6,12 +6,17 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ## [Unreleased]
 
+## [0.10.0], 2026-12-28
+
 ### Added
 - **`fs.copyTo { uri, to }`** (srctool/croft#342). Copies a file of the calling project into **another project the field has open** (`to` is a `croft://` address there). The sprout needs `fs.read`, gets **no write access** to the other project, and Croft asks the user every time, showing the destination, with only Allow once or Don't allow (permission `fs.copy`, never "always"). `-32003` when something is already there, `-32000` for a project the field hasn't open, a path that leaves it, `.git`/`.croft`, or a refusal. Files up to 4 MiB.
 - **`providers.extensions { interface }`** (srctool/croft#305). The sprout that provides an interface asks for the extensions installed against it: the ones on in the current field whose `extends` names the interface (a name without a version matches every version), each with `id`, `version`, its whole `manifest` (a manifest has no tables of an extension's own: its data lives in files in `dir`) and, for the provider's sidecar only, `dir`, the folder its files are in. Any other sprout gets `-32000`. A change notification isn't part of this yet: ask again when it needs the list (a change notification can follow).
 - **`projects.open` in a general field, and `projects.close { projectId }`** (field modes, srctool/croft#292). In a general field Croft manages no projects: `projects.open` makes the folder a **hidden project of the calling sprout**, shown nowhere and seen by no other sprout, and `projects.list`, `projects.active` and `projects.roots` answer for the sprout's own folders only. `uri` becomes optional there: with it Croft asks once per folder as before; without it Croft shows the system folder picker, which is the consent (cancelled: `-32001`). `projects.close` ends one of them (`-32004` in a project field). Everything that works on a project (`fs`, `openers`, `process.cwdPath`, state, `croft://` addresses) works on a hidden one unchanged. A project field is as before, with `uri` required.
 - **`fields.current` and `fields.changed`** (field modes, srctool/croft#291). `fields.current` answers `{ id, name, mode }` for the field the calling sprout is on in; `mode` is `"project"` (Croft manages projects) or `"general"` (each sprout opens the folders it needs). It needs no permission. `fields.changed { mode }` tells each sprout on in the field when the field's mode is edited. A client that treats an unknown mode as `"project"` keeps working if a mode is added later.
-- **Manifest `[field] modes = ["project", "general"]`** (default `["project"]`): the kinds of field the sprout works in. Croft doesn't offer a sprout in a field of a kind it doesn't list (the dock hides it), so every sprout that exists today stays project-only until its author opts in.
+- **Manifest `[field] modes = ["project", "general"]`** (default `["project"]`): the kinds of field the sprout works in. Croft doesn't offer a sprout in a field of a kind it doesn't list (the dock hides it), so every sprout that exists today stays project-only until its author opts in. A 0.6 to 0.9 host refuses a manifest with unknown keys, so a sprout with `[field]` declares `api = "^0.10"`.
+
+### Version
+- **The plugin API is `0.10.0`**, for `croft-protocol`, `srctool-sprout`, `@srctool/sprout` and `@srctool/fake-host`: an addition under 1.0 is a minor. `api = "^0.6"` to `"^0.9"` sprouts still load.
 
 ## [0.9.0], 2026-12-26
 
