@@ -1023,6 +1023,37 @@ params?: Json
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "ProvidersExtensionsParams".
+ */
+export interface ProvidersExtensionsParams {
+/**
+ * An interface the calling sprout provides, for example srctool.tend/language@1. A name without a version lists extensions of every version.
+ */
+interface: string
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "ProvidersExtensionsResult".
+ */
+export interface ProvidersExtensionsResult {
+/**
+ * The extensions (kind = extension) on in the current field whose extends names the interface, by id. Only the provider of the interface may ask; -32000 otherwise.
+ */
+extensions: {
+/**
+ * The folder its files are in. Given to the provider's sidecar only; a view never gets an OS path.
+ */
+dir?: string
+id: string
+/**
+ * Any JSON value.
+ */
+manifest: unknown
+version: string
+}[]
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "SecretsGetResult".
  */
 export interface SecretsGetResult {
@@ -1601,6 +1632,7 @@ export const METHODS = {
   "projects.worktrees": { kind: "request", direction: "sproutToHost", params: "ProjectsWorktreesParams", result: "ProjectsWorktreesResult" },
   "providers.available": { kind: "request", direction: "sproutToHost", params: "ProvidersAvailableParams", result: "ProvidersAvailableResult" },
   "providers.call": { kind: "request", direction: "sproutToHost", params: "ProvidersCallParams", result: "Json" },
+  "providers.extensions": { kind: "request", direction: "sproutToHost", params: "ProvidersExtensionsParams", result: "ProvidersExtensionsResult" },
   "secrets.delete": { kind: "request", direction: "sproutToHost", params: "SecretsNameParams", result: "Null" },
   "secrets.get": { kind: "request", direction: "sproutToHost", params: "SecretsNameParams", result: "SecretsGetResult" },
   "secrets.set": { kind: "request", direction: "sproutToHost", params: "SecretsSetParams", result: "Null" },
@@ -1714,6 +1746,7 @@ export interface MethodTypes {
   "projects.worktrees": { params: ProjectsWorktreesParams; result: ProjectsWorktreesResult };
   "providers.available": { params: ProvidersAvailableParams; result: ProvidersAvailableResult };
   "providers.call": { params: ProvidersCallParams; result: Json };
+  "providers.extensions": { params: ProvidersExtensionsParams; result: ProvidersExtensionsResult };
   "secrets.delete": { params: SecretsNameParams; result: Null };
   "secrets.get": { params: SecretsNameParams; result: SecretsGetResult };
   "secrets.set": { params: SecretsSetParams; result: Null };

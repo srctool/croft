@@ -128,6 +128,7 @@
   "openers.handle": { "params": { "uris": ["croft://local/p1/a.png"], "openerId": "image", "viewId": "viewer", "layoutId": "carousel", "reason": "open" }, "result": { "handled": true } },
 
   "providers.call": { "params": { "interface": "archive", "method": "list", "params": { "uri": "croft://local/p1/a.zip" } }, "result": { "entries": [] } },
+  "providers.extensions": { "params": { "interface": "srctool.tend/language@1" }, "result": { "extensions": [{ "id": "srctool.tend-dart", "version": "0.1.0", "manifest": { "id": "srctool.tend-dart", "kind": "extension", "extends": "srctool.tend/language@1", "language": { "server": "dart" } }, "dir": "/Users/me/.croft/sprouts/srctool.tend-dart/0.1.0" }] } },
   "providers.available": { "params": { "interface": "archive" }, "result": { "available": true, "version": "1.0.0" } },
 
   "switchers.setItems": { "params": { "switcherId": "environment", "items": [{ "id": "dev", "label": "Development" }] }, "result": null },

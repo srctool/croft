@@ -1578,6 +1578,56 @@
       ],
       "type": "object"
     },
+    "ProvidersExtensionsParams": {
+      "additionalProperties": false,
+      "properties": {
+        "interface": {
+          "description": "An interface the calling sprout provides, for example srctool.tend/language@1. A name without a version lists extensions of every version.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "interface"
+      ],
+      "type": "object"
+    },
+    "ProvidersExtensionsResult": {
+      "properties": {
+        "extensions": {
+          "description": "The extensions (kind = extension) on in the current field whose extends names the interface, by id. Only the provider of the interface may ask; -32000 otherwise.",
+          "items": {
+            "properties": {
+              "dir": {
+                "description": "The folder its files are in. Given to the provider's sidecar only; a view never gets an OS path.",
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "manifest": {
+                "$ref": "#/definitions/Json",
+                "description": "The extension's manifest (its id, kind, extends, version and the rest). Data of its own belongs in files in its folder, read through dir."
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "manifest"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "extensions"
+      ],
+      "type": "object"
+    },
     "SecretsGetResult": {
       "properties": {
         "value": {
@@ -2829,6 +2879,12 @@
       "kind": "request",
       "params": "ProvidersCallParams",
       "result": "Json"
+    },
+    "providers.extensions": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "ProvidersExtensionsParams",
+      "result": "ProvidersExtensionsResult"
     },
     "secrets.delete": {
       "direction": "sprout-to-host",

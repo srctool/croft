@@ -585,6 +585,7 @@ const SERVED: &[&str] = &[
     "switchers.setItems",
     "switchers.setCurrent",
     "providers.available",
+    "providers.extensions",
     "openers.open",
     "ui.notify",
     "ui.quickPick",
