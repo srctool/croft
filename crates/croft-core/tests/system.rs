@@ -1426,3 +1426,148 @@ fn fr_40_a_project_field_still_needs_a_uri() {
     world.api.set_project_opener(Arc::new(Opens::default()));
     assert_eq!(world.call(&id, "projects.open", json!({})), Err(-32602));
 }
+
+/// Records what the user was shown, and answers it.
+struct Seen(Arc<Broker>, Answer, std::sync::Mutex<Vec<Prompt>>);
+
+impl Asker for Seen {
+    fn ask(&self, _field: &str, prompt: Prompt) {
+        self.2.lock().unwrap().push(prompt.clone());
+        self.0.answer(prompt.id, self.1).unwrap();
+    }
+}
+
+impl World {
+    /// A second open project, `p2`, beside `p1`.
+    fn second(&self) -> (Project, std::path::PathBuf) {
+        let folder = self.root.path().join("other");
+        fs::create_dir_all(folder.join("docs")).unwrap();
+        let project = Project {
+            id: "p2".into(),
+            root: folder.clone(),
+            name: "other".into(),
+            kinds: Vec::new(),
+            nested: Vec::new(),
+        };
+        (project, folder)
+    }
+
+    fn call_in(
+        &self,
+        sprout: &str,
+        open: &[Project],
+        method: &str,
+        params: Value,
+    ) -> Result<Value, i32> {
+        self.api
+            .call_with_id(
+                &Origin {
+                    field: &self.field,
+                    sprout,
+                    endpoint: Endpoint::View,
+                    project: Some(&self.project),
+                    open,
+                },
+                method,
+                &params,
+                None,
+            )
+            .map_err(|e| e.code)
+    }
+}
+
+#[test]
+fn fr_29_fs_copy_to_copies_a_file_into_another_project_after_the_user_confirms_the_destination() {
+    let world = World::new();
+    let id = world.sprout("handoff", "permissions = { fs = { read = [\"project\"] } }");
+    fs::write(world.project.root.join("note.txt"), "hello").unwrap();
+    let (other, other_root) = world.second();
+    let open = [world.project.clone(), other];
+    let copy = |to: &str| {
+        world.call_in(
+            &id,
+            &open,
+            "fs.copyTo",
+            json!({ "uri": "croft://local/p1/note.txt", "to": to }),
+        )
+    };
+    // Nobody to ask: refused, nothing written.
+    assert_eq!(copy("croft://local/p2/docs/note.txt"), Err(-32000));
+    assert!(!other_root.join("docs/note.txt").exists());
+    // "No": refused.
+    world
+        .api
+        .set_asker(Arc::new(Answers(world.broker.clone(), Answer::No)));
+    assert_eq!(copy("croft://local/p2/docs/note.txt"), Err(-32000));
+    // "Always" is not offered: the prompt asks every time, and shows the destination.
+    let seen = Arc::new(Seen(world.broker.clone(), Answer::Once, Default::default()));
+    world.api.set_asker(seen.clone());
+    assert_eq!(copy("croft://local/p2/docs/note.txt"), Ok(Value::Null));
+    assert_eq!(
+        fs::read_to_string(other_root.join("docs/note.txt")).unwrap(),
+        "hello"
+    );
+    {
+        let prompts = seen.2.lock().unwrap();
+        assert_eq!(prompts[0].permission, "fs.copy");
+        assert!(prompts[0].once_only);
+        assert!(prompts[0].subject.as_deref().unwrap().ends_with("note.txt"));
+    }
+    // The sprout got no write access there: a second copy asks again, and the file isn't replaced.
+    assert_eq!(copy("croft://local/p2/docs/note.txt"), Err(-32003));
+    fs::write(world.project.root.join("two.txt"), "2").unwrap();
+    assert_eq!(
+        world.call_in(
+            &id,
+            &open,
+            "fs.copyTo",
+            json!({ "uri": "croft://local/p1/two.txt", "to": "croft://local/p2/two.txt" })
+        ),
+        Ok(Value::Null)
+    );
+    assert_eq!(seen.2.lock().unwrap().len(), 2);
+}
+
+#[test]
+fn fr_29_fs_copy_to_refuses_what_is_not_a_project_of_the_field_or_leaves_it() {
+    let world = World::new();
+    let id = world.sprout("handoff", "permissions = { fs = { read = [\"project\"] } }");
+    fs::write(world.project.root.join("note.txt"), "hello").unwrap();
+    let (other, _) = world.second();
+    world
+        .api
+        .set_asker(Arc::new(Answers(world.broker.clone(), Answer::Once)));
+    let open = [world.project.clone(), other];
+    let copy = |to: &str| {
+        world.call_in(
+            &id,
+            &open,
+            "fs.copyTo",
+            json!({ "uri": "croft://local/p1/note.txt", "to": to }),
+        )
+    };
+    // Not open in this field, climbing out, or into .git: all denied, nothing asked.
+    assert_eq!(copy("croft://local/p9/note.txt"), Err(-32000));
+    assert_eq!(copy("croft://local/p2/../x"), Err(-32000));
+    assert_eq!(copy("croft://local/p2/.git/hooks"), Err(-32000));
+    // A folder doesn't copy, and a sprout without fs.read can't start.
+    assert_eq!(
+        world.call_in(
+            &id,
+            &open,
+            "fs.copyTo",
+            json!({ "uri": "croft://local/p1/sub", "to": "croft://local/p2/s" })
+        ),
+        Err(-32602)
+    );
+    let bare = world.sprout("bare", "");
+    assert_eq!(
+        world.call_in(
+            &bare,
+            &open,
+            "fs.copyTo",
+            json!({ "uri": "croft://local/p1/note.txt", "to": "croft://local/p2/n" })
+        ),
+        Err(-32000)
+    );
+}

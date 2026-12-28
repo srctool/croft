@@ -1077,6 +1077,15 @@ impl ::std::convert::TryFrom<::std::string::String> for FsChangedParamsKind {
         value.parse()
     }
 }
+///Copies a file of the calling project into another project the field has open. It needs fs.read, gives the sprout no write access there, and Croft asks the user every time, naming the destination (Allow once or Don't allow: no "always"). -32003 when something is already at the destination; -32000 for a project the field doesn't have open, a path that leaves it, .git or .croft.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct FsCopyToParams {
+    ///Where the copy goes: a croft:// address in another open project. The folder must exist.
+    pub to: Uri,
+    ///The file to copy, in the calling project.
+    pub uri: Uri,
+}
 ///`FsEntry`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct FsEntry {
@@ -5791,6 +5800,13 @@ pub const METHODS: &[MethodInfo] = &[
         direction: Direction::HostToSprout,
         params: Some("FsChangedParams"),
         result: None,
+    },
+    MethodInfo {
+        name: "fs.copyTo",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("FsCopyToParams"),
+        result: Some("Null"),
     },
     MethodInfo {
         name: "fs.delete",

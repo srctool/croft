@@ -35,7 +35,15 @@ export class CroftPermissionPrompt extends LitElement {
       message=${question(this.ask)}
       @camo-close=${() => this.answer("no")}
     >
-      ${once_only ? html`<p>This kind of file can run programs, so Croft asks every time.</p>` : ""}
+      ${
+        once_only
+          ? html`<p>${
+              this.ask.permission === "fs.copy"
+                ? "Croft asks about every copy."
+                : "This kind of file can run programs, so Croft asks every time."
+            }</p>`
+          : ""
+      }
       ${this.button("no", "Don’t allow")}
       ${once_only ? "" : this.button("always", "Always for this project")}
       ${once_only ? "" : this.button("session", "For this session")}

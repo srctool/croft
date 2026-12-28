@@ -50,6 +50,7 @@ const NOTE_METHODS: &[&str] = &[
     "fs.stat",
     "fs.delete",
     "fs.rename",
+    "fs.copyTo",
     "fs.watch",
     "fs.streamUrl",
     "fs.localPath",
