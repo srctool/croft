@@ -633,6 +633,7 @@ fn text_or_empty<'a>(params: &'a Value, key: &str) -> Result<&'a str, CallError>
 mod tests {
     use super::*;
 
+    #[cfg(unix)]
     fn dirs(path: &OsString) -> Vec<PathBuf> {
         std::env::split_paths(path).collect()
     }
