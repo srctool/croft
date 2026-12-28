@@ -26,6 +26,7 @@
   "projects.setSelection": { "params": { "selection": { "uris": [] } }, "result": null },
   "projects.addKind": { "params": { "projectId": "p1", "kind": "media" }, "result": null },
   "projects.worktrees": { "params": {}, "result": { "worktrees": [{ "uri": "file:///Users/me/work/croft", "branch": "main", "head": "1111111111111111111111111111111111111111", "current": true }, { "uri": "file:///Users/me/work/croft-feature", "head": "2222222222222222222222222222222222222222", "current": false }] } },
+  "projects.close": { "params": { "projectId": "p2" }, "result": {} },
   "projects.open": { "params": { "uri": "file:///Users/me/work/croft-feature" }, "result": { "project": { "id": "p2", "name": "croft-feature", "kinds": ["git"] } } },
 
   "events.subscribe": { "params": { "topic": "srctool.bloom.folderOpened" }, "result": null },
@@ -38,6 +39,7 @@
   "fs.list": { "params": { "uri": "croft://local/p1/" }, "result": { "entries": [{ "name": "a.txt", "uri": "croft://local/p1/a.txt", "kind": "file", "size": 5 }] } },
   "fs.stat": { "params": { "uri": "croft://local/p1/a.txt" }, "result": { "kind": "file", "size": 5, "modifiedMs": 1764000000000, "readonly": false } },
   "fs.delete": { "params": { "uri": "croft://local/p1/a.txt" }, "result": null },
+  "fs.copyTo": { "params": { "uri": "croft://local/p1/notes/handoff.md", "to": "croft://local/p2/docs/handoff.md" }, "result": null },
   "fs.rename": { "params": { "from": "croft://local/p1/a.txt", "to": "croft://local/p1/b.txt", "overwrite": false }, "result": null },
   "fs.watch": { "params": { "uri": "croft://local/p1/", "recursive": true }, "result": { "watchId": "w1" } },
   "fs.unwatch": { "params": { "watchId": "w1" }, "result": null },
@@ -87,6 +89,9 @@
   "settings.get": { "params": { "key": "thumbnails.size" }, "result": { "value": 128 } },
   "settings.changed": { "params": { "key": "thumbnails.size", "value": 256 } },
 
+  "fields.current": { "result": { "id": "software", "name": "Software", "mode": "project" } },
+  "fields.changed": { "params": { "mode": "general" } },
+
   "storage.path": { "result": { "path": "/Users/a/Library/Application Support/Croft/data/software/srctool.bloom" } },
   "storage.cachePath": { "result": { "path": "/Users/a/Library/Caches/Croft/srctool.bloom" } },
   "storage.usage": { "result": { "dataBytes": 1024, "cacheBytes": 2048 } },
@@ -124,6 +129,7 @@
   "openers.handle": { "params": { "uris": ["croft://local/p1/a.png"], "openerId": "image", "viewId": "viewer", "layoutId": "carousel", "reason": "open" }, "result": { "handled": true } },
 
   "providers.call": { "params": { "interface": "archive", "method": "list", "params": { "uri": "croft://local/p1/a.zip" } }, "result": { "entries": [] } },
+  "providers.extensions": { "params": { "interface": "srctool.tend/language@1" }, "result": { "extensions": [{ "id": "srctool.tend-dart", "version": "0.1.0", "manifest": { "id": "srctool.tend-dart", "kind": "extension", "extends": "srctool.tend/language@1", "language": { "server": "dart" } }, "dir": "/Users/me/.croft/sprouts/srctool.tend-dart/0.1.0" }] } },
   "providers.available": { "params": { "interface": "archive" }, "result": { "available": true, "version": "1.0.0" } },
 
   "switchers.setItems": { "params": { "switcherId": "environment", "items": [{ "id": "dev", "label": "Development" }] }, "result": null },

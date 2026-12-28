@@ -5,7 +5,8 @@
   "description": "Calls another sprout through an interface the host defines; sprouts never call each other directly (ADR-7). The caller lists the interface under [interfaces] requires or recommends, the provider under provides; both sides are checked. A name without a version (srctool.tend/language) takes the highest version provided, one with it (@1) only that version; the first provider that can be reached answers. The host forwards the call to the provider's sidecar as the request providers.call with the same params (interface, method, params), and the provider answers with its own permissions. -32004 when no sprout provides the interface.",
   "x-methods": {
     "providers.call": { "kind": "request", "direction": "sprout-to-host", "params": "ProvidersCallParams", "result": "Json" },
-    "providers.available": { "kind": "request", "direction": "sprout-to-host", "params": "ProvidersAvailableParams", "result": "ProvidersAvailableResult" }
+    "providers.available": { "kind": "request", "direction": "sprout-to-host", "params": "ProvidersAvailableParams", "result": "ProvidersAvailableResult" },
+    "providers.extensions": { "kind": "request", "direction": "sprout-to-host", "params": "ProvidersExtensionsParams", "result": "ProvidersExtensionsResult" }
   },
   "definitions": {
     "ProvidersCallParams": {
@@ -15,6 +16,32 @@
         "interface": { "description": "For example scm or archive.", "type": "string", "minLength": 1 },
         "method": { "type": "string", "minLength": 1 },
         "params": { "$ref": "common.json#/definitions/Json" }
+      }
+    },
+    "ProvidersExtensionsParams": {
+      "type": "object",
+      "required": ["interface"],
+      "properties": { "interface": { "description": "An interface the calling sprout provides, for example srctool.tend/language@1. A name without a version lists extensions of every version.", "type": "string", "minLength": 1 } },
+      "additionalProperties": false
+    },
+    "ProvidersExtensionsResult": {
+      "type": "object",
+      "required": ["extensions"],
+      "properties": {
+        "extensions": {
+          "description": "The extensions (kind = extension) on in the current field whose extends names the interface, by id. Only the provider of the interface may ask; -32000 otherwise.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "version", "manifest"],
+            "properties": {
+              "id": { "type": "string" },
+              "version": { "type": "string" },
+              "manifest": { "description": "The extension's manifest (its id, kind, extends, version and the rest). Data of its own belongs in files in its folder, read through dir.", "$ref": "common.json#/definitions/Json" },
+              "dir": { "description": "The folder its files are in. Given to the provider's sidecar only; a view never gets an OS path.", "type": "string" }
+            }
+          }
+        }
       }
     },
     "ProvidersAvailableParams": {

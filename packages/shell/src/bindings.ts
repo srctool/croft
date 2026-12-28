@@ -532,6 +532,7 @@ export type FieldPatchDto_Deserialize = {
 	icon?: string | null,
 	color?: string | null,
 	purpose?: string | null,
+	mode?: string | null,
 	look?: LookDto | null,
 };
 
@@ -540,6 +541,7 @@ export type FieldPatchDto_Serialize = {
 	icon: string | null,
 	color: string | null,
 	purpose: string | null,
+	mode: string | null,
 	look: LookDto | null,
 };
 
@@ -548,6 +550,8 @@ export type FieldSpecDto = {
 	icon: string,
 	color: string,
 	purpose: string,
+	/**  `"project"` or `"general"`; a field made before modes existed is `"project"`. */
+	mode: string,
 	look: LookDto,
 };
 

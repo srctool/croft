@@ -61,6 +61,13 @@ export const projects: Case[] = [
     },
   },
   {
+    name: "FR-40 projects.close is only for the hidden projects of a general field",
+    async run({ fails }) {
+      // The suite's field is a project field: there is nothing to close.
+      await fails("projects.close", { projectId: "p1" }, -32004);
+    },
+  },
+  {
     name: "FR-26 projects.worktrees answers a list, and only for a project that is open",
     permissions: ["fs.read"],
     async run({ call, fails, project }) {

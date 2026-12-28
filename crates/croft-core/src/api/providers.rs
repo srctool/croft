@@ -60,12 +60,48 @@ impl Api {
         Ok(found)
     }
 
+    /// `providers.extensions`: the enabled extensions of an interface the caller itself provides.
+    fn extensions(&self, origin: &Origin<'_>, params: &Value) -> Result<Value, CallError> {
+        let interface = text(params, "interface")?;
+        let sprouts = Sprouts::new(self.paths.clone());
+        let list = |_| {
+            fail(
+                -32603,
+                "croft-providers-extensions-io",
+                "Croft couldn't list the extensions.",
+            )
+        };
+        let mine = providers::providers_of(&sprouts, origin.field, interface).map_err(list)?;
+        if !mine.iter().any(|p| p.sprout == origin.sprout) {
+            return Err(denied(
+                "croft-providers-extensions-notProvider",
+                "Only a sprout that provides an interface can list its extensions.",
+            ));
+        }
+        let found = providers::extensions_of(&sprouts, origin.field, interface).map_err(list)?;
+        let sidecar = origin.endpoint == super::Endpoint::Sidecar;
+        let extensions: Vec<Value> = found
+            .into_iter()
+            .map(|e| {
+                let mut entry = json!({ "id": e.id, "version": e.version, "manifest": e.manifest });
+                if sidecar {
+                    entry["dir"] = json!(e.dir.display().to_string());
+                }
+                entry
+            })
+            .collect();
+        Ok(json!({ "extensions": extensions }))
+    }
+
     pub(super) fn providers(
         &self,
         origin: &Origin<'_>,
         method: &str,
         params: &Value,
     ) -> Result<Value, CallError> {
+        if method == "providers.extensions" {
+            return self.extensions(origin, params);
+        }
         let interface = text(params, "interface")?;
         let found = self.usable(origin, interface)?;
         if method == "providers.available" {
