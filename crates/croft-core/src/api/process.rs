@@ -628,17 +628,15 @@ fn text_or_empty<'a>(params: &'a Value, key: &str) -> Result<&'a str, CallError>
         .ok_or_else(|| invalid("croft-process-call-invalid", format!("`{key}` is missing.")))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
-    #[cfg(unix)]
     fn dirs(path: &OsString) -> Vec<PathBuf> {
         std::env::split_paths(path).collect()
     }
 
-    #[cfg(unix)]
     #[test]
     fn fr_41_a_launcher_start_still_finds_programs_in_the_usual_places() {
         // What a Dock start gets: the system's short path. Homebrew's folder is added after it.
@@ -660,7 +658,6 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn fr_41_the_users_own_path_wins_and_nothing_is_added_twice_or_when_missing() {
         let own = Some(OsString::from("/opt/homebrew/bin:/usr/bin"));
