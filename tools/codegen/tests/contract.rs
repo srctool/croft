@@ -114,6 +114,7 @@ const NOTE_METHODS: &[&str] = &[
     "openers.handle",
     "providers.call",
     "providers.available",
+    "providers.extensions",
     "switchers.setItems",
     "switchers.setCurrent",
     "companions.show",

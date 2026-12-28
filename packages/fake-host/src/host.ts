@@ -1040,6 +1040,12 @@ export class FakeHost {
         );
       },
       "providers.available": () => ({ available: false }),
+      // The fake host has no sprouts that provide an interface, so none may ask for extensions.
+      "providers.extensions": () => {
+        throw new RpcError(ErrorCode.PermissionDenied, "Permission denied", {
+          code: "croft-providers-extensions-notProvider",
+        });
+      },
 
       "switchers.setItems": (_context, params) => {
         const id = str(params, "switcherId");

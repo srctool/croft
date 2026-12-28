@@ -101,6 +101,53 @@ pub fn providers_of(
     Ok(found)
 }
 
+/// One enabled extension of an interface.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Extension {
+    pub id: String,
+    pub version: String,
+    pub manifest: Value,
+    /// The folder its files are in.
+    pub dir: std::path::PathBuf,
+}
+
+/// The extensions on in `field` that extend `interface` (`name@version`; a name alone matches any
+/// version), by sprout id.
+///
+/// # Errors
+///
+/// When the field's sprouts can't be read.
+pub fn extensions_of(
+    sprouts: &Sprouts,
+    field: &str,
+    interface: &str,
+) -> Result<Vec<Extension>, SproutsError> {
+    let (wanted, version) = split(interface);
+    let mut found = Vec::new();
+    for enabled in sprouts.enabled_in(field)? {
+        let Ok(sprout) = sprouts.get(&enabled.id) else {
+            continue;
+        };
+        let Ok(manifest) = sprouts.manifest(&sprout) else {
+            continue;
+        };
+        let Some(extends) = manifest.get("extends").and_then(Value::as_str) else {
+            continue;
+        };
+        let (name, extended_version) = split(extends);
+        if name == wanted && (version.is_none() || version == extended_version) {
+            found.push(Extension {
+                id: sprout.id,
+                version: sprout.version,
+                manifest,
+                dir: sprout.dir,
+            });
+        }
+    }
+    found.sort_by(|a, b| a.id.cmp(&b.id));
+    Ok(found)
+}
+
 /// Whether a sprout can use an extension's interface (FR-28, ADR-35).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Extends {

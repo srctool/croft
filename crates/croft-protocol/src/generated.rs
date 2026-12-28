@@ -3510,6 +3510,86 @@ impl<'de> ::serde::Deserialize<'de> for ProvidersCallParamsMethod {
             })
     }
 }
+///`ProvidersExtensionsParams`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct ProvidersExtensionsParams {
+    ///An interface the calling sprout provides, for example srctool.tend/language@1. A name without a version lists extensions of every version.
+    pub interface: ProvidersExtensionsParamsInterface,
+}
+///An interface the calling sprout provides, for example srctool.tend/language@1. A name without a version lists extensions of every version.
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct ProvidersExtensionsParamsInterface(::std::string::String);
+impl ::std::ops::Deref for ProvidersExtensionsParamsInterface {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<ProvidersExtensionsParamsInterface> for ::std::string::String {
+    fn from(value: ProvidersExtensionsParamsInterface) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for ProvidersExtensionsParamsInterface {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for ProvidersExtensionsParamsInterface {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for ProvidersExtensionsParamsInterface {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for ProvidersExtensionsParamsInterface {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///`ProvidersExtensionsResult`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ProvidersExtensionsResult {
+    ///The extensions (kind = extension) on in the current field whose extends names the interface, by id. Only the provider of the interface may ask; -32000 otherwise.
+    pub extensions: ::std::vec::Vec<ProvidersExtensionsResultExtensionsItem>,
+}
+///`ProvidersExtensionsResultExtensionsItem`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ProvidersExtensionsResultExtensionsItem {
+    ///The folder its files are in. Given to the provider's sidecar only; a view never gets an OS path.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub dir: ::std::option::Option<::std::string::String>,
+    pub id: ::std::string::String,
+    ///The extension's manifest (its id, kind, extends, version and the rest). Data of its own belongs in files in its folder, read through dir.
+    pub manifest: Json,
+    pub version: ::std::string::String,
+}
 ///`SecretsGetResult`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct SecretsGetResult {
@@ -6063,6 +6143,13 @@ pub const METHODS: &[MethodInfo] = &[
         direction: Direction::SproutToHost,
         params: Some("ProvidersCallParams"),
         result: Some("Json"),
+    },
+    MethodInfo {
+        name: "providers.extensions",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("ProvidersExtensionsParams"),
+        result: Some("ProvidersExtensionsResult"),
     },
     MethodInfo {
         name: "secrets.delete",
