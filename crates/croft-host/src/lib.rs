@@ -324,6 +324,10 @@ pub fn run() {
                 .set_project_opener(std::sync::Arc::new(projects_cmd::HostProjectOpener(
                     app.handle().clone(),
                 )));
+            api.api
+                .set_folder_picker(std::sync::Arc::new(projects_cmd::HostFolderPicker(
+                    app.handle().clone(),
+                )));
             app.manage(openers_cmd::HandoffState::default());
             api.api
                 .set_handoff(std::sync::Arc::new(openers_cmd::HostHandoff(

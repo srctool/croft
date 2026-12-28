@@ -9,7 +9,7 @@ use std::fs;
 use std::path::Path;
 
 use croft_core::dock::{Dock, DockPrefs};
-use croft_core::fields::{FieldSpec, Fields};
+use croft_core::fields::{FieldPatch, FieldSpec, Fields};
 use croft_core::paths::Paths;
 use croft_core::sprouts::Sprouts;
 
@@ -213,4 +213,29 @@ fn fr3_the_art_is_read_with_the_same_checks_as_the_icon() {
             ("Raster".to_owned(), None),
         ]
     );
+}
+
+#[test]
+fn fr3_a_sprout_is_offered_only_in_a_field_mode_it_lists() {
+    let world = World::new();
+    world.sprout("Plain", "", &[]);
+    world.sprout(
+        "Both",
+        "\n[field]\nmodes = [\"project\", \"general\"]\n",
+        &[],
+    );
+    world.sprout("OnlyGeneral", "\n[field]\nmodes = [\"general\"]\n", &[]);
+    // A field is a project field unless its mode says otherwise, and a sprout with no `[field]`
+    // table is project-only.
+    assert_eq!(world.names(&world.field), ["Both", "Plain"]);
+    Fields::new(world.paths.clone())
+        .edit(
+            &world.field,
+            FieldPatch {
+                mode: Some("general".into()),
+                ..FieldPatch::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(world.names(&world.field), ["Both", "OnlyGeneral"]);
 }

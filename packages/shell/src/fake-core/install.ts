@@ -82,6 +82,7 @@ export function createFakeInstaller(
         icon: "podcasts",
         color: "purple",
         purpose: "",
+        mode: "project",
         look: {
           skin: "material",
           density: "compact",
