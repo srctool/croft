@@ -109,9 +109,49 @@ pub(super) fn project_dir(origin: &Origin<'_>, params: &Value) -> Result<PathBuf
     Ok(real)
 }
 
-/// Finds an executable by its bare name on `PATH` (and, on Windows, with `PATHEXT`).
+/// Where programs usually are that a Croft started from the Dock, a launcher or a desktop file
+/// can't see: such a start gets the system's short `PATH` (`/usr/bin:/bin:...`), not the one in
+/// the user's shell, so a program installed with Homebrew (FFmpeg) isn't found.
+const USUAL_DIRS: &[&str] = &["/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin"];
+/// The same, under the user's home folder.
+const USUAL_HOME_DIRS: &[&str] = &[".local/bin", ".cargo/bin"];
+
+/// `current` with the usual places added at the end, those that exist and aren't there already.
+/// At the end, so a program the user's own `PATH` has wins; a program found there still needs
+/// the sprout's `process` permission by name, as any other.
+pub(crate) fn extended_path(
+    current: Option<OsString>,
+    home: Option<&Path>,
+    exists: impl Fn(&Path) -> bool,
+) -> OsString {
+    let mut dirs: Vec<PathBuf> = current
+        .as_deref()
+        .map(|p| std::env::split_paths(p).collect())
+        .unwrap_or_default();
+    let usual = USUAL_DIRS.iter().map(PathBuf::from).chain(
+        home.into_iter()
+            .flat_map(|h| USUAL_HOME_DIRS.iter().map(move |d| h.join(d))),
+    );
+    // Only on systems where these folders mean something.
+    if cfg!(unix) {
+        for dir in usual {
+            if !dirs.contains(&dir) && exists(&dir) {
+                dirs.push(dir);
+            }
+        }
+    }
+    std::env::join_paths(dirs).unwrap_or_default()
+}
+
+/// The search path for programs a sprout runs: the host's `PATH` and the usual places.
+pub(crate) fn search_path() -> OsString {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    extended_path(std::env::var_os("PATH"), home.as_deref(), Path::is_dir)
+}
+
+/// Finds an executable by its bare name on the search path (and, on Windows, with `PATHEXT`).
 pub(super) fn find(name: &str) -> Option<PathBuf> {
-    let path = std::env::var_os("PATH")?;
+    let path = search_path();
     let extensions: Vec<String> = if cfg!(windows) {
         std::env::var("PATHEXT")
             .unwrap_or_else(|_| ".EXE;.CMD;.BAT".into())
@@ -151,7 +191,10 @@ fn is_executable(path: &Path) -> bool {
 pub(super) fn clean_env(command: &mut Command, extra: &Value) {
     command.env_clear();
     for key in KEPT {
-        if let Some(value) = std::env::var_os(key) {
+        if *key == "PATH" {
+            // The program's own children look for programs too (ffprobe next to ffmpeg).
+            command.env(key, search_path());
+        } else if let Some(value) = std::env::var_os(key) {
             command.env(key, value);
         }
     }
@@ -583,4 +626,56 @@ fn text_or_empty<'a>(params: &'a Value, key: &str) -> Result<&'a str, CallError>
         .get(key)
         .and_then(Value::as_str)
         .ok_or_else(|| invalid("croft-process-call-invalid", format!("`{key}` is missing.")))
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    fn dirs(path: &OsString) -> Vec<PathBuf> {
+        std::env::split_paths(path).collect()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn fr_41_a_launcher_start_still_finds_programs_in_the_usual_places() {
+        // What a Dock start gets: the system's short path. Homebrew's folder is added after it.
+        let short = Some(OsString::from("/usr/bin:/bin:/usr/sbin:/sbin"));
+        let found = extended_path(short, Some(Path::new("/Users/me")), |d| {
+            d == Path::new("/opt/homebrew/bin") || d == Path::new("/Users/me/.cargo/bin")
+        });
+        assert_eq!(
+            dirs(&found),
+            [
+                "/usr/bin",
+                "/bin",
+                "/usr/sbin",
+                "/sbin",
+                "/opt/homebrew/bin",
+                "/Users/me/.cargo/bin"
+            ]
+            .map(PathBuf::from)
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn fr_41_the_users_own_path_wins_and_nothing_is_added_twice_or_when_missing() {
+        let own = Some(OsString::from("/opt/homebrew/bin:/usr/bin"));
+        let found = extended_path(own, None, |_| true);
+        // Already there: left where it is. The others come after, in the usual order.
+        assert_eq!(
+            dirs(&found),
+            [
+                "/opt/homebrew/bin",
+                "/usr/bin",
+                "/opt/homebrew/sbin",
+                "/usr/local/bin"
+            ]
+            .map(PathBuf::from)
+        );
+        // A folder that isn't on this machine is not added; no `PATH` at all still works.
+        assert!(extended_path(None, None, |_| false).is_empty());
+    }
 }
