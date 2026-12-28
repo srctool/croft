@@ -15,6 +15,7 @@
     "fs.streamUrl": { "kind": "request", "direction": "sprout-to-host", "params": "FsUriParams", "result": "FsStreamUrlResult" },
     "fs.imageUrl": { "kind": "request", "direction": "sprout-to-host", "params": "FsImageUrlParams", "result": "FsImageUrlResult" },
     "fs.localPath": { "kind": "request", "direction": "sprout-to-host", "params": "FsUriParams", "result": "FsLocalPathResult" },
+    "fs.copyTo": { "kind": "request", "direction": "sprout-to-host", "params": "FsCopyToParams", "result": "Null" },
     "fs.reveal": { "kind": "request", "direction": "sprout-to-host", "params": "FsUriParams", "result": "Null" },
     "fs.imageReady": { "kind": "notification", "direction": "host-to-sprout", "params": "FsImageReadyParams" },
     "fs.changed": { "kind": "notification", "direction": "host-to-sprout", "params": "FsChangedParams" },
@@ -81,6 +82,16 @@
         "modifiedMs": { "description": "Last change, in milliseconds since the Unix epoch.", "type": "integer" },
         "readonly": { "type": "boolean" }
       }
+    },
+    "FsCopyToParams": {
+      "type": "object",
+      "required": ["uri", "to"],
+      "description": "Copies a file of the calling project into another project the field has open. It needs fs.read, gives the sprout no write access there, and Croft asks the user every time, naming the destination (Allow once or Don't allow: no \"always\"). -32003 when something is already at the destination; -32000 for a project the field doesn't have open, a path that leaves it, .git or .croft.",
+      "properties": {
+        "uri": { "description": "The file to copy, in the calling project.", "$ref": "common.json#/definitions/Uri" },
+        "to": { "description": "Where the copy goes: a croft:// address in another open project. The folder must exist.", "$ref": "common.json#/definitions/Uri" }
+      },
+      "additionalProperties": false
     },
     "FsRenameParams": {
       "type": "object",

@@ -11,16 +11,28 @@
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { Core, FieldDto, FieldSpecDto } from "../core.ts";
+import { MODE_CHOICES } from "../field-mode.ts";
 import type { FieldFile, Installer, Review } from "../install.ts";
+import { escContext, escLeavesPage } from "../page-header/model.ts";
 import type { Projects } from "../projects.ts";
 import { formatBytes } from "../settings/model.ts";
 import { ACCENTS } from "../theme/compact.ts";
 import { FIELD_ICONS } from "../title-bar/icons.ts";
-import { choiceFor, defaultParts, memoryMb, question, resolveParts } from "./model.ts";
+import {
+  choiceFor,
+  defaultParts,
+  type FlowStep,
+  flowBack,
+  memoryMb,
+  question,
+  resolveParts,
+  STEP_NAMES,
+} from "./model.ts";
+import "../page-header/croft-page-header.ts";
 import "./croft-review.ts";
 
 export type FlowMode = "first" | "new" | "install";
-type Step = "welcome" | "field" | "custom" | "sprouts" | "review" | "installing" | "project";
+type Step = FlowStep;
 
 interface Added {
   readonly review: Review;
@@ -33,6 +45,7 @@ const BLANK: FieldSpecDto = {
   icon: "folder",
   color: "blue",
   purpose: "",
+  mode: "project",
   look: {
     skin: "material",
     density: "compact",
@@ -70,6 +83,21 @@ export class CroftOnboarding extends LitElement {
     }
     .end {
       margin-left: auto;
+    }
+    [data-field-mode] {
+      margin-top: 16px;
+    }
+    [data-field-mode] label {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      column-gap: 8px;
+      align-items: baseline;
+      margin-block: 6px;
+    }
+    [data-field-mode] label span {
+      grid-column: 2;
+      color: var(--camo-color-on-surface-variant);
+      font-size: 0.85em;
     }
     fieldset {
       display: flex;
@@ -145,6 +173,8 @@ export class CroftOnboarding extends LitElement {
   @property({ attribute: false }) installer!: Installer;
   @property({ attribute: false }) projects!: Projects;
   @property() mode: FlowMode = "first";
+  /** The sprout Back returns to when the flow is left ("Tend"). */
+  @property() backTo = "";
   /** The field to install into, in `install` mode. */
   @property({ attribute: false }) field: FieldDto | null = null;
   @state() private step: Step = "welcome";
@@ -176,6 +206,58 @@ export class CroftOnboarding extends LitElement {
 
   private finish(): void {
     this.dispatchEvent(new CustomEvent("croft-onboarding-done", { bubbles: true, composed: true }));
+  }
+
+  /** Whether the page header (Back at the top left, Cancel at the top right) frames this step. */
+  private get headed(): boolean {
+    return this.mode !== "install" && flowBack(this.step, this.mode, this.kit !== null) !== null;
+  }
+
+  /** Back goes to the screen before; from the flow's first screen it leaves, like Cancel. */
+  private back(): void {
+    if (this.step === "review" && this.at > 0) {
+      this.at -= 1;
+      return;
+    }
+    const to = flowBack(this.step, this.mode, this.kit !== null);
+    if (to === "leave") this.finish();
+    else if (to) {
+      if (this.step === "sprouts") this.kit = null;
+      this.go(to);
+    }
+  }
+
+  private header() {
+    const to = flowBack(this.step, this.mode, this.kit !== null);
+    const place = to === "leave" ? this.backTo : (STEP_NAMES[to ?? "welcome"] ?? "");
+    return html`<croft-page-header
+      place=${place}
+      heading=${this.mode === "first" ? "Welcome to Croft" : "New field"}
+      @croft-page-back=${() => this.back()}
+    >
+      ${
+        this.mode === "first"
+          ? nothing
+          : html`<camo-button appearance="ghost" text="Cancel" @click=${() => this.finish()}></camo-button>`
+      }
+    </croft-page-header>`;
+  }
+
+  /** Esc steps back, like Back, unless a field or menu inside has the key (#303). */
+  private readonly onKey = (event: KeyboardEvent): void => {
+    if (!this.headed || !escLeavesPage(escContext(event))) return;
+    event.preventDefault();
+    this.back();
+  };
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    window.addEventListener("keydown", this.onKey);
+  }
+
+  override disconnectedCallback(): void {
+    window.removeEventListener("keydown", this.onKey);
+    super.disconnectedCallback();
   }
 
   private fail(error: unknown): void {
@@ -311,13 +393,17 @@ export class CroftOnboarding extends LitElement {
         supporting="Name it, pick an icon and a color, then add sprouts."
         @click=${() => this.customise()}
       ></camo-list-item>
-      <div class="actions">
-        ${
-          this.mode === "first"
-            ? this.button("Back", () => this.go("welcome"))
-            : this.button("Cancel", () => this.finish())
-        }
-      </div>`;
+      ${
+        this.headed
+          ? nothing
+          : html`<div class="actions">
+              ${
+                this.mode === "first"
+                  ? this.button("Back", () => this.go("welcome"))
+                  : this.button("Cancel", () => this.finish())
+              }
+            </div>`
+      }`;
   }
 
   private choices(name: "icon" | "color", values: readonly string[]) {
@@ -363,6 +449,24 @@ export class CroftOnboarding extends LitElement {
         }}
       ></camo-text-field>
       ${this.choices("icon", FIELD_ICONS)} ${this.choices("color", Object.keys(ACCENTS.dark))}
+      <div data-field-mode role="radiogroup" aria-label="Projects">
+        <strong>Projects</strong>
+        ${MODE_CHOICES.map(
+          (choice) => html`<label>
+            <input
+              type="radio"
+              name="field-mode"
+              aria-label=${choice.label}
+              .checked=${this.spec.mode === choice.id}
+              @change=${() => {
+                this.spec = { ...this.spec, mode: choice.id };
+              }}
+            />
+            <strong>${choice.label}</strong>
+            <span>${choice.about}</span>
+          </label>`,
+        )}
+      </div>
       <camo-text-field
         label="What is this field for? (optional)"
         label-placement="above"
@@ -370,7 +474,8 @@ export class CroftOnboarding extends LitElement {
         @input=${text("purpose")}
       ></camo-text-field>
       <div class="actions">
-        ${this.button("Back", () => this.go("field"))} ${this.button("Next", next, "main", true)}
+        ${this.headed ? nothing : this.button("Back", () => this.go("field"))}
+        ${this.button("Next", next, "main", true)}
       </div>`;
   }
 
@@ -404,14 +509,11 @@ export class CroftOnboarding extends LitElement {
       </ul>
       <div class="actions">
         ${
-          this.mode === "install"
-            ? this.button("Cancel", () => this.finish())
-            : this.button("Back", () => {
-                // A kit came from the welcome step; otherwise the field was being named.
-                const back = this.kit ? (this.mode === "first" ? "welcome" : "field") : "custom";
-                this.kit = null;
-                this.go(back);
-              })
+          this.headed
+            ? nothing
+            : this.mode === "install"
+              ? this.button("Cancel", () => this.finish())
+              : this.button("Back", () => this.back())
         }
         ${
           this.mode === "install"
@@ -454,10 +556,7 @@ export class CroftOnboarding extends LitElement {
         }}
       ></croft-review>
       <div class="actions">
-        ${this.button("Back", () => {
-          if (this.at > 0) this.at -= 1;
-          else this.go("sprouts");
-        })}
+        ${this.headed ? nothing : this.button("Back", () => this.back())}
         <camo-button
           class="end"
           text=${last ? "Install" : "Next"}
@@ -519,7 +618,7 @@ export class CroftOnboarding extends LitElement {
       installing: () => this.installing(),
       project: () => this.project(),
     };
-    return html`${steps[this.step]()}
+    return html`${this.headed ? this.header() : nothing}${steps[this.step]()}
     ${this.verifying ? html`<p role="status">Verifying…</p>` : nothing}
     ${this.error ? html`<p role="alert">${this.error}</p>` : nothing}`;
   }

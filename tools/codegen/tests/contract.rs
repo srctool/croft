@@ -38,6 +38,7 @@ const NOTE_METHODS: &[&str] = &[
     "projects.addKind",
     // Not in the vault note yet: srctool/croft#260 (Wiki adds it to the Plugin API note).
     "projects.open",
+    "projects.close",
     // Not in the vault note yet: srctool/croft#275 (Wiki adds it to the Plugin API note).
     "projects.worktrees",
     "events.subscribe",
@@ -49,6 +50,7 @@ const NOTE_METHODS: &[&str] = &[
     "fs.stat",
     "fs.delete",
     "fs.rename",
+    "fs.copyTo",
     "fs.watch",
     "fs.streamUrl",
     "fs.localPath",
@@ -90,6 +92,8 @@ const NOTE_METHODS: &[&str] = &[
     "workbench.layoutChanged",
     "settings.get",
     "settings.changed",
+    "fields.current",
+    "fields.changed",
     "storage.path",
     "storage.cachePath",
     "storage.usage",
@@ -110,6 +114,7 @@ const NOTE_METHODS: &[&str] = &[
     "openers.handle",
     "providers.call",
     "providers.available",
+    "providers.extensions",
     "switchers.setItems",
     "switchers.setCurrent",
     "companions.show",

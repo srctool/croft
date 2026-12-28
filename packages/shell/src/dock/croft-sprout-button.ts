@@ -210,6 +210,8 @@ export class CroftSproutButton extends LitElement {
   @property({ attribute: false }) focused: string | null = null;
   @property({ attribute: false }) badges: BadgeStore | null = null;
   @property({ attribute: false }) look: IconLook = defaultLook;
+  /** Pixels at the right edge the button keeps clear of: the companion rail (#340). */
+  @property({ type: Number }) reserveRight = 0;
 
   @state() private open = false;
   @state() private cursor = 0;
@@ -552,7 +554,7 @@ export class CroftSproutButton extends LitElement {
         ?data-dragging=${dragging}
         ?data-away=${this.open}
         style=${styleMap({
-          left: `min(${at.x * 100}vw, calc(100vw - ${SIZE}px))`,
+          left: `min(${at.x * 100}vw, calc(100vw - ${SIZE + this.reserveRight}px))`,
           top: `min(${at.y * 100}vh, calc(100vh - ${SIZE}px))`,
         })}
         @pointerdown=${this.pressButton}

@@ -48,6 +48,13 @@
         "state": { "description": "Whether the sprout's state follows the project, the field or the window (ADR-24, ADR-62).", "enum": ["project", "field", "window"] }
       }
     },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "modes": { "description": "The kinds of field the sprout works in; Croft offers it only in a field of one of these kinds (default: project).", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["project", "general"] } }
+      }
+    },
     "interfaces": {
       "type": "object",
       "additionalProperties": false,

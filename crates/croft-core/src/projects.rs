@@ -69,7 +69,9 @@ pub struct Project {
 }
 
 impl Project {
-    fn at(root: &Path) -> Self {
+    /// The project of the folder `root`, read from disk.
+    #[must_use]
+    pub fn at(root: &Path) -> Self {
         Self {
             id: project_id(root),
             root: root.to_path_buf(),

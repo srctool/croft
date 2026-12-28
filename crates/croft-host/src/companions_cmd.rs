@@ -35,6 +35,9 @@ pub struct CompanionDto {
     pub version: String,
     pub title: String,
     pub entry: String,
+    /// The sprout's icon and tile art (SVG source), or `None` to draw its initial.
+    pub icon: Option<String>,
+    pub icon_art: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -112,6 +115,8 @@ fn dto(
                 version: c.version,
                 title: c.title,
                 entry: c.entry,
+                icon: c.icon,
+                icon_art: c.icon_art,
             })
             .collect(),
         shown,

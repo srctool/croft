@@ -1241,3 +1241,333 @@ fn fr_48_a_sprout_can_only_show_a_companion_it_declared() {
         Err(-32002)
     );
 }
+
+#[test]
+fn fr_7_a_sprout_asks_which_kind_of_field_it_is_in() {
+    let world = World::new();
+    let id = world.sprout("modes", "");
+    let current = |world: &World| world.call(&id, "fields.current", json!({}));
+    let ok = current(&world).unwrap();
+    assert_eq!(ok["id"], json!(world.field));
+    assert_eq!(ok["mode"], json!("project"));
+    assert!(ok["name"].is_string());
+    // The call needs no permission, and a sidecar may ask too.
+    assert!(
+        world
+            .call_as(&id, Endpoint::Sidecar, "fields.current", json!({}))
+            .is_ok()
+    );
+    Fields::new(world.paths.clone())
+        .edit(
+            &world.field,
+            croft_core::fields::FieldPatch {
+                mode: Some("general".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(current(&world).unwrap()["mode"], json!("general"));
+}
+
+#[test]
+fn fr_7_a_change_of_mode_is_told_to_each_sprout_on_in_the_field() {
+    let world = World::new();
+    let one = world.sprout("one", "");
+    let two = world.sprout("two", "");
+    world.api.field_mode_changed(&world.field, "general");
+    let seen = world.collect("fields.changed", |seen| seen.len() >= 2);
+    assert_eq!(seen.len(), 2, "{seen:?}");
+    assert!(seen.iter().all(|p| p == &json!({ "mode": "general" })));
+    let _ = (one, two);
+}
+
+/// A folder picker that answers the same folder (or none) every time.
+struct Picks(std::sync::Mutex<Option<std::path::PathBuf>>);
+
+impl croft_core::api::FolderPicker for Picks {
+    fn pick_folder(&self, _field: &str) -> Option<std::path::PathBuf> {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+impl World {
+    fn general(&self) {
+        Fields::new(self.paths.clone())
+            .edit(
+                &self.field,
+                croft_core::fields::FieldPatch {
+                    mode: Some("general".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+    }
+}
+
+#[test]
+fn fr_40_in_a_general_field_projects_open_makes_a_hidden_project_of_the_sprout() {
+    let world = World::new();
+    world.general();
+    let one = world.sprout("one", "");
+    let two = world.sprout("two", "");
+    let opens = Arc::new(Opens::default());
+    world.api.set_project_opener(opens.clone());
+    let folder = world.root.path().join("music");
+    fs::create_dir_all(&folder).unwrap();
+    let open =
+        |sprout: &str| world.call(sprout, "projects.open", json!({ "uri": file_uri(&folder) }));
+    // A folder asks once, like `projects.open` does in a project field.
+    assert_eq!(open(&one), Err(-32000));
+    world
+        .api
+        .set_asker(Arc::new(Answers(world.broker.clone(), Answer::Always)));
+    let reply = open(&one).unwrap();
+    assert_eq!(reply["project"]["name"], "music");
+    // The window's projects are never touched: nothing shows in the title bar.
+    assert!(opens.0.lock().unwrap().is_empty());
+    // The sprout sees it as its project; another sprout (and the window's own project) never do.
+    let id = reply["project"]["id"].as_str().unwrap().to_owned();
+    let listed = world.call(&one, "projects.list", json!({})).unwrap();
+    assert_eq!(listed["projects"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        world.call(&one, "projects.active", json!({})).unwrap()["project"]["id"],
+        json!(id)
+    );
+    assert!(
+        world
+            .call(&one, "projects.roots", json!({ "projectId": id }))
+            .is_ok()
+    );
+    let theirs = world.call(&two, "projects.list", json!({})).unwrap();
+    assert!(theirs["projects"].as_array().unwrap().is_empty());
+    assert_eq!(
+        world.call(&two, "projects.active", json!({})).unwrap()["project"],
+        Value::Null
+    );
+    assert_eq!(
+        world.call(&two, "projects.roots", json!({ "projectId": id })),
+        Err(-32002)
+    );
+}
+
+#[test]
+fn fr_40_in_a_general_field_the_folder_picker_is_the_consent() {
+    let world = World::new();
+    world.general();
+    let id = world.sprout("files", "");
+    let call = || world.call(&id, "projects.open", json!({}));
+    // No host to show a picker.
+    assert_eq!(call(), Err(-32601));
+    let folder = world.root.path().join("photos");
+    fs::create_dir_all(&folder).unwrap();
+    let picks = Arc::new(Picks(std::sync::Mutex::new(None)));
+    world.api.set_folder_picker(picks.clone());
+    // Cancelled: nothing opens, and nobody is asked.
+    assert_eq!(call(), Err(-32001));
+    *picks.0.lock().unwrap() = Some(folder);
+    let reply = call().unwrap();
+    assert_eq!(reply["project"]["name"], "photos");
+    assert_eq!(
+        world.call(&id, "projects.list", json!({})).unwrap()["projects"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn fr_40_projects_close_ends_a_hidden_project_and_a_project_field_has_none() {
+    let world = World::new();
+    let id = world.sprout("files", "");
+    // In a project field there is nothing to close, and `uri` is still required.
+    assert_eq!(
+        world.call(&id, "projects.close", json!({ "projectId": "p1" })),
+        Err(-32004)
+    );
+    world.general();
+    let folder = world.root.path().join("docs");
+    fs::create_dir_all(&folder).unwrap();
+    world
+        .api
+        .set_folder_picker(Arc::new(Picks(std::sync::Mutex::new(Some(folder)))));
+    let project = world.call(&id, "projects.open", json!({})).unwrap()["project"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    world
+        .call(&id, "projects.close", json!({ "projectId": project }))
+        .unwrap();
+    assert!(
+        world.call(&id, "projects.list", json!({})).unwrap()["projects"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        world.call(&id, "projects.close", json!({ "projectId": project })),
+        Err(-32002)
+    );
+    // Turning the sprout off drops what it still has open.
+    world.call(&id, "projects.open", json!({})).unwrap();
+    world.api.forget(&world.field, &id);
+    assert!(
+        world.call(&id, "projects.list", json!({})).unwrap()["projects"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn fr_40_a_project_field_still_needs_a_uri() {
+    let world = World::new();
+    let id = world.sprout("files", "");
+    world.api.set_project_opener(Arc::new(Opens::default()));
+    assert_eq!(world.call(&id, "projects.open", json!({})), Err(-32602));
+}
+
+/// Records what the user was shown, and answers it.
+struct Seen(Arc<Broker>, Answer, std::sync::Mutex<Vec<Prompt>>);
+
+impl Asker for Seen {
+    fn ask(&self, _field: &str, prompt: Prompt) {
+        self.2.lock().unwrap().push(prompt.clone());
+        self.0.answer(prompt.id, self.1).unwrap();
+    }
+}
+
+impl World {
+    /// A second open project, `p2`, beside `p1`.
+    fn second(&self) -> (Project, std::path::PathBuf) {
+        let folder = self.root.path().join("other");
+        fs::create_dir_all(folder.join("docs")).unwrap();
+        let project = Project {
+            id: "p2".into(),
+            root: folder.clone(),
+            name: "other".into(),
+            kinds: Vec::new(),
+            nested: Vec::new(),
+        };
+        (project, folder)
+    }
+
+    fn call_in(
+        &self,
+        sprout: &str,
+        open: &[Project],
+        method: &str,
+        params: Value,
+    ) -> Result<Value, i32> {
+        self.api
+            .call_with_id(
+                &Origin {
+                    field: &self.field,
+                    sprout,
+                    endpoint: Endpoint::View,
+                    project: Some(&self.project),
+                    open,
+                },
+                method,
+                &params,
+                None,
+            )
+            .map_err(|e| e.code)
+    }
+}
+
+#[test]
+fn fr_29_fs_copy_to_copies_a_file_into_another_project_after_the_user_confirms_the_destination() {
+    let world = World::new();
+    let id = world.sprout("handoff", "permissions = { fs = { read = [\"project\"] } }");
+    fs::write(world.project.root.join("note.txt"), "hello").unwrap();
+    let (other, other_root) = world.second();
+    let open = [world.project.clone(), other];
+    let copy = |to: &str| {
+        world.call_in(
+            &id,
+            &open,
+            "fs.copyTo",
+            json!({ "uri": "croft://local/p1/note.txt", "to": to }),
+        )
+    };
+    // Nobody to ask: refused, nothing written.
+    assert_eq!(copy("croft://local/p2/docs/note.txt"), Err(-32000));
+    assert!(!other_root.join("docs/note.txt").exists());
+    // "No": refused.
+    world
+        .api
+        .set_asker(Arc::new(Answers(world.broker.clone(), Answer::No)));
+    assert_eq!(copy("croft://local/p2/docs/note.txt"), Err(-32000));
+    // "Always" is not offered: the prompt asks every time, and shows the destination.
+    let seen = Arc::new(Seen(world.broker.clone(), Answer::Once, Default::default()));
+    world.api.set_asker(seen.clone());
+    assert_eq!(copy("croft://local/p2/docs/note.txt"), Ok(Value::Null));
+    assert_eq!(
+        fs::read_to_string(other_root.join("docs/note.txt")).unwrap(),
+        "hello"
+    );
+    {
+        let prompts = seen.2.lock().unwrap();
+        assert_eq!(prompts[0].permission, "fs.copy");
+        assert!(prompts[0].once_only);
+        assert!(prompts[0].subject.as_deref().unwrap().ends_with("note.txt"));
+    }
+    // The sprout got no write access there: a second copy asks again, and the file isn't replaced.
+    assert_eq!(copy("croft://local/p2/docs/note.txt"), Err(-32003));
+    fs::write(world.project.root.join("two.txt"), "2").unwrap();
+    assert_eq!(
+        world.call_in(
+            &id,
+            &open,
+            "fs.copyTo",
+            json!({ "uri": "croft://local/p1/two.txt", "to": "croft://local/p2/two.txt" })
+        ),
+        Ok(Value::Null)
+    );
+    assert_eq!(seen.2.lock().unwrap().len(), 2);
+}
+
+#[test]
+fn fr_29_fs_copy_to_refuses_what_is_not_a_project_of_the_field_or_leaves_it() {
+    let world = World::new();
+    let id = world.sprout("handoff", "permissions = { fs = { read = [\"project\"] } }");
+    fs::write(world.project.root.join("note.txt"), "hello").unwrap();
+    let (other, _) = world.second();
+    world
+        .api
+        .set_asker(Arc::new(Answers(world.broker.clone(), Answer::Once)));
+    let open = [world.project.clone(), other];
+    let copy = |to: &str| {
+        world.call_in(
+            &id,
+            &open,
+            "fs.copyTo",
+            json!({ "uri": "croft://local/p1/note.txt", "to": to }),
+        )
+    };
+    // Not open in this field, climbing out, or into .git: all denied, nothing asked.
+    assert_eq!(copy("croft://local/p9/note.txt"), Err(-32000));
+    assert_eq!(copy("croft://local/p2/../x"), Err(-32000));
+    assert_eq!(copy("croft://local/p2/.git/hooks"), Err(-32000));
+    // A folder doesn't copy, and a sprout without fs.read can't start.
+    assert_eq!(
+        world.call_in(
+            &id,
+            &open,
+            "fs.copyTo",
+            json!({ "uri": "croft://local/p1/sub", "to": "croft://local/p2/s" })
+        ),
+        Err(-32602)
+    );
+    let bare = world.sprout("bare", "");
+    assert_eq!(
+        world.call_in(
+            &bare,
+            &open,
+            "fs.copyTo",
+            json!({ "uri": "croft://local/p1/note.txt", "to": "croft://local/p2/n" })
+        ),
+        Err(-32000)
+    );
+}

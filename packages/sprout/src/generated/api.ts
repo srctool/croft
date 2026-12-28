@@ -49,6 +49,11 @@ export type Uri = string
 export type SproutId = string
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "FieldMode".
+ */
+export type FieldMode = ("project" | "general")
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "FsEntryKind".
  */
 export type FsEntryKind = ("file" | "dir" | "symlink")
@@ -272,6 +277,22 @@ topic: string
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "FieldsChangedParams".
+ */
+export interface FieldsChangedParams {
+mode: FieldMode
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "FieldsCurrentResult".
+ */
+export interface FieldsCurrentResult {
+id: string
+mode: FieldMode
+name: string
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "FsChangedParams".
  */
 export interface FsChangedParams {
@@ -279,6 +300,22 @@ kind: ("created" | "modified" | "removed" | "renamed")
 paths: Uri[]
 root: Uri
 watchId: string
+}
+/**
+ * Copies a file of the calling project into another project the field has open. It needs fs.read, gives the sprout no write access there, and Croft asks the user every time, naming the destination (Allow once or Don't allow: no "always"). -32003 when something is already at the destination; -32000 for a project the field doesn't have open, a path that leaves it, .git or .croft.
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "FsCopyToParams".
+ */
+export interface FsCopyToParams {
+/**
+ * A resource address: croft://<device>/<project>/<path>, with the local device implied (ADR-58). Views never see OS paths. An address may end in a query (?review=a.rs&review=b.rs): it is meant for `openers.open`, which hands it to the opener unchanged and finds the file by the path alone; every other call refuses an address with a query.
+ */
+to: string
+/**
+ * A resource address: croft://<device>/<project>/<path>, with the local device implied (ADR-58). Views never see OS paths. An address may end in a query (?review=a.rs&review=b.rs): it is meant for `openers.open`, which hands it to the opener unchanged and finds the file by the path alone; every other call refuses an address with a query.
+ */
+uri: string
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
@@ -783,6 +820,23 @@ projectId: ProjectId
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "ProjectsCloseParams".
+ */
+export interface ProjectsCloseParams {
+/**
+ * A project the calling sprout opened in a general field.
+ */
+projectId: string
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "ProjectsCloseResult".
+ */
+export interface ProjectsCloseResult {
+
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "ProjectsListResult".
  */
 export interface ProjectsListResult {
@@ -794,9 +848,9 @@ projects: Project[]
  */
 export interface ProjectsOpenParams {
 /**
- * A file:// address of a folder on this device. Opening a folder grants access to a place the sprout was not given, so the user is asked once per folder (Allow once, Allow for this session, Always allow). A folder that already is a project of the field needs no question.
+ * A file:// address of a folder on this device. Opening a folder grants access to a place the sprout was not given, so the user is asked once per folder (Allow once, Allow for this session, Always allow). A folder that already is a project of the field needs no question. Required in a project field. In a general field the folder becomes a hidden project of the calling sprout (shown nowhere, seen by no other sprout), and without a uri Croft shows the system folder picker: the user choosing the folder is the consent.
  */
-uri: string
+uri?: string
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
@@ -982,6 +1036,37 @@ export interface ProvidersCallParams {
 interface: string
 method: string
 params?: Json
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "ProvidersExtensionsParams".
+ */
+export interface ProvidersExtensionsParams {
+/**
+ * An interface the calling sprout provides, for example srctool.tend/language@1. A name without a version lists extensions of every version.
+ */
+interface: string
+}
+/**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "ProvidersExtensionsResult".
+ */
+export interface ProvidersExtensionsResult {
+/**
+ * The extensions (kind = extension) on in the current field whose extends names the interface, by id. Only the provider of the interface may ask; -32000 otherwise.
+ */
+extensions: {
+/**
+ * The folder its files are in. Given to the provider's sidecar only; a view never gets an OS path.
+ */
+dir?: string
+id: string
+/**
+ * Any JSON value.
+ */
+manifest: unknown
+version: string
+}[]
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
@@ -1512,7 +1597,10 @@ export const METHODS = {
   "events.subscribe": { kind: "request", direction: "sproutToHost", params: "EventsTopicParams", result: "Null" },
   "events.unsubscribe": { kind: "request", direction: "sproutToHost", params: "EventsTopicParams", result: "Null" },
   "exit": { kind: "notification", direction: "hostToSprout" },
+  "fields.changed": { kind: "notification", direction: "hostToSprout", params: "FieldsChangedParams" },
+  "fields.current": { kind: "request", direction: "sproutToHost", result: "FieldsCurrentResult" },
   "fs.changed": { kind: "notification", direction: "hostToSprout", params: "FsChangedParams" },
+  "fs.copyTo": { kind: "request", direction: "sproutToHost", params: "FsCopyToParams", result: "Null" },
   "fs.delete": { kind: "request", direction: "sproutToHost", params: "FsUriParams", result: "Null" },
   "fs.imageReady": { kind: "notification", direction: "hostToSprout", params: "FsImageReadyParams" },
   "fs.imageUrl": { kind: "request", direction: "sproutToHost", params: "FsImageUrlParams", result: "FsImageUrlResult" },
@@ -1552,6 +1640,7 @@ export const METHODS = {
   "process.write": { kind: "request", direction: "sproutToHost", params: "ProcessWriteParams", result: "Null" },
   "projects.active": { kind: "request", direction: "sproutToHost", result: "ProjectsActiveResult" },
   "projects.addKind": { kind: "request", direction: "sproutToHost", params: "ProjectsAddKindParams", result: "Null" },
+  "projects.close": { kind: "request", direction: "sproutToHost", params: "ProjectsCloseParams", result: "ProjectsCloseResult" },
   "projects.list": { kind: "request", direction: "sproutToHost", result: "ProjectsListResult" },
   "projects.open": { kind: "request", direction: "sproutToHost", params: "ProjectsOpenParams", result: "ProjectsOpenResult" },
   "projects.roots": { kind: "request", direction: "sproutToHost", params: "ProjectsRootsParams", result: "ProjectsRootsResult" },
@@ -1560,6 +1649,7 @@ export const METHODS = {
   "projects.worktrees": { kind: "request", direction: "sproutToHost", params: "ProjectsWorktreesParams", result: "ProjectsWorktreesResult" },
   "providers.available": { kind: "request", direction: "sproutToHost", params: "ProvidersAvailableParams", result: "ProvidersAvailableResult" },
   "providers.call": { kind: "request", direction: "sproutToHost", params: "ProvidersCallParams", result: "Json" },
+  "providers.extensions": { kind: "request", direction: "sproutToHost", params: "ProvidersExtensionsParams", result: "ProvidersExtensionsResult" },
   "secrets.delete": { kind: "request", direction: "sproutToHost", params: "SecretsNameParams", result: "Null" },
   "secrets.get": { kind: "request", direction: "sproutToHost", params: "SecretsNameParams", result: "SecretsGetResult" },
   "secrets.set": { kind: "request", direction: "sproutToHost", params: "SecretsSetParams", result: "Null" },
@@ -1622,7 +1712,10 @@ export interface MethodTypes {
   "events.subscribe": { params: EventsTopicParams; result: Null };
   "events.unsubscribe": { params: EventsTopicParams; result: Null };
   "exit": { params: undefined; result: undefined };
+  "fields.changed": { params: FieldsChangedParams; result: undefined };
+  "fields.current": { params: undefined; result: FieldsCurrentResult };
   "fs.changed": { params: FsChangedParams; result: undefined };
+  "fs.copyTo": { params: FsCopyToParams; result: Null };
   "fs.delete": { params: FsUriParams; result: Null };
   "fs.imageReady": { params: FsImageReadyParams; result: undefined };
   "fs.imageUrl": { params: FsImageUrlParams; result: FsImageUrlResult };
@@ -1662,6 +1755,7 @@ export interface MethodTypes {
   "process.write": { params: ProcessWriteParams; result: Null };
   "projects.active": { params: undefined; result: ProjectsActiveResult };
   "projects.addKind": { params: ProjectsAddKindParams; result: Null };
+  "projects.close": { params: ProjectsCloseParams; result: ProjectsCloseResult };
   "projects.list": { params: undefined; result: ProjectsListResult };
   "projects.open": { params: ProjectsOpenParams; result: ProjectsOpenResult };
   "projects.roots": { params: ProjectsRootsParams; result: ProjectsRootsResult };
@@ -1670,6 +1764,7 @@ export interface MethodTypes {
   "projects.worktrees": { params: ProjectsWorktreesParams; result: ProjectsWorktreesResult };
   "providers.available": { params: ProvidersAvailableParams; result: ProvidersAvailableResult };
   "providers.call": { params: ProvidersCallParams; result: Json };
+  "providers.extensions": { params: ProvidersExtensionsParams; result: ProvidersExtensionsResult };
   "secrets.delete": { params: SecretsNameParams; result: Null };
   "secrets.get": { params: SecretsNameParams; result: SecretsGetResult };
   "secrets.set": { params: SecretsSetParams; result: Null };

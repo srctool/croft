@@ -4,7 +4,15 @@
 import { expect, test } from "vitest";
 import { createFakeInstaller } from "../fake-core/install.ts";
 import type { Review } from "../install.ts";
-import { choiceFor, defaultParts, locked, memoryMb, question, resolveParts } from "./model.ts";
+import {
+  choiceFor,
+  defaultParts,
+  flowBack,
+  locked,
+  memoryMb,
+  question,
+  resolveParts,
+} from "./model.ts";
 
 const sample = () => createFakeInstaller().inspect("/d/notes.sprout");
 
@@ -41,4 +49,18 @@ test("FR-1 only unsigned, a changed key or an older version need a yes", async (
   expect(question({ ...review, change: "downgrade", from: "2.0.0" })).toContain("2.0.0");
   expect(choiceFor({ ...review, trust: "unsigned" }, [], false).unsigned).toBe(false);
   expect(choiceFor({ ...review, trust: "changed" }, [], true).key_change).toBe(true);
+});
+
+test("#303 Back in the new-field flow goes one step back and leaves from the first screen", () => {
+  expect(flowBack("welcome", "first", false)).toBeNull();
+  expect(flowBack("field", "first", false)).toBe("welcome");
+  expect(flowBack("field", "new", false)).toBe("leave");
+  expect(flowBack("custom", "new", false)).toBe("field");
+  expect(flowBack("sprouts", "new", false)).toBe("custom");
+  expect(flowBack("sprouts", "new", true)).toBe("field");
+  expect(flowBack("sprouts", "first", true)).toBe("welcome");
+  expect(flowBack("sprouts", "install", false)).toBe("leave");
+  expect(flowBack("review", "new", false)).toBe("sprouts");
+  expect(flowBack("installing", "new", false)).toBeNull();
+  expect(flowBack("project", "new", false)).toBeNull();
 });
