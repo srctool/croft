@@ -41,6 +41,10 @@ and the tests, not the app on a screen. Check these on the release build and tel
 13. **The `croft` archive** runs the same as on macOS (item 8).
 
 
+## New in 0.10.2 (a pre-release: nothing below was run in a real window)
+
+- [ ] Nothing changes for normal use. For test runs: an app started with `CROFT_HOME=<a throwaway folder>` and `croft mcp` / `croft serve` started with the same `CROFT_HOME` use that folder, and never touch your own fields, projects or files.
+
 ## New in 0.10.1 (a pre-release: nothing below was run in a real window)
 
 - [ ] Started from the Dock (not from a terminal), a sprout that runs a program installed with Homebrew (Burrow's video and audio with FFmpeg) finds it and plays; before, it said "FFmpeg is needed".

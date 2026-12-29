@@ -6,6 +6,14 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ## [Unreleased]
 
+## [0.10.2], 2026-12-29
+
+### Fixed
+- No change to the plugin API. The `croft` command (`croft mcp`, `croft serve`) reads its folders from `CROFT_HOME` like the app, so a test run started with its own `CROFT_HOME` reaches that instance and not the user's own Croft (srctool/croft#356).
+
+### Version
+- **The plugin API is `0.10.2`**, a patch with no API change; `api = "^0.10"` sprouts load as before.
+
 ## [0.10.1], 2026-12-29
 
 ### Fixed
