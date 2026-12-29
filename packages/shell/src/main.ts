@@ -1083,9 +1083,24 @@ export class CroftApp extends LitElement {
       </div>`;
     }
     if (!this.projectsShown) {
+      // Only sprouts that work in a general field can be opened: the dock lists those.
+      const usable = this.dock.items;
+      if (!usable.length) {
+        return html`<div class="welcome">
+          <p>No sprout in this field works in a general field yet.</p>
+          <p>
+            Make it a project field in Edit field, or add a sprout that supports general fields.
+          </p>
+        </div>`;
+      }
       return html`<div class="welcome">
         <p>Open a folder in a sprout.</p>
-        <p>Sprouts in this field: ${this.sprouts.map((s) => s.name).join(", ")}.</p>
+        ${usable.map(
+          (item) => html`<camo-button
+            text=${item.name}
+            @click=${() => this.focusSprout(item.id)}
+          ></camo-button>`,
+        )}
       </div>`;
     }
     if (this.projectsState.active) return html`<p>No sprout focused.</p>`;

@@ -52,7 +52,7 @@ export class CroftFieldDialog extends LitElement {
       padding: 0;
       margin-bottom: 8px;
     }
-    label {
+    fieldset label {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -62,13 +62,13 @@ export class CroftFieldDialog extends LitElement {
       border: 2px solid transparent;
       cursor: pointer;
     }
-    label:has(input:checked) {
+    fieldset label:has(input:checked) {
       border-color: var(--camo-color-primary);
     }
-    label:has(input:focus-visible) {
+    fieldset label:has(input:focus-visible) {
       outline: 3px solid var(--camo-color-primary);
     }
-    input[type="radio"] {
+    fieldset input[type="radio"] {
       position: absolute;
       opacity: 0;
       width: 1px;
