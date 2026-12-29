@@ -8,7 +8,7 @@
  */
 
 /** The plugin API version this SDK speaks. */
-export const API_VERSION = "0.10.1";
+export const API_VERSION = "0.10.2";
 
 export * from "./framing.js";
 export * from "./generated/api.js";

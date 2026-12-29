@@ -958,7 +958,7 @@ dependencies = [
 
 [[package]]
 name = "croft-cli"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "croft-core",
  "croft-protocol",
@@ -969,7 +969,7 @@ dependencies = [
 
 [[package]]
 name = "croft-codegen"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "croft-protocol",
  "jsonschema 0.64.1",
@@ -983,7 +983,7 @@ dependencies = [
 
 [[package]]
 name = "croft-core"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -1016,7 +1016,7 @@ dependencies = [
 
 [[package]]
 name = "croft-dock-icon"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "objc2",
  "objc2-app-kit",
@@ -1025,7 +1025,7 @@ dependencies = [
 
 [[package]]
 name = "croft-host"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "croft-core",
  "croft-dock-icon",
@@ -1050,7 +1050,7 @@ dependencies = [
 
 [[package]]
 name = "croft-protocol"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "bytes",
  "croft-protocol",
@@ -1067,7 +1067,7 @@ dependencies = [
 
 [[package]]
 name = "croft-snapshot"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "block2",
  "objc2",
@@ -4472,7 +4472,7 @@ dependencies = [
 
 [[package]]
 name = "sample-clock-sidecar"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "croft-core",
  "croft-protocol",
@@ -5022,7 +5022,7 @@ dependencies = [
 
 [[package]]
 name = "sprout-cli"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -5041,7 +5041,7 @@ dependencies = [
 
 [[package]]
 name = "srctool-sprout"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "croft-protocol",
  "futures-util",
