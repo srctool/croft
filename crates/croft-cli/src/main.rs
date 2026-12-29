@@ -60,7 +60,7 @@ fn mcp_setup() -> Result<(croft_core::paths::Paths, String), &'static str> {
     use croft_core::api::{Keychain, Vault};
     use croft_core::mcp::TOKEN_ACCOUNT;
 
-    let paths = croft_core::paths::Paths::detect().map_err(|_| "can't find Croft's folders.")?;
+    let paths = croft_core::paths::Paths::from_env().map_err(|_| "can't find Croft's folders.")?;
     let Ok(Some(token)) = Keychain.get(TOKEN_ACCOUNT) else {
         return Err("Croft hasn't made its token yet. Open Croft once, then try again.");
     };
@@ -258,7 +258,7 @@ fn serve(args: Vec<String>) -> ExitCode {
     if !args.iter().any(|a| a == "--headless") {
         return fail("only `croft serve --headless` is built; add --headless.");
     }
-    let Ok(paths) = Paths::detect() else {
+    let Ok(paths) = Paths::from_env() else {
         return fail("can't find Croft's folders.");
     };
     let field = option(&args, "--field", "CROFT_FIELD").or_else(|| {
