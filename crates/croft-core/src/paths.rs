@@ -172,6 +172,25 @@ impl Paths {
         Self::for_platform(Platform::current(), &Env::from_process())
     }
 
+    /// Where Croft keeps its files: `CROFT_HOME` puts everything under one folder (for tests and a
+    /// portable setup), otherwise the OS's own folders. The app and the `croft` command both use
+    /// this, so a command started with the same `CROFT_HOME` reaches the same instance and never
+    /// the user's own.
+    ///
+    /// # Errors
+    ///
+    /// [`PathsError::NoHome`] when `CROFT_HOME` is not set and the environment has no home folder.
+    pub fn from_env() -> Result<Self, PathsError> {
+        Self::from_root_or_detect(std::env::var_os("CROFT_HOME").as_deref())
+    }
+
+    fn from_root_or_detect(root: Option<&std::ffi::OsStr>) -> Result<Self, PathsError> {
+        match root {
+            Some(root) if !root.is_empty() => Ok(Self::under(Path::new(root))),
+            _ => Self::detect(),
+        }
+    }
+
     /// Everything below `root`: for tests and for a portable setup.
     #[must_use]
     pub fn under(root: &Path) -> Self {
@@ -302,6 +321,21 @@ impl Paths {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fr_41_croft_home_puts_everything_under_one_folder_for_the_app_and_the_command() {
+        let root = std::ffi::OsString::from("/tmp/croft-test-home");
+        assert_eq!(
+            Paths::from_root_or_detect(Some(&root)).ok(),
+            Some(Paths::under(Path::new("/tmp/croft-test-home")))
+        );
+        // An empty value is no value: it falls back to the OS's folders, never to the current one.
+        let empty = std::ffi::OsString::new();
+        assert_eq!(
+            Paths::from_root_or_detect(Some(&empty)).ok(),
+            Paths::detect().ok()
+        );
+    }
 
     /// An absolute path on every OS (`/Users/a` is relative on Windows), so each OS's layout can
     /// be asserted on every OS.
