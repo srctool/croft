@@ -1,0 +1,17 @@
+# A companion that stays away from its own sprout (besideSelf, the companion rail).
+id = "test.companion-beside-self"
+name = "Companion beside self"
+version = "1.0.0"
+api = "^0.10"
+license = "Apache-2.0"
+
+[[parts]]
+id = "main"
+required = true
+
+[[contributes.companions]]
+id = "changes"
+part = "main"
+title = "Changes"
+entry = "changes.html"
+besideSelf = false
