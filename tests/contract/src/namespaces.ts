@@ -7,6 +7,7 @@
  */
 
 import { companions } from "./cases/companions.js";
+import { fields } from "./cases/fields.js";
 import { fs } from "./cases/fs.js";
 import { commands, events, jobs, lifecycle, settings, storage, tools } from "./cases/in-host.js";
 import { projects } from "./cases/projects.js";
@@ -26,6 +27,7 @@ export const NAMESPACES: Record<string, Namespace> = {
   commands: { cases: commands },
   companions: { cases: companions },
   events: { cases: events },
+  fields: { cases: fields },
   fs: { cases: fs, pending: "L2-4c" },
   http: pending(
     "L2-4d: needs a server both hosts reach; real host in crates/croft-core/tests/system.rs",

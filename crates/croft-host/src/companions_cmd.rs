@@ -20,6 +20,10 @@ use crate::install_cmd::InstallState;
 #[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
 pub struct CompanionsChanged {
     pub field: String,
+    /// Focus the sprout that was focused before the one that asked (`companions.dock`).
+    pub focus_previous: bool,
+    /// Focus this sprout (`companions.openWorkbench`).
+    pub focus_sprout: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -31,6 +35,9 @@ pub struct CompanionDto {
     pub version: String,
     pub title: String,
     pub entry: String,
+    /// The sprout's icon and tile art (SVG source), or `None` to draw its initial.
+    pub icon: Option<String>,
+    pub icon_art: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -108,6 +115,8 @@ fn dto(
                 version: c.version,
                 title: c.title,
                 entry: c.entry,
+                icon: c.icon,
+                icon_art: c.icon_art,
             })
             .collect(),
         shown,

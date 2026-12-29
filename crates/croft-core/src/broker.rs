@@ -128,6 +128,9 @@ pub enum Request {
     /// `projects.open` of a folder that isn't a project of the field yet: the canonical folder.
     /// Asks once per folder: it grants access to a place the sprout was never given.
     ProjectsOpen(PathBuf),
+    /// `fs.copyTo`: the canonical destination file in another project. Always asks, every time:
+    /// the sprout is given no write access there.
+    FsCopy(PathBuf),
     Terminal,
     Network(String),
     Secret(String),
@@ -147,6 +150,7 @@ impl Request {
             Self::Process(_) | Self::ProcessStorage => "process",
             Self::ProcessCwd(_) => "process.cwd",
             Self::ProjectsOpen(_) => "projects.open",
+            Self::FsCopy(_) => "fs.copy",
             Self::Terminal => "terminal",
             Self::Network(_) => "network",
             Self::Secret(_) => "secrets",
@@ -159,7 +163,7 @@ impl Request {
     fn subject(&self) -> Option<String> {
         match self {
             Self::Process(program) => Some(program.clone()),
-            Self::ProcessCwd(folder) | Self::ProjectsOpen(folder) => {
+            Self::ProcessCwd(folder) | Self::ProjectsOpen(folder) | Self::FsCopy(folder) => {
                 Some(folder.display().to_string())
             }
             Self::Network(host) => Some(host.to_ascii_lowercase()),
@@ -179,6 +183,7 @@ impl Request {
     /// Whether the user's "always" never covers it.
     fn asks_every_time(&self) -> bool {
         match self {
+            Self::FsCopy(_) => true,
             Self::SystemOpen { name, executable } => {
                 // Windows drops trailing dots and spaces from a name before running it.
                 let name = name.trim_end_matches(['.', ' ']);
@@ -401,7 +406,7 @@ fn rule(context: &Context<'_>, request: &Request, trusted: bool) -> Option<Resul
                 .then_some(Err(Reason::Undeclared))
         }
         // No declaration: the user's answer is the only rule.
-        Request::ProjectsOpen(_) => None,
+        Request::ProjectsOpen(_) | Request::FsCopy(_) => None,
         Request::Process(program) => {
             if listed(permissions, "/process").next().is_none() {
                 Some(Err(Reason::Undeclared))

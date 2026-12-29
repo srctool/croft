@@ -84,8 +84,18 @@ pub fn forward(app: &AppHandle) {
                 Notice::JobsChanged => JobsChanged.emit(&app),
                 // The palette lists run-time commands when it asks the core again.
                 Notice::CommandsChanged => Ok(()),
-                Notice::CompanionsChanged { field } => {
-                    crate::companions_cmd::CompanionsChanged { field }.emit(&app)
+                Notice::CompanionsChanged { field, focus } => {
+                    let (focus_previous, focus_sprout) = match focus {
+                        croft_core::api::Focus::None => (false, None),
+                        croft_core::api::Focus::Previous => (true, None),
+                        croft_core::api::Focus::Sprout(id) => (false, Some(id)),
+                    };
+                    crate::companions_cmd::CompanionsChanged {
+                        field,
+                        focus_previous,
+                        focus_sprout,
+                    }
+                    .emit(&app)
                 }
                 Notice::SwitchersChanged { field } => {
                     crate::keymap_cmd::KeymapChanged { field }.emit(&app)

@@ -12,7 +12,7 @@ use std::time::Duration;
 use portable_pty::{CommandBuilder, MasterPty, PtySize, native_pty_system};
 use serde_json::{Value, json};
 
-use super::process::{ApiHandle, project_dir};
+use super::process::{ApiHandle, find, project_dir};
 use super::{Api, CallError, Notice, Origin, fail, invalid, missing, text};
 use crate::broker::Request;
 
@@ -72,7 +72,81 @@ fn whole(held: &mut Vec<u8>, bytes: &[u8]) -> String {
     }
 }
 
+/// What a terminal runs in place of a shell: the program, as `process.spawn` resolves it, and
+/// its arguments.
+struct Program {
+    path: std::path::PathBuf,
+    args: Vec<String>,
+}
+
+/// The extra environment a call asks for. Croft's own names are never a sprout's to set.
+fn extra_env(params: &Value) -> Result<Vec<(String, String)>, CallError> {
+    let invalid_env = |detail: &str| invalid("croft-terminal-open-invalid", detail.to_owned());
+    let Some(env) = params.get("env").filter(|v| !v.is_null()) else {
+        return Ok(Vec::new());
+    };
+    let map = env
+        .as_object()
+        .ok_or_else(|| invalid_env("`env` is a map of strings."))?;
+    let mut pairs = Vec::new();
+    for (key, value) in map {
+        let value = value
+            .as_str()
+            .ok_or_else(|| invalid_env("`env` is a map of strings."))?;
+        if key.is_empty() || key.contains('=') {
+            return Err(invalid_env("A name in `env` is not a variable name."));
+        }
+        // Names are not case-sensitive on Windows, so none may hide behind its case.
+        if key.to_ascii_uppercase().starts_with("CROFT_") {
+            return Err(invalid_env("Names that start with CROFT_ are Croft's own."));
+        }
+        pairs.push((key.clone(), value.to_owned()));
+    }
+    Ok(pairs)
+}
+
 impl Api {
+    /// The program a `command` names, allowed as `process.spawn` allows it: a name on the search
+    /// path needs `process = [name]`, a path in the sprout's own storage needs `"storage"`.
+    fn terminal_program(
+        &self,
+        origin: &Origin<'_>,
+        permissions: &[Value],
+        command: &Value,
+    ) -> Result<Program, CallError> {
+        let bad = |detail: &str| invalid("croft-terminal-open-invalid", detail.to_owned());
+        let name = command
+            .get("program")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| bad("`command.program` is the program to run."))?;
+        let args = match command.get("args") {
+            None | Some(Value::Null) => Vec::new(),
+            Some(Value::Array(items)) => items
+                .iter()
+                .map(|item| {
+                    item.as_str()
+                        .map(str::to_owned)
+                        .ok_or_else(|| bad("`command.args` are strings."))
+                })
+                .collect::<Result<_, _>>()?,
+            Some(_) => return Err(bad("`command.args` is a list.")),
+        };
+        let path = if name.contains(['/', '\\']) || name.contains(std::path::MAIN_SEPARATOR) {
+            self.allow(origin, permissions, &Request::ProcessStorage)?;
+            self.storage_program(origin, name)?
+        } else {
+            self.allow(origin, permissions, &Request::Process(name.to_owned()))?;
+            find(name).ok_or_else(|| {
+                missing(
+                    "croft-terminal-open-notFound",
+                    "No such program on this device.",
+                )
+            })?
+        };
+        Ok(Program { path, args })
+    }
+
     pub(super) fn terminal(
         &self,
         origin: &Origin<'_>,
@@ -171,6 +245,11 @@ impl Api {
     ) -> Result<Value, CallError> {
         self.allow(origin, permissions, &Request::Terminal)?;
         let cwd = project_dir(origin, params)?;
+        let program = match params.get("command") {
+            None | Some(Value::Null) => None,
+            Some(command) => Some(self.terminal_program(origin, permissions, command)?),
+        };
+        let extra = extra_env(params)?;
         let shell = params
             .get("shell")
             .and_then(Value::as_str)
@@ -205,7 +284,15 @@ impl Api {
                 pixel_height: 0,
             })
             .map_err(|_| failed())?;
-        let mut command = CommandBuilder::new(shell);
+        // A `command` replaces the shell: the program runs by itself, and the terminal ends with it.
+        let mut command = match &program {
+            Some(program) => {
+                let mut command = CommandBuilder::new(&program.path);
+                command.args(&program.args);
+                command
+            }
+            None => CommandBuilder::new(shell),
+        };
         command.cwd(cwd);
         command.env_clear();
         for key in [
@@ -229,6 +316,9 @@ impl Api {
             }
         }
         command.env("TERM", "xterm-256color");
+        for (key, value) in &extra {
+            command.env(key, value);
+        }
         let child = pair.slave.spawn_command(command).map_err(|_| failed())?;
         // The slave end belongs to the child now; keeping it would stop the reader seeing the end.
         drop(pair.slave);

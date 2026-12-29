@@ -8,6 +8,78 @@
 #![allow(clippy::all, clippy::pedantic, clippy::nursery, missing_docs)]
 #![allow(unused_imports, dead_code, unreachable_pub)]
 
+///The payload of the topic `<farmhand id>.agent.command` (srctool.farmhand.agent.command), published by Farmhand, not by the host, for a sprout that wants to mirror an agent's own shell commands read only (Tend's agent tab). A sprout subscribes to it with events.subscribe and declares nothing to publish. Farmhand may extend the payload; a subscriber ignores fields it doesn't know.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct AgentCommandPayload {
+    ///The agent that ran the command.
+    pub agent: AgentCommandPayloadAgent,
+    ///The chat it ran in, when known.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub chat: ::std::option::Option<McpChat>,
+    ///The command line as the agent ran it.
+    pub command: ::std::string::String,
+    ///A croft:// address of the folder it ran in, when it is in a project.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub cwd: ::std::option::Option<::std::string::String>,
+    ///The output so far, as text; absent until there is some.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub output: ::std::option::Option<::std::string::String>,
+}
+///The agent that ran the command.
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct AgentCommandPayloadAgent(::std::string::String);
+impl ::std::ops::Deref for AgentCommandPayloadAgent {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<AgentCommandPayloadAgent> for ::std::string::String {
+    fn from(value: AgentCommandPayloadAgent) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for AgentCommandPayloadAgent {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for AgentCommandPayloadAgent {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for AgentCommandPayloadAgent {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for AgentCommandPayloadAgent {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
 ///Binary data sent as text.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct Bytes {
@@ -811,6 +883,128 @@ impl<'de> ::serde::Deserialize<'de> for FieldId {
             })
     }
 }
+///`FieldMode`
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum FieldMode {
+    #[serde(rename = "project")]
+    Project,
+    #[serde(rename = "general")]
+    General,
+}
+impl ::std::fmt::Display for FieldMode {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Project => f.write_str("project"),
+            Self::General => f.write_str("general"),
+        }
+    }
+}
+impl ::std::str::FromStr for FieldMode {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "project" => Ok(Self::Project),
+            "general" => Ok(Self::General),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for FieldMode {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for FieldMode {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+///`FieldsChangedParams`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct FieldsChangedParams {
+    pub mode: FieldMode,
+}
+///`FieldsCurrentResult`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct FieldsCurrentResult {
+    pub id: FieldsCurrentResultId,
+    pub mode: FieldMode,
+    pub name: ::std::string::String,
+}
+///`FieldsCurrentResultId`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct FieldsCurrentResultId(::std::string::String);
+impl ::std::ops::Deref for FieldsCurrentResultId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<FieldsCurrentResultId> for ::std::string::String {
+    fn from(value: FieldsCurrentResultId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for FieldsCurrentResultId {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for FieldsCurrentResultId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for FieldsCurrentResultId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for FieldsCurrentResultId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
 ///`FsChangedParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct FsChangedParams {
@@ -882,6 +1076,15 @@ impl ::std::convert::TryFrom<::std::string::String> for FsChangedParamsKind {
     ) -> ::std::result::Result<Self, self::error::ConversionError> {
         value.parse()
     }
+}
+///Copies a file of the calling project into another project the field has open. It needs fs.read, gives the sprout no write access there, and Croft asks the user every time, naming the destination (Allow once or Don't allow: no "always"). -32003 when something is already at the destination; -32000 for a project the field doesn't have open, a path that leaves it, .git or .croft.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct FsCopyToParams {
+    ///Where the copy goes: a croft:// address in another open project. The folder must exist.
+    pub to: Uri,
+    ///The file to copy, in the calling project.
+    pub uri: Uri,
 }
 ///`FsEntry`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
@@ -1920,6 +2123,9 @@ pub struct LifecycleSaveStateResult {
 ///`McpCallParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct McpCallParams {
+    ///Who is calling. Always sent by a host that has it; absent from an older host.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub caller: ::std::option::Option<McpCaller>,
     pub input: Json,
     pub tool: McpCallParamsTool,
 }
@@ -1984,6 +2190,132 @@ pub struct McpCallResult {
     #[serde(rename = "isError", skip_serializing_if = "::std::option::Option::is_none")]
     pub is_error: ::std::option::Option<bool>,
     pub output: Json,
+}
+///`McpCaller`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct McpCaller {
+    ///The agent's name, as its MCP client gave it.
+    pub agent: McpCallerAgent,
+    ///The chat the call comes from, only when the agent's client said it (in the tools/call request's _meta["croft/chat"] as { id, title? }). Never guessed.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub chat: ::std::option::Option<McpChat>,
+}
+///The agent's name, as its MCP client gave it.
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct McpCallerAgent(::std::string::String);
+impl ::std::ops::Deref for McpCallerAgent {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<McpCallerAgent> for ::std::string::String {
+    fn from(value: McpCallerAgent) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for McpCallerAgent {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for McpCallerAgent {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for McpCallerAgent {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for McpCallerAgent {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///`McpChat`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct McpChat {
+    pub id: McpChatId,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub title: ::std::option::Option<::std::string::String>,
+}
+///`McpChatId`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct McpChatId(::std::string::String);
+impl ::std::ops::Deref for McpChatId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<McpChatId> for ::std::string::String {
+    fn from(value: McpChatId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for McpChatId {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for McpChatId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for McpChatId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for McpChatId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
 }
 ///The result of a method that returns nothing.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
@@ -2694,19 +3026,87 @@ impl<'de> ::serde::Deserialize<'de> for ProjectsAddKindParamsKind {
             })
     }
 }
+///`ProjectsCloseParams`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectsCloseParams {
+    ///A project the calling sprout opened in a general field.
+    #[serde(rename = "projectId")]
+    pub project_id: ProjectsCloseParamsProjectId,
+}
+///A project the calling sprout opened in a general field.
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct ProjectsCloseParamsProjectId(::std::string::String);
+impl ::std::ops::Deref for ProjectsCloseParamsProjectId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<ProjectsCloseParamsProjectId> for ::std::string::String {
+    fn from(value: ProjectsCloseParamsProjectId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for ProjectsCloseParamsProjectId {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for ProjectsCloseParamsProjectId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ProjectsCloseParamsProjectId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for ProjectsCloseParamsProjectId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///`ProjectsCloseResult`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectsCloseResult {}
 ///`ProjectsListResult`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct ProjectsListResult {
     pub projects: ::std::vec::Vec<Project>,
 }
 ///`ProjectsOpenParams`
-#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default)]
 #[serde(deny_unknown_fields)]
 pub struct ProjectsOpenParams {
-    ///A file:// address of a folder on this device. Opening a folder grants access to a place the sprout was not given, so the user is asked once per folder (Allow once, Allow for this session, Always allow). A folder that already is a project of the field needs no question.
-    pub uri: ProjectsOpenParamsUri,
+    ///A file:// address of a folder on this device. Opening a folder grants access to a place the sprout was not given, so the user is asked once per folder (Allow once, Allow for this session, Always allow). A folder that already is a project of the field needs no question. Required in a project field. In a general field the folder becomes a hidden project of the calling sprout (shown nowhere, seen by no other sprout), and without a uri Croft shows the system folder picker: the user choosing the folder is the consent.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub uri: ::std::option::Option<ProjectsOpenParamsUri>,
 }
-///A file:// address of a folder on this device. Opening a folder grants access to a place the sprout was not given, so the user is asked once per folder (Allow once, Allow for this session, Always allow). A folder that already is a project of the field needs no question.
+///A file:// address of a folder on this device. Opening a folder grants access to a place the sprout was not given, so the user is asked once per folder (Allow once, Allow for this session, Always allow). A folder that already is a project of the field needs no question. Required in a project field. In a general field the folder becomes a hidden project of the calling sprout (shown nowhere, seen by no other sprout), and without a uri Croft shows the system folder picker: the user choosing the folder is the consent.
 #[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[serde(transparent)]
 pub struct ProjectsOpenParamsUri(::std::string::String);
@@ -2787,6 +3187,92 @@ pub struct ProjectsSelectionResult {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct ProjectsSetSelectionParams {
     pub selection: Selection,
+}
+///`ProjectsWorktree`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ProjectsWorktree {
+    ///The branch it has checked out; absent when the head is detached.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub branch: ::std::option::Option<::std::string::String>,
+    ///True for the worktree the project is.
+    pub current: bool,
+    ///The commit at its head; absent on a branch with no commit yet.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub head: ::std::option::Option<::std::string::String>,
+    ///A file:// address of the worktree's folder on this device, the form projects.open takes.
+    pub uri: ProjectsWorktreeUri,
+}
+///A file:// address of the worktree's folder on this device, the form projects.open takes.
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct ProjectsWorktreeUri(::std::string::String);
+impl ::std::ops::Deref for ProjectsWorktreeUri {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<ProjectsWorktreeUri> for ::std::string::String {
+    fn from(value: ProjectsWorktreeUri) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for ProjectsWorktreeUri {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for ProjectsWorktreeUri {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ProjectsWorktreeUri {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for ProjectsWorktreeUri {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///`ProjectsWorktreesParams`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug, Default)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectsWorktreesParams {
+    ///The project to ask about; the active project when left out.
+    #[serde(
+        rename = "projectId",
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub project_id: ::std::option::Option<ProjectId>,
+}
+///`ProjectsWorktreesResult`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ProjectsWorktreesResult {
+    ///The worktrees of the repository the project is in, the main one first. Empty when the project isn't in a git repository. Read by the host: a sprout gets folders, branches and commits, never the repository's own directory. Needs the same permission as reading the project's files (fs read).
+    pub worktrees: ::std::vec::Vec<ProjectsWorktree>,
 }
 ///`ProtocolCancelParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
@@ -3023,6 +3509,86 @@ impl<'de> ::serde::Deserialize<'de> for ProvidersCallParamsMethod {
                 <D::Error as ::serde::de::Error>::custom(e.to_string())
             })
     }
+}
+///`ProvidersExtensionsParams`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct ProvidersExtensionsParams {
+    ///An interface the calling sprout provides, for example srctool.tend/language@1. A name without a version lists extensions of every version.
+    pub interface: ProvidersExtensionsParamsInterface,
+}
+///An interface the calling sprout provides, for example srctool.tend/language@1. A name without a version lists extensions of every version.
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct ProvidersExtensionsParamsInterface(::std::string::String);
+impl ::std::ops::Deref for ProvidersExtensionsParamsInterface {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<ProvidersExtensionsParamsInterface> for ::std::string::String {
+    fn from(value: ProvidersExtensionsParamsInterface) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for ProvidersExtensionsParamsInterface {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for ProvidersExtensionsParamsInterface {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for ProvidersExtensionsParamsInterface {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for ProvidersExtensionsParamsInterface {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///`ProvidersExtensionsResult`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ProvidersExtensionsResult {
+    ///The extensions (kind = extension) on in the current field whose extends names the interface, by id. Only the provider of the interface may ask; -32000 otherwise.
+    pub extensions: ::std::vec::Vec<ProvidersExtensionsResultExtensionsItem>,
+}
+///`ProvidersExtensionsResultExtensionsItem`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct ProvidersExtensionsResultExtensionsItem {
+    ///The folder its files are in. Given to the provider's sidecar only; a view never gets an OS path.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub dir: ::std::option::Option<::std::string::String>,
+    pub id: ::std::string::String,
+    ///The extension's manifest (its id, kind, extends, version and the rest). Data of its own belongs in files in its folder, read through dir.
+    pub manifest: Json,
+    pub version: ::std::string::String,
 }
 ///`SecretsGetResult`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
@@ -3934,6 +4500,69 @@ impl<'de> ::serde::Deserialize<'de> for SwitchersSetItemsParamsSwitcherId {
             })
     }
 }
+///`TerminalCommand`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct TerminalCommand {
+    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+    pub args: ::std::vec::Vec<::std::string::String>,
+    pub program: TerminalCommandProgram,
+}
+///`TerminalCommandProgram`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct TerminalCommandProgram(::std::string::String);
+impl ::std::ops::Deref for TerminalCommandProgram {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<TerminalCommandProgram> for ::std::string::String {
+    fn from(value: TerminalCommandProgram) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for TerminalCommandProgram {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for TerminalCommandProgram {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for TerminalCommandProgram {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for TerminalCommandProgram {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
 ///`TerminalDataParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct TerminalDataParams {
@@ -4013,9 +4642,16 @@ impl<'de> ::serde::Deserialize<'de> for TerminalIdParamsTerminalId {
 ///`TerminalOpenParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct TerminalOpenParams {
+    ///A program to run in the terminal in place of a shell; the terminal ends with it and terminal.exit carries its exit code. Allowed as process.spawn allows it: a program on the search path must be named in the sprout's process permission, a path is only a program in the sprout's own storage (process = ["storage"]).
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub command: ::std::option::Option<TerminalCommand>,
     pub cwd: Uri,
+    ///Variables added to the terminal's environment. Names that start with CROFT_ (any case) are refused with -32602.
+    #[serde(default, skip_serializing_if = "::std::collections::HashMap::is_empty")]
+    pub env: ::std::collections::HashMap<::std::string::String, ::std::string::String>,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub name: ::std::option::Option<::std::string::String>,
+    ///The shell to start. Ignored when command is given.
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub shell: ::std::option::Option<::std::string::String>,
 }
@@ -5082,7 +5718,21 @@ pub const METHODS: &[MethodInfo] = &[
         result: Some("Null"),
     },
     MethodInfo {
+        name: "companions.dock",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("CompanionsViewParams"),
+        result: Some("Null"),
+    },
+    MethodInfo {
         name: "companions.hide",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("CompanionsViewParams"),
+        result: Some("Null"),
+    },
+    MethodInfo {
+        name: "companions.openWorkbench",
         kind: MethodKind::Request,
         direction: Direction::SproutToHost,
         params: Some("CompanionsViewParams"),
@@ -5131,11 +5781,32 @@ pub const METHODS: &[MethodInfo] = &[
         result: None,
     },
     MethodInfo {
+        name: "fields.changed",
+        kind: MethodKind::Notification,
+        direction: Direction::HostToSprout,
+        params: Some("FieldsChangedParams"),
+        result: None,
+    },
+    MethodInfo {
+        name: "fields.current",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: None,
+        result: Some("FieldsCurrentResult"),
+    },
+    MethodInfo {
         name: "fs.changed",
         kind: MethodKind::Notification,
         direction: Direction::HostToSprout,
         params: Some("FsChangedParams"),
         result: None,
+    },
+    MethodInfo {
+        name: "fs.copyTo",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("FsCopyToParams"),
+        result: Some("Null"),
     },
     MethodInfo {
         name: "fs.delete",
@@ -5411,6 +6082,13 @@ pub const METHODS: &[MethodInfo] = &[
         result: Some("Null"),
     },
     MethodInfo {
+        name: "projects.close",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("ProjectsCloseParams"),
+        result: Some("ProjectsCloseResult"),
+    },
+    MethodInfo {
         name: "projects.list",
         kind: MethodKind::Request,
         direction: Direction::SproutToHost,
@@ -5446,6 +6124,13 @@ pub const METHODS: &[MethodInfo] = &[
         result: Some("Null"),
     },
     MethodInfo {
+        name: "projects.worktrees",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("ProjectsWorktreesParams"),
+        result: Some("ProjectsWorktreesResult"),
+    },
+    MethodInfo {
         name: "providers.available",
         kind: MethodKind::Request,
         direction: Direction::SproutToHost,
@@ -5458,6 +6143,13 @@ pub const METHODS: &[MethodInfo] = &[
         direction: Direction::SproutToHost,
         params: Some("ProvidersCallParams"),
         result: Some("Json"),
+    },
+    MethodInfo {
+        name: "providers.extensions",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("ProvidersExtensionsParams"),
+        result: Some("ProvidersExtensionsResult"),
     },
     MethodInfo {
         name: "secrets.delete",

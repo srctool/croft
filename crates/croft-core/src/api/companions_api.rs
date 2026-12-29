@@ -7,7 +7,7 @@
 
 use serde_json::Value;
 
-use super::{Api, CallError, Notice, Origin, missing, text};
+use super::{Api, CallError, Focus, Notice, Origin, missing, text};
 use crate::companions::{self, CompanionState};
 use crate::projects::StateStore;
 use crate::sprouts::Sprouts;
@@ -48,16 +48,26 @@ impl Api {
         };
         let mut saved = store.load(origin.field, &project.id).map_err(keep)?;
         let state: &mut CompanionState = &mut saved.companion;
-        if method == "companions.show" {
-            companions::show(state, &key, origin.sprout);
-        } else {
-            companions::hide(state, &key);
+        // Where the shell moves the focus: back to the sprout before (docking), or to the caller.
+        let mut focus = Focus::None;
+        match method {
+            "companions.show" => companions::show(state, &key, origin.sprout),
+            "companions.dock" => {
+                companions::dock(state, &key);
+                focus = Focus::Previous;
+            }
+            "companions.openWorkbench" => {
+                companions::hide(state, &key);
+                focus = Focus::Sprout(origin.sprout.to_owned());
+            }
+            _ => companions::hide(state, &key),
         }
         store
             .save(origin.field, &project.id, &saved)
             .map_err(keep)?;
         self.notify(Notice::CompanionsChanged {
             field: origin.field.to_owned(),
+            focus,
         });
         Ok(Value::Null)
     }

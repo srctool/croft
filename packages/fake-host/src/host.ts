@@ -64,6 +64,8 @@ export interface FakeHostOptions {
   theme?: Record<string, string>;
   /** The OS folder `fs.localPath` answers inside; a virtual `/croft-fake/<project>` by default. */
   localRoot?: string;
+  /** The kind of field the sprout is in (`fields.current`); a project field by default. */
+  fieldMode?: "project" | "general";
   /** The paths `storage.path` and `storage.cachePath` return (OS paths, for sidecars). */
   storagePath?: string;
   cachePath?: string;
@@ -536,7 +538,15 @@ export class FakeHost {
       },
       // The fake host has one project and nobody to ask: its own folder is the only one it opens,
       // as the real host does for a project the window already has; any other folder is a "no".
+      // In a general field a sprout's folders are hidden projects, and the fake host has one.
+      "projects.close": () => {
+        if (this.#options.fieldMode !== "general") throw unavailable("projects.close");
+        return {};
+      },
       "projects.open": (_context, params) => {
+        if (this.#options.fieldMode === "general") {
+          return { project: { ...this.project, kinds: [...this.#kinds] } };
+        }
         const uri = str(params, "uri");
         const folder = fileUriPath(uri);
         if (folder === null) {
@@ -556,6 +566,16 @@ export class FakeHost {
           });
         }
         return { project: { ...this.project, kinds: [...this.#kinds] } };
+      },
+      // The fake host's project is not a repository: it has no worktrees to list.
+      "projects.worktrees": (_context, params) => {
+        const id = params.projectId;
+        if (id !== undefined && id !== this.project.id) {
+          throw new RpcError(ErrorCode.NotFound, "That project isn't open here.", {
+            code: "croft-fake-host-projects-notFound",
+          });
+        }
+        return { worktrees: [] };
       },
       "projects.addKind": (_context, params) => {
         if (str(params, "projectId") !== this.project.id) {
@@ -631,6 +651,14 @@ export class FakeHost {
         this.fs.delete(key);
         this.#changed("removed", key);
         return null;
+      },
+      // The fake host has one project: there is no other project to copy into.
+      "fs.copyTo": (_context, params) => {
+        str(params, "uri");
+        str(params, "to");
+        throw new RpcError(ErrorCode.PermissionDenied, "Permission denied", {
+          code: "croft-fs-call-denied",
+        });
       },
       "fs.rename": (_context, params) => {
         const from = this.#key(str(params, "from"));
@@ -775,6 +803,12 @@ export class FakeHost {
         return { path: this.#options.cachePath ?? `/fake-host/cache/${this.manifest.id}` };
       },
       "storage.usage": () => ({ dataBytes: 0, cacheBytes: 0 }),
+
+      "fields.current": () => ({
+        id: "fake-field",
+        name: "Fake field",
+        mode: this.#options.fieldMode ?? "project",
+      }),
 
       "tools.ensure": () => {
         throw unavailable("tool cache");
@@ -1006,6 +1040,12 @@ export class FakeHost {
         );
       },
       "providers.available": () => ({ available: false }),
+      // The fake host has no sprouts that provide an interface, so none may ask for extensions.
+      "providers.extensions": () => {
+        throw new RpcError(ErrorCode.PermissionDenied, "Permission denied", {
+          code: "croft-providers-extensions-notProvider",
+        });
+      },
 
       "switchers.setItems": (_context, params) => {
         const id = str(params, "switcherId");
@@ -1028,6 +1068,15 @@ export class FakeHost {
         return null;
       },
       "companions.hide": (_context, params) => {
+        this.companions.delete(this.#declaredCompanion(params));
+        return null;
+      },
+
+      "companions.dock": (_context, params) => {
+        this.companions.add(this.#declaredCompanion(params));
+        return null;
+      },
+      "companions.openWorkbench": (_context, params) => {
         this.companions.delete(this.#declaredCompanion(params));
         return null;
       },

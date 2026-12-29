@@ -100,6 +100,23 @@ fn number(params: &Value, key: &str) -> Result<Option<u64>, CallError> {
     }
 }
 
+impl Api {
+    /// Whether the sprout may read the project's files: the permission `projects.worktrees` rests
+    /// on, since it tells a sprout things about the project's repository that `fs` could read.
+    pub(super) fn require_fs_read(
+        &self,
+        origin: &Origin<'_>,
+        permissions: &[Value],
+    ) -> Result<(), CallError> {
+        Files {
+            api: self,
+            origin,
+            permissions,
+        }
+        .declared(Access::Read)
+    }
+}
+
 /// What one call works with.
 struct Files<'a> {
     api: &'a Api,
@@ -178,7 +195,11 @@ impl Files<'_> {
     /// The real path, following links, which must still be inside the project. What doesn't
     /// exist yet is checked from its nearest existing folder.
     fn resolve(&self, relative: &Path) -> Result<PathBuf, CallError> {
-        let root = self.root()?;
+        Self::resolve_in(&self.root()?, relative)
+    }
+
+    /// [`Self::resolve`] in the project whose canonical root is `root`.
+    fn resolve_in(root: &Path, relative: &Path) -> Result<PathBuf, CallError> {
         let wanted = root.join(relative);
         let mut existing = wanted.as_path();
         // `symlink_metadata`, so a link that points nowhere counts as there and is followed.
@@ -189,7 +210,7 @@ impl Files<'_> {
         }
         let leads_out = || denied(DENIED, "That address leads outside this project.");
         let real = fs::canonicalize(existing).map_err(|_| leads_out())?;
-        if !real.starts_with(&root) {
+        if !real.starts_with(root) {
             return Err(leads_out());
         }
         let rest = wanted
@@ -379,6 +400,77 @@ impl Files<'_> {
         {
             let _ = crate::assets::followed_rename(&root, &before, &after);
         }
+        Ok(Value::Null)
+    }
+
+    /// `fs.copyTo`: a file of this project into another project of the field. The sprout gets no
+    /// write access there: the user confirms this one destination, every time.
+    fn copy_to(&self, params: &Value) -> Result<Value, CallError> {
+        self.declared(Access::Read)?;
+        let (_, from) = self.address(params, "uri")?;
+        let source = self.resolve(&from)?;
+        let meta = fs::metadata(&source).map_err(|e| io_error(&e))?;
+        if !meta.is_file() {
+            return Err(invalid(
+                "croft-fs-copyTo-invalid",
+                "Only a file can be copied.",
+            ));
+        }
+        if meta.len() > FILE_LIMIT {
+            return Err(invalid(
+                "croft-fs-call-tooLarge",
+                "The file is too large to copy at once.",
+            ));
+        }
+        let to: Address = params
+            .get("to")
+            .and_then(Value::as_str)
+            .ok_or_else(|| invalid("croft-fs-call-invalid", "`to` is missing."))?
+            .parse()
+            .map_err(|_| denied(DENIED, "That address isn't a project of this field."))?;
+        // Only a project this field has open: never an arbitrary folder.
+        let target = self
+            .origin
+            .open
+            .iter()
+            .find(|p| p.id == to.project() && to.is_local() && to.query().is_none())
+            .ok_or_else(|| denied(DENIED, "That address isn't a project of this field."))?;
+        let mut relative = PathBuf::new();
+        for part in Path::new(to.path()).components() {
+            match part {
+                Component::Normal(name) => relative.push(name),
+                _ => return Err(denied(DENIED, "That address is outside its project.")),
+            }
+        }
+        let root = fs::canonicalize(&target.root).map_err(|e| io_error(&e))?;
+        let path = Self::resolve_in(&root, &relative)?;
+        if relative.as_os_str().is_empty()
+            || guarded(&relative)
+            || path.strip_prefix(&root).is_ok_and(guarded)
+        {
+            return Err(denied(DENIED, "A sprout can't change that."));
+        }
+        if fs::symlink_metadata(&path).is_ok() {
+            return Err(fail(
+                -32003,
+                "croft-fs-call-exists",
+                "Something is already there.",
+            ));
+        }
+        if !path.parent().is_some_and(Path::is_dir) {
+            return Err(missing(
+                "croft-fs-call-notFound",
+                "The folder doesn't exist.",
+            ));
+        }
+        // The user sees the destination (the real path) and answers; "always" never covers it.
+        self.api.allow(
+            self.origin,
+            self.permissions,
+            &Request::FsCopy(path.clone()),
+        )?;
+        let bytes = fs::read(&source).map_err(|e| io_error(&e))?;
+        crate::atomic::write(&path, &bytes).map_err(|e| io_error(&e))?;
         Ok(Value::Null)
     }
 
@@ -703,6 +795,7 @@ impl Api {
             "fs.stat" => files.stat(params),
             "fs.delete" => files.delete(params),
             "fs.rename" => files.rename(params),
+            "fs.copyTo" => files.copy_to(params),
             "fs.watch" => files.watch(params),
             "fs.unwatch" => files.unwatch(params),
             "fs.streamUrl" => files.stream_url(params),

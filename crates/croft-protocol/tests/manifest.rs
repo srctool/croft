@@ -274,6 +274,76 @@ fn fr60_process_storage_and_settings_buttons_accept_and_reject_each_rule() {
             "[[contributes.settings]]\nkind = \"toggle\"\nid = \"b\"\npart = \"main\"",
             "",
         ),
+        (
+            "a number with a range",
+            "[[contributes.settings]]\npart = \"main\"\nlabel = \"L\"\nkey = \"k\"\nkind = \"number\"\ndefault = 12\nmin = 8\nmax = 40\nstep = 1",
+            "",
+        ),
+        (
+            "a number whose default is text",
+            "[[contributes.settings]]\npart = \"main\"\nlabel = \"L\"\nkey = \"k\"\nkind = \"number\"\ndefault = \"x\"",
+            "contributes.settings[0].default",
+        ),
+        (
+            "a number whose default is out of range",
+            "[[contributes.settings]]\npart = \"main\"\nlabel = \"L\"\nkey = \"k\"\nkind = \"number\"\ndefault = 3\nmin = 8",
+            "contributes.settings[0].default",
+        ),
+        (
+            "a number whose min is above its max",
+            "[[contributes.settings]]\npart = \"main\"\nlabel = \"L\"\nkey = \"k\"\nkind = \"number\"\ndefault = 5\nmin = 9\nmax = 8",
+            "contributes.settings[0].min",
+        ),
+        (
+            "a text",
+            "[[contributes.settings]]\npart = \"main\"\nlabel = \"L\"\nkey = \"k\"\nkind = \"text\"\ndefault = \"a\"",
+            "",
+        ),
+        (
+            "a text whose default is a number",
+            "[[contributes.settings]]\npart = \"main\"\nlabel = \"L\"\nkey = \"k\"\nkind = \"text\"\ndefault = 1",
+            "contributes.settings[0].default",
+        ),
+        (
+            "a path for a folder",
+            "[[contributes.settings]]\npart = \"main\"\nlabel = \"L\"\nkey = \"k\"\nkind = \"path\"\ndefault = \"\"\nmode = \"folder\"",
+            "",
+        ),
+        (
+            "a path with an unknown mode",
+            "[[contributes.settings]]\npart = \"main\"\nlabel = \"L\"\nkey = \"k\"\nkind = \"path\"\ndefault = \"\"\nmode = \"both\"",
+            "contributes.settings[0].mode",
+        ),
+        (
+            "a switch",
+            "[[contributes.settings]]\npart = \"main\"\nlabel = \"L\"\nkey = \"k\"\nkind = \"switch\"\ndefault = true",
+            "",
+        ),
+        (
+            "a switch whose default is text",
+            "[[contributes.settings]]\npart = \"main\"\nlabel = \"L\"\nkey = \"k\"\nkind = \"switch\"\ndefault = \"yes\"",
+            "contributes.settings[0].default",
+        ),
+        (
+            "a switch without a default",
+            "[[contributes.settings]]\npart = \"main\"\nlabel = \"L\"\nkey = \"k\"\nkind = \"switch\"",
+            "contributes.settings[0]",
+        ),
+        (
+            "a choice",
+            "[[contributes.settings]]\npart = \"main\"\nlabel = \"L\"\nkey = \"k\"\nkind = \"choice\"\ndefault = \"a\"\noptions = [{ value = \"a\", label = \"A\" }]",
+            "",
+        ),
+        (
+            "a choice whose default isn't an option",
+            "[[contributes.settings]]\npart = \"main\"\nlabel = \"L\"\nkey = \"k\"\nkind = \"choice\"\ndefault = \"z\"\noptions = [{ value = \"a\", label = \"A\" }]",
+            "contributes.settings[0].default",
+        ),
+        (
+            "a choice without options",
+            "[[contributes.settings]]\npart = \"main\"\nlabel = \"L\"\nkey = \"k\"\nkind = \"choice\"\ndefault = \"a\"",
+            "contributes.settings[0]",
+        ),
     ];
     for (what, extra, error_at) in rows {
         // `permissions` belongs on the part; tables go after it.
@@ -410,5 +480,23 @@ fn fr32_sidecar_start_actions_and_status_items_accept_and_reject_each_rule() {
                 show(&report)
             );
         }
+    }
+}
+
+#[test]
+fn fr40_icon_art_warns_when_the_range_allows_an_older_api() {
+    for range in ["^0.6", "^0.7", "^0.8"] {
+        let text = format!(
+            "id = \"acme.art\"\nname = \"Art\"\nversion = \"0.1.0\"\napi = \"{range}\"\nlicense = \"MIT\"\nicon_art = \"icon-art.svg\"\n"
+        );
+        let (report, _) = validate_toml(&text);
+        assert!(report.is_valid(), "{range}:\n{}", show(&report));
+        assert!(
+            report
+                .warnings()
+                .any(|d| d.path == "api" && d.message.contains("icon_art needs api = \"^0.9\"")),
+            "{range}:\n{}",
+            show(&report)
+        );
     }
 }

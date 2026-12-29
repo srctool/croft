@@ -9,7 +9,7 @@ use std::fs;
 use std::path::Path;
 
 use croft_core::dock::{Dock, DockPrefs};
-use croft_core::fields::{FieldSpec, Fields};
+use croft_core::fields::{FieldPatch, FieldSpec, Fields};
 use croft_core::paths::Paths;
 use croft_core::sprouts::Sprouts;
 
@@ -184,4 +184,58 @@ fn fr3_the_icon_is_the_sprouts_own_svg_and_never_from_outside_it() {
             ("Raster".to_owned(), None),
         ]
     );
+}
+
+#[test]
+fn fr3_the_art_is_read_with_the_same_checks_as_the_icon() {
+    let world = World::new();
+    fs::write(world.sources.path().join("secret.svg"), "<svg>secret</svg>").unwrap();
+    let big = "x".repeat(64 * 1024 + 1);
+    let art = "icon_art = \"art.svg\"\n";
+    world.sprout("Big", art, &[("art.svg", &big)]);
+    world.sprout("Escape", "icon_art = \"../secret.svg\"\n", &[]);
+    world.sprout("Good", art, &[("art.svg", "<svg/>")]);
+    world.sprout("Raster", "icon_art = \"art.png\"\n", &[("art.png", "png")]);
+
+    let found: Vec<(String, Option<String>)> = world
+        .dock()
+        .items(&world.field)
+        .unwrap()
+        .into_iter()
+        .map(|item| (item.name, item.icon_art))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("Big".to_owned(), None),
+            ("Escape".to_owned(), None),
+            ("Good".to_owned(), Some("<svg/>".to_owned())),
+            ("Raster".to_owned(), None),
+        ]
+    );
+}
+
+#[test]
+fn fr3_a_sprout_is_offered_only_in_a_field_mode_it_lists() {
+    let world = World::new();
+    world.sprout("Plain", "", &[]);
+    world.sprout(
+        "Both",
+        "\n[field]\nmodes = [\"project\", \"general\"]\n",
+        &[],
+    );
+    world.sprout("OnlyGeneral", "\n[field]\nmodes = [\"general\"]\n", &[]);
+    // A field is a project field unless its mode says otherwise, and a sprout with no `[field]`
+    // table is project-only.
+    assert_eq!(world.names(&world.field), ["Both", "Plain"]);
+    Fields::new(world.paths.clone())
+        .edit(
+            &world.field,
+            FieldPatch {
+                mode: Some("general".into()),
+                ..FieldPatch::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(world.names(&world.field), ["Both", "OnlyGeneral"]);
 }

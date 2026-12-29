@@ -14,11 +14,13 @@ import type { Calls } from "../calls.ts";
 import { type Companion, type CompanionChange, WIDTH } from "../companions.ts";
 import type { BridgedMessage, FrameTarget } from "../frames/bridge.ts";
 import { FrameHost } from "../frames/host.ts";
+import { sproutTile, tileStyles } from "../icons/tile.ts";
 import type { CompanionSurface, Controller, Saved } from "../lifecycle/controller.ts";
+import { defaultLook, type IconLook } from "../look.ts";
 import { Hearers } from "./hearers.ts";
 
 /** The plugin API the shell speaks (`croft-protocol`). */
-const API_VERSION = "0.8.1";
+const API_VERSION = "0.10.0";
 const START_TIMEOUT_MS = 5000;
 const METHOD_NOT_FOUND = -32601;
 const SAVE_TIMEOUT_MS = 3000;
@@ -48,6 +50,7 @@ export class CroftCompanionArea extends LitElement implements CompanionSurface {
     :host {
       position: relative;
       display: flex;
+      flex-direction: column;
       min-width: 0;
       width: var(--croft-companion-width, 360px);
       border-radius: var(--croft-panel-radius, 10px);
@@ -91,13 +94,14 @@ export class CroftCompanionArea extends LitElement implements CompanionSurface {
     :host([data-collapsed]) .strip {
       display: flex;
     }
+    /* The controls have a row of their own, so they never cover a view's title (#340). */
     .bar {
-      position: absolute;
-      top: 4px;
-      right: 4px;
+      flex: none;
       z-index: 1;
       display: flex;
+      justify-content: flex-end;
       gap: 2px;
+      padding: 4px 4px 0;
     }
     :host([data-collapsed]) .bar {
       display: none;
@@ -438,7 +442,9 @@ export class CroftCompanionArea extends LitElement implements CompanionSurface {
 /** One icon per companion at the right edge; tapping opens or closes it. */
 @customElement("croft-companion-rail")
 export class CroftCompanionRail extends LitElement {
-  static override styles = css`
+  static override styles = [
+    tileStyles,
+    css`
     :host {
       display: flex;
       flex-direction: column;
@@ -455,6 +461,9 @@ export class CroftCompanionRail extends LitElement {
     button {
       width: 32px;
       height: 32px;
+      padding: 0;
+      display: grid;
+      place-items: center;
       font: inherit;
       color: var(--camo-color-on-surface-variant);
       background: transparent;
@@ -469,10 +478,15 @@ export class CroftCompanionRail extends LitElement {
       color: var(--camo-color-on-primary-container);
       background: var(--camo-color-primary-container);
     }
-  `;
+    .tile {
+      --croft-tile-size: 26px;
+    }
+  `,
+  ];
 
   @property({ attribute: false }) rail: readonly Companion[] = [];
   @property({ attribute: false }) shown: string | null = null;
+  @property({ attribute: false }) look: IconLook = defaultLook;
 
   protected override updated(): void {
     this.hidden = this.rail.length === 0;
@@ -495,7 +509,10 @@ export class CroftCompanionRail extends LitElement {
               }),
             )}
         >
-          ${companion.title.slice(0, 1).toUpperCase()}
+          ${sproutTile(
+            { name: companion.sprout_name, icon: companion.icon, iconArt: companion.icon_art },
+            this.look,
+          )}
         </button>`,
     )}`;
   }

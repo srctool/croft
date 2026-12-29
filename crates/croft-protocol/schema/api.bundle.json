@@ -1,6 +1,37 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "definitions": {
+    "AgentCommandPayload": {
+      "description": "The payload of the topic `<farmhand id>.agent.command` (srctool.farmhand.agent.command), published by Farmhand, not by the host, for a sprout that wants to mirror an agent's own shell commands read only (Tend's agent tab). A sprout subscribes to it with events.subscribe and declares nothing to publish. Farmhand may extend the payload; a subscriber ignores fields it doesn't know.",
+      "properties": {
+        "agent": {
+          "description": "The agent that ran the command.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "chat": {
+          "$ref": "#/definitions/McpChat",
+          "description": "The chat it ran in, when known."
+        },
+        "command": {
+          "description": "The command line as the agent ran it.",
+          "type": "string"
+        },
+        "cwd": {
+          "description": "A croft:// address of the folder it ran in, when it is in a project.",
+          "type": "string"
+        },
+        "output": {
+          "description": "The output so far, as text; absent until there is some.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent",
+        "command"
+      ],
+      "type": "object"
+    },
     "Bytes": {
       "description": "Binary data sent as text.",
       "properties": {
@@ -286,6 +317,43 @@
       "minLength": 1,
       "type": "string"
     },
+    "FieldMode": {
+      "enum": [
+        "project",
+        "general"
+      ]
+    },
+    "FieldsChangedParams": {
+      "properties": {
+        "mode": {
+          "$ref": "#/definitions/FieldMode"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "type": "object"
+    },
+    "FieldsCurrentResult": {
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "mode": {
+          "$ref": "#/definitions/FieldMode"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "mode"
+      ],
+      "type": "object"
+    },
     "FsChangedParams": {
       "properties": {
         "kind": {
@@ -315,6 +383,25 @@
         "root",
         "paths",
         "kind"
+      ],
+      "type": "object"
+    },
+    "FsCopyToParams": {
+      "additionalProperties": false,
+      "description": "Copies a file of the calling project into another project the field has open. It needs fs.read, gives the sprout no write access there, and Croft asks the user every time, naming the destination (Allow once or Don't allow: no \"always\"). -32003 when something is already at the destination; -32000 for a project the field doesn't have open, a path that leaves it, .git or .croft.",
+      "properties": {
+        "to": {
+          "$ref": "#/definitions/Uri",
+          "description": "Where the copy goes: a croft:// address in another open project. The folder must exist."
+        },
+        "uri": {
+          "$ref": "#/definitions/Uri",
+          "description": "The file to copy, in the calling project."
+        }
+      },
+      "required": [
+        "uri",
+        "to"
       ],
       "type": "object"
     },
@@ -851,6 +938,10 @@
     },
     "McpCallParams": {
       "properties": {
+        "caller": {
+          "$ref": "#/definitions/McpCaller",
+          "description": "Who is calling. Always sent by a host that has it; absent from an older host."
+        },
         "input": {
           "$ref": "#/definitions/Json"
         },
@@ -876,6 +967,38 @@
       },
       "required": [
         "output"
+      ],
+      "type": "object"
+    },
+    "McpCaller": {
+      "properties": {
+        "agent": {
+          "description": "The agent's name, as its MCP client gave it.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "chat": {
+          "$ref": "#/definitions/McpChat",
+          "description": "The chat the call comes from, only when the agent's client said it (in the tools/call request's _meta[\"croft/chat\"] as { id, title? }). Never guessed."
+        }
+      },
+      "required": [
+        "agent"
+      ],
+      "type": "object"
+    },
+    "McpChat": {
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
       ],
       "type": "object"
     },
@@ -1173,6 +1296,24 @@
       ],
       "type": "object"
     },
+    "ProjectsCloseParams": {
+      "additionalProperties": false,
+      "properties": {
+        "projectId": {
+          "description": "A project the calling sprout opened in a general field.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "projectId"
+      ],
+      "type": "object"
+    },
+    "ProjectsCloseResult": {
+      "additionalProperties": false,
+      "type": "object"
+    },
     "ProjectsListResult": {
       "properties": {
         "projects": {
@@ -1191,14 +1332,11 @@
       "additionalProperties": false,
       "properties": {
         "uri": {
-          "description": "A file:// address of a folder on this device. Opening a folder grants access to a place the sprout was not given, so the user is asked once per folder (Allow once, Allow for this session, Always allow). A folder that already is a project of the field needs no question.",
+          "description": "A file:// address of a folder on this device. Opening a folder grants access to a place the sprout was not given, so the user is asked once per folder (Allow once, Allow for this session, Always allow). A folder that already is a project of the field needs no question. Required in a project field. In a general field the folder becomes a hidden project of the calling sprout (shown nowhere, seen by no other sprout), and without a uri Croft shows the system folder picker: the user choosing the folder is the consent.",
           "minLength": 1,
           "type": "string"
         }
       },
-      "required": [
-        "uri"
-      ],
       "type": "object"
     },
     "ProjectsOpenResult": {
@@ -1257,6 +1395,57 @@
       },
       "required": [
         "selection"
+      ],
+      "type": "object"
+    },
+    "ProjectsWorktree": {
+      "properties": {
+        "branch": {
+          "description": "The branch it has checked out; absent when the head is detached.",
+          "type": "string"
+        },
+        "current": {
+          "description": "True for the worktree the project is.",
+          "type": "boolean"
+        },
+        "head": {
+          "description": "The commit at its head; absent on a branch with no commit yet.",
+          "type": "string"
+        },
+        "uri": {
+          "description": "A file:// address of the worktree's folder on this device, the form projects.open takes.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "uri",
+        "current"
+      ],
+      "type": "object"
+    },
+    "ProjectsWorktreesParams": {
+      "additionalProperties": false,
+      "properties": {
+        "projectId": {
+          "$ref": "#/definitions/ProjectId",
+          "description": "The project to ask about; the active project when left out."
+        }
+      },
+      "type": "object"
+    },
+    "ProjectsWorktreesResult": {
+      "properties": {
+        "worktrees": {
+          "description": "The worktrees of the repository the project is in, the main one first. Empty when the project isn't in a git repository. Read by the host: a sprout gets folders, branches and commits, never the repository's own directory. Needs the same permission as reading the project's files (fs read).",
+          "items": {
+            "$ref": "#/definitions/ProjectsWorktree"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "worktrees"
       ],
       "type": "object"
     },
@@ -1405,6 +1594,56 @@
       "required": [
         "interface",
         "method"
+      ],
+      "type": "object"
+    },
+    "ProvidersExtensionsParams": {
+      "additionalProperties": false,
+      "properties": {
+        "interface": {
+          "description": "An interface the calling sprout provides, for example srctool.tend/language@1. A name without a version lists extensions of every version.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "interface"
+      ],
+      "type": "object"
+    },
+    "ProvidersExtensionsResult": {
+      "properties": {
+        "extensions": {
+          "description": "The extensions (kind = extension) on in the current field whose extends names the interface, by id. Only the provider of the interface may ask; -32000 otherwise.",
+          "items": {
+            "properties": {
+              "dir": {
+                "description": "The folder its files are in. Given to the provider's sidecar only; a view never gets an OS path.",
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "manifest": {
+                "$ref": "#/definitions/Json",
+                "description": "The extension's manifest (its id, kind, extends, version and the rest). Data of its own belongs in files in its folder, read through dir."
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "manifest"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "extensions"
       ],
       "type": "object"
     },
@@ -1708,6 +1947,25 @@
       ],
       "type": "object"
     },
+    "TerminalCommand": {
+      "additionalProperties": false,
+      "properties": {
+        "args": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "program": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "program"
+      ],
+      "type": "object"
+    },
     "TerminalDataParams": {
       "properties": {
         "data": {
@@ -1751,13 +2009,25 @@
     },
     "TerminalOpenParams": {
       "properties": {
+        "command": {
+          "$ref": "#/definitions/TerminalCommand",
+          "description": "A program to run in the terminal in place of a shell; the terminal ends with it and terminal.exit carries its exit code. Allowed as process.spawn allows it: a program on the search path must be named in the sprout's process permission, a path is only a program in the sprout's own storage (process = [\"storage\"])."
+        },
         "cwd": {
           "$ref": "#/definitions/Uri"
+        },
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Variables added to the terminal's environment. Names that start with CROFT_ (any case) are refused with -32602.",
+          "type": "object"
         },
         "name": {
           "type": "string"
         },
         "shell": {
+          "description": "The shell to start. Ignored when command is given.",
           "type": "string"
         }
       },
@@ -2291,7 +2561,19 @@
       "params": "CommandsRegisterParams",
       "result": "Null"
     },
+    "companions.dock": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "CompanionsViewParams",
+      "result": "Null"
+    },
     "companions.hide": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "CompanionsViewParams",
+      "result": "Null"
+    },
+    "companions.openWorkbench": {
       "direction": "sprout-to-host",
       "kind": "request",
       "params": "CompanionsViewParams",
@@ -2330,10 +2612,26 @@
       "direction": "host-to-sprout",
       "kind": "notification"
     },
+    "fields.changed": {
+      "direction": "host-to-sprout",
+      "kind": "notification",
+      "params": "FieldsChangedParams"
+    },
+    "fields.current": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "result": "FieldsCurrentResult"
+    },
     "fs.changed": {
       "direction": "host-to-sprout",
       "kind": "notification",
       "params": "FsChangedParams"
+    },
+    "fs.copyTo": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "FsCopyToParams",
+      "result": "Null"
     },
     "fs.delete": {
       "direction": "sprout-to-host",
@@ -2555,6 +2853,12 @@
       "params": "ProjectsAddKindParams",
       "result": "Null"
     },
+    "projects.close": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "ProjectsCloseParams",
+      "result": "ProjectsCloseResult"
+    },
     "projects.list": {
       "direction": "sprout-to-host",
       "kind": "request",
@@ -2583,6 +2887,12 @@
       "params": "ProjectsSetSelectionParams",
       "result": "Null"
     },
+    "projects.worktrees": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "ProjectsWorktreesParams",
+      "result": "ProjectsWorktreesResult"
+    },
     "providers.available": {
       "direction": "sprout-to-host",
       "kind": "request",
@@ -2594,6 +2904,12 @@
       "kind": "request",
       "params": "ProvidersCallParams",
       "result": "Json"
+    },
+    "providers.extensions": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "ProvidersExtensionsParams",
+      "result": "ProvidersExtensionsResult"
     },
     "secrets.delete": {
       "direction": "sprout-to-host",

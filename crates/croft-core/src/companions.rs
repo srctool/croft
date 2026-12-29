@@ -27,6 +27,9 @@ pub struct Companion {
     pub title: String,
     /// The view's HTML file inside the sprout.
     pub entry: String,
+    /// The sprout's icon (SVG source) and color tile art, for the rail; `None` draws its initial.
+    pub icon: Option<String>,
+    pub icon_art: Option<String>,
 }
 
 impl Companion {
@@ -72,6 +75,9 @@ pub struct CompanionState {
     pub dismissed: BTreeSet<String>,
     /// Open beside every sprout.
     pub keep_open: bool,
+    /// Docked by its own sprout (`companions.dock`): shows beside whichever sprout is focused,
+    /// until the sprout, or the user, closes it.
+    pub follow: bool,
     pub mode: Mode,
     pub width: Option<u32>,
     /// The last one used, for the toggle key.
@@ -118,6 +124,12 @@ pub fn list(sprouts: &Sprouts, field: &str) -> Result<Vec<Companion>, SproutsErr
                     .and_then(|v| text(v, "entry"))
             });
             let Some(entry) = entry else { continue };
+            let manifest = sprouts.manifest(&sprout).ok();
+            let svg = |key: &str| {
+                manifest
+                    .as_ref()
+                    .and_then(|m| crate::dock::svg_of(&sprout, m, key))
+            };
             out.push(Companion {
                 sprout: sprout.id.clone(),
                 sprout_name: sprout.name.clone(),
@@ -125,6 +137,8 @@ pub fn list(sprouts: &Sprouts, field: &str) -> Result<Vec<Companion>, SproutsErr
                 id: id.to_owned(),
                 title: text(item, "title").unwrap_or(&sprout.name).to_owned(),
                 entry: entry.to_owned(),
+                icon: svg("icon"),
+                icon_art: svg("icon_art"),
             });
         }
     }
@@ -241,6 +255,7 @@ pub fn shown<'a>(
     if let Some(key) = &state.open
         && let Some(companion) = companions.iter().find(|c| c.key() == *key)
         && (state.keep_open
+            || state.follow
             || focused.is_some_and(|f| {
                 state.opened_on.as_deref() == Some(f) || beside(integrations, &companion.sprout, f)
             })
@@ -267,10 +282,12 @@ pub fn toggle(
     if showing.as_deref() == Some(key) {
         state.open = None;
         state.opened_on = None;
+        state.follow = false;
         state.dismissed.insert(key.to_owned());
     } else if companions.iter().any(|c| c.key() == key) {
         state.open = Some(key.to_owned());
         state.opened_on = focused.map(str::to_owned);
+        state.follow = false;
         state.dismissed.remove(key);
         state.last = Some(key.to_owned());
         // Opening it again from the strip also expands it.
@@ -283,6 +300,7 @@ pub fn toggle(
 pub fn show(state: &mut CompanionState, key: &str, beside_sprout: &str) {
     state.open = Some(key.to_owned());
     state.opened_on = Some(beside_sprout.to_owned());
+    state.follow = false;
     state.dismissed.remove(key);
     state.last = Some(key.to_owned());
     state.mode = Mode::Docked;
@@ -294,8 +312,20 @@ pub fn hide(state: &mut CompanionState, key: &str) {
     if state.open.as_deref() == Some(key) {
         state.open = None;
         state.opened_on = None;
+        state.follow = false;
     }
     state.dismissed.insert(key.to_owned());
+}
+
+/// A sprout asked to move to its companion (`companions.dock`): the companion opens and follows
+/// the focus, so it stays when the shell focuses the sprout that was focused before.
+pub fn dock(state: &mut CompanionState, key: &str) {
+    state.open = Some(key.to_owned());
+    state.opened_on = None;
+    state.follow = true;
+    state.dismissed.remove(key);
+    state.last = Some(key.to_owned());
+    state.mode = Mode::Docked;
 }
 
 /// The width the area is dragged to, kept inside the limits.

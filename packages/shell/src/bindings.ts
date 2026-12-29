@@ -70,6 +70,8 @@ export const commands = {
 	layoutSetStatusBar: (shown: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_status_bar", { shown }, options),
 	layoutStageSizes: (options?: InvokeOptions) => __TAURI_INVOKE<StageSizes_Serialize>("layout_stage_sizes", undefined, options),
 	layoutSetStageSize: (area: StageArea, size: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_stage_size", { area, size }, options),
+	iconLook: (options?: InvokeOptions) => __TAURI_INVOKE<IconLook>("icon_look", undefined, options),
+	iconLookSet: (look: IconLook, options?: InvokeOptions) => __TAURI_INVOKE<null>("icon_look_set", { look }, options),
 	/**  Whether Croft starts at login, and whether this computer offers the choice. */
 	loginState: (options?: InvokeOptions) => __TAURI_INVOKE<LoginStateDto>("login_state", undefined, options),
 	/**
@@ -99,6 +101,10 @@ export const commands = {
 	menuRun: (field: string, id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("menu_run", { field, id }, options),
 	/**  The buttons the field's sprouts contribute, with their status text as of now. */
 	settingsButtons: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<SettingsButtonDto_Serialize[]>("settings_buttons", { field }, options),
+	/**  The values the field's sprouts let the user set. */
+	settingsItems: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<SettingsItemDto_Serialize[]>("settings_items", { field }, options),
+	/**  Saves what the user chose (`value` is JSON text) and tells the sprout with `settings.changed`. */
+	settingsSet: (field: string, sprout: string, key: string, value: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("settings_set", { field, sprout, key, value }, options),
 	keymapPage: (field: string, options?: InvokeOptions) => __TAURI_INVOKE<KeymapPageDto_Serialize>("keymap_page", { field }, options),
 	keymapCheck: (field: string, command: string, key: string, scope: string | null, options?: InvokeOptions) => __TAURI_INVOKE<KeyCheckDto_Serialize>("keymap_check", { field, command, key, scope }, options),
 	keymapBind: (field: string, command: string, key: string, scope: string | null, replace: boolean, options?: InvokeOptions) => __TAURI_INVOKE<KeymapPageDto_Serialize>("keymap_bind", { field, command, key, scope, replace }, options),
@@ -218,9 +224,10 @@ export const commands = {
 /** Events */
 export const events = {
 	apiNotice: makeEvent<ApiNotice_Serialize, ApiNotice_Deserialize>("api-notice"),
-	companionsChanged: makeEvent<CompanionsChanged, CompanionsChanged>("companions-changed"),
+	companionsChanged: makeEvent<CompanionsChanged_Serialize, CompanionsChanged_Deserialize>("companions-changed"),
 	fullScreenChanged: makeEvent<FullScreenChanged, FullScreenChanged>("full-screen-changed"),
 	handoffAsked: makeEvent<HandoffAsked, HandoffAsked>("handoff-asked"),
+	iconLookChanged: makeEvent<IconLookChanged, IconLookChanged>("icon-look-changed"),
 	jobsChanged: makeEvent<JobsChanged, JobsChanged>("jobs-changed"),
 	keymapChanged: makeEvent<KeymapChanged, KeymapChanged>("keymap-changed"),
 	menuAction: makeEvent<MenuAction, MenuAction>("menu-action"),
@@ -350,7 +357,9 @@ export type CompanionChange =
 /**  `docked` or `collapsed`. */
 { kind: "mode"; mode: string } | { kind: "width"; width: number };
 
-export type CompanionDto = {
+export type CompanionDto = CompanionDto_Serialize | CompanionDto_Deserialize;
+
+export type CompanionDto_Deserialize = {
 	/**  `sprout/id`. */
 	key: string,
 	sprout: string,
@@ -358,18 +367,50 @@ export type CompanionDto = {
 	version: string,
 	title: string,
 	entry: string,
+	/**  The sprout's icon and tile art (SVG source), or `None` to draw its initial. */
+	icon?: string | null,
+	icon_art?: string | null,
+};
+
+export type CompanionDto_Serialize = {
+	/**  `sprout/id`. */
+	key: string,
+	sprout: string,
+	sprout_name: string,
+	version: string,
+	title: string,
+	entry: string,
+	/**  The sprout's icon and tile art (SVG source), or `None` to draw its initial. */
+	icon: string | null,
+	icon_art: string | null,
 };
 
 /**  A sprout showed or hid its companion (`companions.show`): the shell reads them again. */
-export type CompanionsChanged = {
+export type CompanionsChanged = CompanionsChanged_Serialize | CompanionsChanged_Deserialize;
+
+/**  A sprout showed or hid its companion (`companions.show`): the shell reads them again. */
+export type CompanionsChanged_Deserialize = {
 	field: string,
+	/**  Focus the sprout that was focused before the one that asked (`companions.dock`). */
+	focus_previous: boolean,
+	/**  Focus this sprout (`companions.openWorkbench`). */
+	focus_sprout?: string | null,
+};
+
+/**  A sprout showed or hid its companion (`companions.show`): the shell reads them again. */
+export type CompanionsChanged_Serialize = {
+	field: string,
+	/**  Focus the sprout that was focused before the one that asked (`companions.dock`). */
+	focus_previous: boolean,
+	/**  Focus this sprout (`companions.openWorkbench`). */
+	focus_sprout: string | null,
 };
 
 export type CompanionsDto = CompanionsDto_Serialize | CompanionsDto_Deserialize;
 
 export type CompanionsDto_Deserialize = {
 	/**  One rail icon each, in the order the sprouts are listed. */
-	rail: CompanionDto[],
+	rail: CompanionDto_Deserialize[],
 	/**  The one that shows beside the focused sprout now. */
 	shown?: string | null,
 	keep_open: boolean,
@@ -382,7 +423,7 @@ export type CompanionsDto_Deserialize = {
 
 export type CompanionsDto_Serialize = {
 	/**  One rail icon each, in the order the sprouts are listed. */
-	rail: CompanionDto[],
+	rail: CompanionDto_Serialize[],
 	/**  The one that shows beside the focused sprout now. */
 	shown: string | null,
 	keep_open: boolean,
@@ -429,6 +470,8 @@ export type DockItemDto_Deserialize = {
 	dev: boolean,
 	/**  SVG source, or `null` to draw the initial. */
 	icon?: string | null,
+	/**  SVG source of the color tile art, if the sprout has any. */
+	icon_art?: string | null,
 };
 
 export type DockItemDto_Serialize = {
@@ -437,6 +480,8 @@ export type DockItemDto_Serialize = {
 	dev: boolean,
 	/**  SVG source, or `null` to draw the initial. */
 	icon: string | null,
+	/**  SVG source of the color tile art, if the sprout has any. */
+	icon_art: string | null,
 };
 
 export type DockPrefsDto = DockPrefsDto_Serialize | DockPrefsDto_Deserialize;
@@ -487,6 +532,7 @@ export type FieldPatchDto_Deserialize = {
 	icon?: string | null,
 	color?: string | null,
 	purpose?: string | null,
+	mode?: string | null,
 	look?: LookDto | null,
 };
 
@@ -495,6 +541,7 @@ export type FieldPatchDto_Serialize = {
 	icon: string | null,
 	color: string | null,
 	purpose: string | null,
+	mode: string | null,
 	look: LookDto | null,
 };
 
@@ -503,6 +550,8 @@ export type FieldSpecDto = {
 	icon: string,
 	color: string,
 	purpose: string,
+	/**  `"project"` or `"general"`; a field made before modes existed is `"project"`. */
+	mode: string,
 	look: LookDto,
 };
 
@@ -552,6 +601,18 @@ export type HandoffAsked = {
 	/**  The `openers.handle` params as JSON text. */
 	params: string,
 };
+
+export type IconLook = {
+	shape: IconShape,
+	style: IconStyle,
+};
+
+/**  The look changed: every window draws its tiles again. */
+export type IconLookChanged = IconLook;
+
+export type IconShape = "squircle" | "circle" | "rounded";
+
+export type IconStyle = "color" | "tinted" | "mono";
 
 export type InstalledDto = {
 	id: string,
@@ -1049,6 +1110,50 @@ export type SettingsButtonDto_Serialize = {
 	status: string | null,
 };
 
+/**  A setting of a sprout that holds a value (srctool/croft#252), as the Settings page draws it. */
+export type SettingsItemDto = SettingsItemDto_Serialize | SettingsItemDto_Deserialize;
+
+/**  A setting of a sprout that holds a value (srctool/croft#252), as the Settings page draws it. */
+export type SettingsItemDto_Deserialize = {
+	sprout: string,
+	sprout_name: string,
+	key: string,
+	label: string,
+	/**  `number`, `text`, `path`, `choice` or `switch`. */
+	kind: string,
+	/**  The value now (the default until the user sets one), as JSON text. */
+	value: string,
+	min?: number | null,
+	max?: number | null,
+	step?: number | null,
+	options: SettingsOptionDto[],
+	/**  For a path: `file` or `folder`. */
+	mode?: string | null,
+};
+
+/**  A setting of a sprout that holds a value (srctool/croft#252), as the Settings page draws it. */
+export type SettingsItemDto_Serialize = {
+	sprout: string,
+	sprout_name: string,
+	key: string,
+	label: string,
+	/**  `number`, `text`, `path`, `choice` or `switch`. */
+	kind: string,
+	/**  The value now (the default until the user sets one), as JSON text. */
+	value: string,
+	min: number | null,
+	max: number | null,
+	step: number | null,
+	options: SettingsOptionDto[],
+	/**  For a path: `file` or `folder`. */
+	mode: string | null,
+};
+
+export type SettingsOptionDto = {
+	value: string,
+	label: string,
+};
+
 /**  A sidecar's state changed (FR-12): the shell shows or hides the recovery panel. */
 export type SidecarChanged = SidecarChanged_Serialize | SidecarChanged_Deserialize;
 
@@ -1182,6 +1287,7 @@ export type SproutRowDto_Deserialize = {
 	version: string,
 	dev: boolean,
 	icon?: string | null,
+	icon_art?: string | null,
 	/**  The pinned signing key; `null` for an unsigned sprout or a dev folder. */
 	key?: string | null,
 	parts: string[],
@@ -1194,6 +1300,7 @@ export type SproutRowDto_Serialize = {
 	version: string,
 	dev: boolean,
 	icon: string | null,
+	icon_art: string | null,
 	/**  The pinned signing key; `null` for an unsigned sprout or a dev folder. */
 	key: string | null,
 	parts: string[],

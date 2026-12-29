@@ -225,3 +225,64 @@ test("FR-2 the field switcher sits at the right, beside notifications", async ({
   const menu = await item(page, "Edit…").boundingBox();
   expect((menu?.x ?? 0) + (menu?.width ?? 0)).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
 });
+
+test("FR-7 a general field shows no project tabs, and Edit… says what each kind means", async ({
+  page,
+}) => {
+  await open(page);
+  await fieldButton(page).click();
+  await item(page, "Edit…").click();
+  const general = page.locator('input[aria-label="General field"]');
+  await expect(page.locator('input[aria-label="Project field"]')).toBeChecked();
+  await expect(
+    page.getByText("Each sprout opens the folders it needs", { exact: false }),
+  ).toBeVisible();
+  await general.check();
+  await button(page, "Save").click();
+  // No tabs for open folders, and the welcome says where folders open instead.
+  await expect(chip(page, "croft")).toHaveCount(0);
+  // Back to a project field: the tabs return.
+  await fieldButton(page).click();
+  await item(page, "Edit…").click();
+  await expect(general).toBeChecked();
+  await page.locator('input[aria-label="Project field"]').check();
+  await button(page, "Save").click();
+  await expect(chip(page, "croft")).toBeVisible();
+});
+
+test("FR-7 the kind choice in Edit field is readable: each choice has room and none overlaps", async ({
+  page,
+}) => {
+  await open(page);
+  await fieldButton(page).click();
+  await item(page, "Edit…").click();
+  const boxes = await page.locator("[data-field-mode] label").evaluateAll((labels) =>
+    labels.map((l) => {
+      const r = l.getBoundingClientRect();
+      return { w: r.width, top: r.top, bottom: r.bottom };
+    }),
+  );
+  expect(boxes).toHaveLength(2);
+  for (const box of boxes) expect(box.w).toBeGreaterThan(150);
+  // One under the other, not on top of each other.
+  expect(boxes[1]?.top ?? 0).toBeGreaterThanOrEqual((boxes[0]?.bottom ?? 0) - 1);
+  const hint = await page.getByText("Projects already open stay").boundingBox();
+  expect((hint?.y ?? 0) + 1).toBeGreaterThanOrEqual(boxes[1]?.bottom ?? 0);
+  await page.screenshot({ path: "test-results/edit-field-mode.png" });
+});
+
+test("FR-7 a general field offers each sprout that can open there as a button", async ({
+  page,
+}) => {
+  await open(page);
+  await fieldButton(page).click();
+  await item(page, "Edit…").click();
+  await page.locator('input[aria-label="General field"]').check();
+  await button(page, "Save").click();
+  await expect(chip(page, "croft")).toHaveCount(0);
+  await expect(page.getByText("Open a folder in a sprout.")).toBeVisible();
+  const sprout = page.locator('.welcome camo-button[text="Graft"]');
+  await expect(sprout).toBeVisible();
+  await sprout.click();
+  await expect(page.getByText("Open a folder in a sprout.")).toHaveCount(0);
+});

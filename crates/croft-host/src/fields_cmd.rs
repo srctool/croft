@@ -83,6 +83,8 @@ pub struct FieldSpecDto {
     pub icon: String,
     pub color: String,
     pub purpose: String,
+    /// `"project"` or `"general"`; a field made before modes existed is `"project"`.
+    pub mode: String,
     pub look: LookDto,
 }
 
@@ -100,6 +102,7 @@ pub struct FieldPatchDto {
     pub icon: Option<String>,
     pub color: Option<String>,
     pub purpose: Option<String>,
+    pub mode: Option<String>,
     pub look: Option<LookDto>,
 }
 
@@ -136,6 +139,7 @@ impl From<FieldSpec> for FieldSpecDto {
             icon: s.icon,
             color: s.color,
             purpose: s.purpose,
+            mode: s.mode,
             look: s.look.into(),
         }
     }
@@ -148,6 +152,7 @@ impl From<FieldSpecDto> for FieldSpec {
             icon: s.icon,
             color: s.color,
             purpose: s.purpose,
+            mode: s.mode,
             look: s.look.into(),
         }
     }
@@ -192,6 +197,7 @@ pub fn fields_create(
 #[specta::specta]
 pub fn fields_edit(
     state: State<'_, AppState>,
+    api: State<'_, crate::api_cmd::ApiState>,
     id: String,
     patch: FieldPatchDto,
 ) -> Result<FieldDto, CommandError> {
@@ -201,9 +207,14 @@ pub fn fields_edit(
         icon: patch.icon,
         color: patch.color,
         purpose: patch.purpose,
+        mode: patch.mode,
         look: patch.look.map(Into::into),
     };
+    let before = w.fields.get(&id).ok().map(|f| f.spec.mode);
     let field = w.fields.edit(&id, patch)?;
+    if before.is_some_and(|m| m != field.spec.mode) {
+        api.api.field_mode_changed(&id, &field.spec.mode);
+    }
     let open_in = w.windows.windows_of(&id);
     Ok(dto(field, open_in))
 }
@@ -275,10 +286,12 @@ pub(crate) fn build_window(app: &AppHandle, label: &str) -> Result<(), CommandEr
     // Windows and Linux: the shell draws the title bar and the window buttons (FR-2).
     #[cfg(not(target_os = "macos"))]
     let builder = builder.decorations(false);
-    builder.build().map(|_| ()).map_err(|e| CommandError {
+    builder.build().map_err(|e| CommandError {
         code: "croft-host-window-create".into(),
         message: e.to_string(),
-    })
+    })?;
+    crate::app_icon::refresh(app);
+    Ok(())
 }
 
 /// "New Window with Field": opens a second window showing `field_id` and returns its label.

@@ -6,6 +6,7 @@
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { FieldDto, FieldSpecDto } from "../core.ts";
+import { MODE_CHOICES } from "../field-mode.ts";
 import { FIELD_COLORS } from "../theme/compact.ts";
 import { FIELD_ICONS } from "./icons.ts";
 
@@ -51,7 +52,7 @@ export class CroftFieldDialog extends LitElement {
       padding: 0;
       margin-bottom: 8px;
     }
-    label {
+    fieldset label {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -61,13 +62,13 @@ export class CroftFieldDialog extends LitElement {
       border: 2px solid transparent;
       cursor: pointer;
     }
-    label:has(input:checked) {
+    fieldset label:has(input:checked) {
       border-color: var(--camo-color-primary);
     }
-    label:has(input:focus-visible) {
+    fieldset label:has(input:focus-visible) {
       outline: 3px solid var(--camo-color-primary);
     }
-    input[type="radio"] {
+    fieldset input[type="radio"] {
       position: absolute;
       opacity: 0;
       width: 1px;
@@ -81,6 +82,18 @@ export class CroftFieldDialog extends LitElement {
     p[role="alert"] {
       color: var(--camo-color-error);
     }
+    [data-field-mode] label {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      column-gap: 8px;
+      align-items: baseline;
+      margin-block: 6px;
+    }
+    [data-field-mode] label span {
+      grid-column: 2;
+      color: var(--camo-color-on-surface-variant);
+      font-size: 0.85em;
+    }
   `;
 
   @property({ attribute: false }) fields: readonly FieldDto[] = [];
@@ -90,7 +103,14 @@ export class CroftFieldDialog extends LitElement {
   @state() private fieldId = "";
 
   private blank(): FieldSpecDto {
-    return { name: "", icon: "folder", color: "blue", purpose: "", look: { ...DEFAULT_LOOK } };
+    return {
+      name: "",
+      icon: "folder",
+      color: "blue",
+      purpose: "",
+      mode: "project",
+      look: { ...DEFAULT_LOOK },
+    };
   }
 
   open(mode: FieldDialogMode, field: FieldDto | null): void {
@@ -135,6 +155,29 @@ export class CroftFieldDialog extends LitElement {
     </fieldset>`;
   }
 
+  /** Project or general, each with a line saying what it means (field modes). */
+  private modeChoice(editing: boolean) {
+    return html`<div data-field-mode role="radiogroup" aria-label="Projects">
+      <strong>Projects</strong>
+      ${MODE_CHOICES.map(
+        (choice) => html`<label>
+          <input
+            type="radio"
+            name="field-mode"
+            aria-label=${choice.label}
+            .checked=${this.spec.mode === choice.id}
+            @change=${() => {
+              this.spec = { ...this.spec, mode: choice.id };
+            }}
+          />
+          <strong>${choice.label}</strong>
+          <span>${choice.about}</span>
+        </label>`,
+      )}
+      ${editing ? html`<p>Projects already open stay as they are when the kind changes.</p>` : nothing}
+    </div>`;
+  }
+
   private body(mode: FieldDialogMode) {
     if (mode === "delete") return nothing;
     if (mode === "newWindow") {
@@ -164,7 +207,11 @@ export class CroftFieldDialog extends LitElement {
       ${
         mode === "duplicate"
           ? nothing
-          : [this.choices("icon", FIELD_ICONS), this.choices("color", Object.keys(FIELD_COLORS))]
+          : [
+              this.choices("icon", FIELD_ICONS),
+              this.choices("color", Object.keys(FIELD_COLORS)),
+              this.modeChoice(mode === "edit"),
+            ]
       }`;
   }
 

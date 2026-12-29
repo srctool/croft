@@ -15,7 +15,7 @@ import { type Core, type FieldDto, getCore } from "./core.ts";
 import type { CroftSproutButton, DockAction } from "./dock/croft-sprout-button.ts";
 import { appDock, type Dock, type DockPrefs, type DockState, emptyDock } from "./dock.ts";
 import "./dock/croft-sprout-button.ts";
-import { neighbour } from "./dock/model.ts";
+import { neighbour, showsSproutButton } from "./dock/model.ts";
 import { createFakeCalls } from "./fake-core/calls.ts";
 import { fakeCommands } from "./fake-core/commands.ts";
 import { demoProjects } from "./fake-core/demo.ts";
@@ -23,6 +23,8 @@ import { createFakeDock } from "./fake-core/dock.ts";
 import { createFakeNotices } from "./fake-core/notices.ts";
 import { createFakeProjects } from "./fake-core/projects.ts";
 import { createFakeSprouts } from "./fake-core/sprouts.ts";
+import { showsProjects } from "./field-mode.ts";
+import { escContext, escLeavesPage } from "./page-header/model.ts";
 import type { CroftPalette, PaletteChoice } from "./palette/croft-palette.ts";
 import "./palette/croft-palette.ts";
 import { type Agents, appAgents, createFakeAgents } from "./agents.ts";
@@ -74,11 +76,13 @@ import { appSidecars, type RecoveryAction, type Sidecars } from "./sidecars.ts";
 import "./settings/croft-settings.ts";
 import type { CroftCompanionArea } from "./companion/croft-companion.ts";
 import type { CompanionChange } from "./companions.ts";
+import { createFakeLooks } from "./fake-core/look.ts";
 import { getLayout, type Layout } from "./layout.ts";
 import { Controller, keyOf } from "./lifecycle/controller.ts";
 import type { CroftStage } from "./lifecycle/croft-stage.ts";
 import type { StageArea } from "./lifecycle/divider.ts";
 import { appLifecycle, type Lifecycle } from "./lifecycle.ts";
+import { appLooks, defaultLook, type IconLook, type Looks } from "./look.ts";
 import "./companion/croft-companion.ts";
 import "./lifecycle/croft-stage.ts";
 import { appNotices, type Notices } from "./notices.ts";
@@ -102,6 +106,9 @@ const inApp = "__TAURI_INTERNALS__" in window;
 const CLOSE_WAIT_MS = 3000;
 /** `?first` shows a browser the first start; `?empty` a field with no sprouts, `?areas` side and bottom views. */
 const flags = new URLSearchParams(location.search);
+
+/** The companion rail's width and gaps, which the floating button stays clear of. */
+const RAIL_RESERVE = 56;
 
 @customElement("croft-app")
 export class CroftApp extends LitElement {
@@ -262,6 +269,8 @@ export class CroftApp extends LitElement {
   private readonly usage: Usage = inApp ? appUsage : createFakeUsage();
   private installer: Installer = appInstaller;
   private readonly layout: Layout = getLayout();
+  private readonly looks: Looks = inApp ? appLooks : createFakeLooks();
+  @state() private iconLook: IconLook = defaultLook;
   private projects: Projects = inApp ? appProjects : noProjects;
   private readonly keymapPort: Keymap = inApp ? appKeymap : createFakeKeymap();
   private readonly agentsPort: Agents = inApp ? appAgents : createFakeAgents();
@@ -274,6 +283,12 @@ export class CroftApp extends LitElement {
     if (event.key === "Escape" && this.fullScreen) {
       event.preventDefault();
       void this.ui.exitFullScreen();
+      return;
+    }
+    // Esc leaves a full page the way Back does, unless something inside has the key (#302).
+    if (this.settingsPage && !this.takeover && escLeavesPage(escContext(event))) {
+      event.preventDefault();
+      this.settingsPage = null;
       return;
     }
     const shortcut = shortcutFor(event, this.chrome?.mac ?? false);
@@ -356,6 +371,11 @@ export class CroftApp extends LitElement {
     this.flow = (await this.core.fieldsList()).length === 0 ? "first" : null;
     this.stageSizes = await this.layout.stageSizes();
     this.statusBarShown = await this.layout.statusBar();
+    await this.looks.watch((look) => {
+      this.iconLook = look;
+    });
+    // A settings file that can't be read must not stop the window: the default look stays.
+    this.iconLook = await this.looks.get().catch(() => defaultLook);
     if (!inApp) this.login = createFakeLogin();
     try {
       const login = await this.login.state();
@@ -387,7 +407,11 @@ export class CroftApp extends LitElement {
       await events.keymapChanged.listen(() => void this.syncMenu());
       // A sprout showed or hid its companion (`companions.show`): read what shows beside it again.
       await events.companionsChanged.listen(({ payload }) => {
-        if (payload.field === this.field?.id) void this.syncCompanions();
+        if (payload.field !== this.field?.id) return;
+        // A sprout moved itself to its companion or back (`companions.dock`, `openWorkbench`).
+        if (payload.focus_previous) this.focusSprout(this.lastFocused);
+        else if (payload.focus_sprout) this.focusSprout(payload.focus_sprout);
+        void this.syncCompanions();
       });
       // A dev sprout was saved: its views are made again from the folder (L2-21).
       await events.sproutDevChanged.listen(
@@ -795,7 +819,8 @@ export class CroftApp extends LitElement {
   private dockShortcut(shortcut: Shortcut): boolean {
     const ids = this.dock.items.map((i) => i.id);
     if (!ids.length || this.flow === "first") return false;
-    if (shortcut === "showSprouts") void this.sproutButton?.show();
+    if (shortcut === "showSprouts")
+      void this.sproutButton?.show(); // null while the button is hidden
     else if (shortcut === "nextSprout") this.focusSprout(neighbour(ids, this.focused, 1));
     else if (shortcut === "previousSprout") this.focusSprout(neighbour(ids, this.focused, -1));
     else if (shortcut === "lastSprout") this.focusSprout(this.lastFocused);
@@ -900,6 +925,7 @@ export class CroftApp extends LitElement {
       .installer=${this.installer}
       .projects=${this.projects}
       .mode=${this.flow}
+      .backTo=${this.dock.items.find((i) => i.id === this.focused)?.name ?? ""}
       .field=${this.field}
       @croft-onboarding-done=${() => void this.finishFlow()}
     ></croft-onboarding>`;
@@ -943,14 +969,16 @@ export class CroftApp extends LitElement {
     </camo-dialog>`;
   }
 
-  /** The button appears once the field has a sprout with a workbench (Container). */
+  /** The button appears once the field has two or more sprouts with a workbench (Container, #301). */
   private dockView() {
-    if (!this.dock.items.length || this.flow === "first") return nothing;
+    if (!showsSproutButton(this.dock.items.length) || this.flow === "first") return nothing;
     return html`<croft-sprout-button
       .items=${this.dock.items}
       .prefs=${this.dock.prefs}
       .focused=${this.takeover || this.settingsPage ? null : this.focused}
       .badges=${this.badges}
+      .look=${this.iconLook}
+      .reserveRight=${this.companions.rail.length && this.field ? RAIL_RESERVE : 0}
       @croft-dock-action=${(e: CustomEvent<DockAction>) => void this.dockAction(e.detail)}
       @croft-dock-prefs=${(e: CustomEvent<DockPrefs>) => void this.saveDock(e.detail)}
     ></croft-sprout-button>`;
@@ -959,6 +987,11 @@ export class CroftApp extends LitElement {
   /** The project switcher and tree exist to serve sprouts (Container). */
   private get hasSprouts(): boolean {
     return this.sprouts.length > 0;
+  }
+
+  /** Whether Croft manages projects in this field: a general field has none (field modes). */
+  private get projectsShown(): boolean {
+    return showsProjects(this.field?.spec.mode);
   }
 
   private async finishFlow(): Promise<void> {
@@ -1000,7 +1033,7 @@ export class CroftApp extends LitElement {
         ? "Set up a field from this file"
         : installs.length
           ? "Install sprout"
-          : kinds.includes("folder") && this.hasSprouts
+          : kinds.includes("folder") && this.hasSprouts && this.projectsShown
             ? "Drop on the title bar to open the folder"
             : "";
       return;
@@ -1010,7 +1043,13 @@ export class CroftApp extends LitElement {
     if (installs.length) {
       if (kinds.includes("field") && !this.flow) this.flow = "new";
       await this.install(installs);
-    } else if (folders.length && drag.y <= 36 && this.hasSprouts && !this.flow) {
+    } else if (
+      folders.length &&
+      drag.y <= 36 &&
+      this.hasSprouts &&
+      this.projectsShown &&
+      !this.flow
+    ) {
       await this.titleBar.openDropped(folders);
     } else if (kinds.includes("other")) {
       if (this.onboarding) await this.onboarding.add(drag.paths);
@@ -1041,6 +1080,27 @@ export class CroftApp extends LitElement {
           @click=${async () => this.install(await this.installer.pick())}
         ></camo-button>
         <p>Or drop a .sprout file on the window.</p>
+      </div>`;
+    }
+    if (!this.projectsShown) {
+      // Only sprouts that work in a general field can be opened: the dock lists those.
+      const usable = this.dock.items;
+      if (!usable.length) {
+        return html`<div class="welcome">
+          <p>No sprout in this field works in a general field yet.</p>
+          <p>
+            Make it a project field in Edit field, or add a sprout that supports general fields.
+          </p>
+        </div>`;
+      }
+      return html`<div class="welcome">
+        <p>Open a folder in a sprout.</p>
+        ${usable.map(
+          (item) => html`<camo-button
+            text=${item.name}
+            @click=${() => this.focusSprout(item.id)}
+          ></camo-button>`,
+        )}
       </div>`;
     }
     if (this.projectsState.active) return html`<p>No sprout focused.</p>`;
@@ -1087,6 +1147,7 @@ export class CroftApp extends LitElement {
                   void this.changeCompanion(e.detail)}
               ></croft-companion-area>
               <croft-companion-rail
+                .look=${this.iconLook}
                 .rail=${this.companions.rail}
                 .shown=${this.companions.shown}
                 @croft-companion-change=${(e: CustomEvent<CompanionChange>) =>
@@ -1159,10 +1220,13 @@ export class CroftApp extends LitElement {
           : this.settingsPage
             ? html`<croft-settings
                 .core=${this.core}
+                .looks=${this.looks}
+                .iconLook=${this.iconLook}
                 .usage=${this.usage}
                 .permissions=${this.permissions}
                 .settingsButtons=${this.settingsButtons}
                 .settingsTick=${this.settingsTick}
+                .backTo=${this.dock.items.find((i) => i.id === this.focused)?.name ?? ""}
                 .keymap=${this.keymapPort}
                 .agents=${this.agentsPort}
                 .companions=${this.companionsPort}
@@ -1205,6 +1269,7 @@ export class CroftApp extends LitElement {
                         field=${this.field?.id ?? ""}
                         revision=${this.revision}
                         .memory=${this.liveMemory}
+                        .look=${this.iconLook}
                         @croft-sprouts-action=${(e: CustomEvent<SproutsAction>) =>
                           void this.sproutsAction(e.detail)}
                       ></croft-sprouts-page>`
@@ -1238,7 +1303,7 @@ export class CroftApp extends LitElement {
           .notices=${this.notices}
           .menus=${this.menus}
           ?bare=${this.flow === "first"}
-          .showProjects=${this.hasSprouts}
+          .showProjects=${this.hasSprouts && this.projectsShown}
           @croft-menu-run=${(e: CustomEvent<string>) => void this.runMenu(e.detail)}
           @croft-new-field=${() => {
             this.settingsPage = null;
@@ -1290,7 +1355,7 @@ export class CroftApp extends LitElement {
           .projects=${this.projects}
           .commands=${inApp ? appCommands : fakeCommands}
           .mac=${this.chrome.mac}
-          .showProjects=${this.hasSprouts}
+          .showProjects=${this.hasSprouts && this.projectsShown}
           @croft-palette-choice=${(e: CustomEvent<PaletteChoice>) => void this.choose(e.detail)}
         ></croft-palette>
       </div>

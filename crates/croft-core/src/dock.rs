@@ -10,10 +10,11 @@ use std::fs;
 use serde_json::Value;
 use toml_edit::{Array, Item, Table, value};
 
+use crate::fields::Fields;
 use crate::paths::Paths;
 use crate::sprouts::{InstalledSprout, Sprouts, SproutsError};
 
-/// An icon is drawn at 18 px; anything larger than this is a mistake.
+/// An icon or a tile's art is drawn small; anything larger than this is a mistake.
 pub(crate) const ICON_LIMIT: u64 = 64 * 1024;
 
 /// How a field wants its sprout button and picker (FR-3).
@@ -33,6 +34,8 @@ pub struct DockItem {
     pub dev: bool,
     /// The sprout's SVG, or `None` to draw its initial.
     pub icon: Option<String>,
+    /// The color art for the sprout's tile, if it has any.
+    pub icon_art: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -58,6 +61,10 @@ impl Dock {
     pub fn items(&self, field: &str) -> Result<Vec<DockItem>, SproutsError> {
         let enabled = self.sprouts.enabled_in(field)?;
         let order = self.prefs(field)?.order;
+        // A field that can't be read is a project field, the default.
+        let mode = Fields::new(self.paths.clone())
+            .get(field)
+            .map_or_else(|_| "project".to_owned(), |f| f.spec.mode);
         let mut items = Vec::new();
         // `list` is already by name, and the sort below is stable.
         for sprout in self.sprouts.list()? {
@@ -65,11 +72,15 @@ impl Dock {
                 continue;
             }
             let manifest = self.sprouts.manifest(&sprout)?;
+            if !works_in(&manifest, &mode) {
+                continue;
+            }
             if !self.has_workbench(field, &sprout.id, &manifest)? {
                 continue;
             }
             items.push(DockItem {
-                icon: icon(&sprout, &manifest),
+                icon: svg_of(&sprout, &manifest, "icon"),
+                icon_art: svg_of(&sprout, &manifest, "icon_art"),
                 id: sprout.id,
                 name: sprout.name,
                 dev: sprout.dev,
@@ -152,9 +163,10 @@ impl Dock {
     }
 }
 
-/// The manifest's `icon`, if it is an SVG of reasonable size inside the sprout's own folder.
-pub(crate) fn icon(sprout: &InstalledSprout, manifest: &Value) -> Option<String> {
-    let name = manifest.get("icon")?.as_str()?;
+/// The file the manifest names at `key`, if it is an SVG of reasonable size inside the sprout's
+/// own folder.
+pub(crate) fn svg_of(sprout: &InstalledSprout, manifest: &Value, key: &str) -> Option<String> {
+    let name = manifest.get(key)?.as_str()?;
     let root = fs::canonicalize(&sprout.dir).ok()?;
     let path = fs::canonicalize(root.join(name)).ok()?;
     let svg = path.extension().is_some_and(|ext| ext == "svg");
@@ -162,4 +174,18 @@ pub(crate) fn icon(sprout: &InstalledSprout, manifest: &Value) -> Option<String>
         return None;
     }
     fs::read_to_string(path).ok()
+}
+
+/// Whether a sprout works in a field of this mode: `[field] modes` in its manifest, project only
+/// when it has no such list, so every sprout made before modes existed stays out of a general field.
+#[must_use]
+pub fn works_in(manifest: &Value, mode: &str) -> bool {
+    match manifest
+        .get("field")
+        .and_then(|f| f.get("modes"))
+        .and_then(Value::as_array)
+    {
+        Some(modes) => modes.iter().any(|m| m.as_str() == Some(mode)),
+        None => mode == "project",
+    }
 }

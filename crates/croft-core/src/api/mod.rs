@@ -21,6 +21,7 @@ mod commands;
 mod companions_api;
 mod desktop;
 mod events;
+mod fields_api;
 mod fs;
 mod http;
 mod images;
@@ -55,7 +56,7 @@ pub use ask::Asker;
 pub use desktop::{Desktop, OsDesktop};
 pub use jobs::Job;
 pub use openers::{Handoff, Picker};
-pub use projects::ProjectOpener;
+pub use projects::{FolderPicker, ProjectOpener};
 pub use providers::Provider;
 pub use secrets::{Keychain, MemoryVault, StoreError, Vault};
 pub use switchers::Switcher;
@@ -92,6 +93,17 @@ pub struct Origin<'a> {
     pub open: &'a [Project],
 }
 
+/// Where a call moves the focus (`companions.dock`, `companions.openWorkbench`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Focus {
+    /// Nowhere: the focus stays.
+    None,
+    /// To the sprout that was focused before the caller.
+    Previous,
+    /// To this sprout.
+    Sprout(String),
+}
+
 /// Something for a sprout (or the shell) that a call or the host caused.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Notice {
@@ -113,7 +125,7 @@ pub enum Notice {
     SwitchersChanged { field: String },
     /// A sprout showed or hid its companion (`companions.show`, `companions.hide`): the shell reads
     /// the field's companions again.
-    CompanionsChanged { field: String },
+    CompanionsChanged { field: String, focus: Focus },
     /// Something for the shell to draw that needs no answer: `notify`, `progress`, `badge` or
     /// `statusItem`, with the call's params.
     Ui {
@@ -187,6 +199,9 @@ pub(crate) struct State {
     pub kinds: BTreeMap<String, BTreeSet<String>>,
     /// What sprouts reported for their switchers, by `(field, sprout, switcher id)`.
     pub switchers: BTreeMap<(String, String, String), switchers::Switcher>,
+    /// The folders a sprout opened in a general field, by `(field, sprout)`: hidden projects that
+    /// only that sprout sees. The last one is the sprout's active project.
+    pub hidden: BTreeMap<(String, String), Vec<crate::projects::Project>>,
 }
 
 /// The plugin API of one running Croft.
@@ -204,6 +219,7 @@ pub struct Api {
     handoff: Mutex<Option<Arc<dyn Handoff>>>,
     opener: Mutex<Option<Arc<dyn ProjectOpener>>>,
     picker: Mutex<Option<Arc<dyn Picker>>>,
+    folder_picker: Mutex<Option<Arc<dyn FolderPicker>>>,
     presenter: Mutex<Option<Arc<dyn Presenter>>>,
     clipboard: Mutex<Option<Arc<dyn Clipboard>>>,
     vault: Mutex<Arc<dyn Vault>>,
@@ -231,6 +247,7 @@ impl Api {
             handoff: Mutex::new(None),
             opener: Mutex::new(None),
             picker: Mutex::new(None),
+            folder_picker: Mutex::new(None),
             presenter: Mutex::new(None),
             clipboard: Mutex::new(None),
             vault: Mutex::new(Arc::new(Keychain)),
@@ -292,6 +309,10 @@ impl Api {
     pub fn forget(&self, field: &str, sprout: &str) {
         self.openers_forget(field, sprout);
         self.switchers_forget(field, sprout);
+        // The folders it opened in a general field go with it.
+        self.lock()
+            .hidden
+            .remove(&(field.to_owned(), sprout.to_owned()));
         {
             // What the sprout started stops with it.
             let mut live = self.live();
@@ -349,6 +370,14 @@ impl Api {
         if had_commands {
             self.notify(Notice::CommandsChanged);
         }
+    }
+
+    /// Whether the field is a general one (plans/field-modes.md); a field that can't be read is a
+    /// project field.
+    pub(crate) fn is_general(&self, field: &str) -> bool {
+        crate::fields::Fields::new(self.paths.clone())
+            .get(field)
+            .is_ok_and(|f| f.spec.mode == "general")
     }
 
     pub(crate) fn live(&self) -> MutexGuard<'_, live::Live> {
@@ -427,6 +456,26 @@ impl Api {
             return Err(not_served(method));
         }
         let permissions = self.admit(origin, method)?;
+        // In a general field Croft manages no projects: the sprout sees only the folders it opened
+        // itself, as hidden projects, and everything that works on a project works on those.
+        let general = self.is_general(origin.field);
+        let hidden: Vec<crate::projects::Project> = if general {
+            self.lock()
+                .hidden
+                .get(&(origin.field.to_owned(), origin.sprout.to_owned()))
+                .cloned()
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        let own = Origin {
+            field: origin.field,
+            sprout: origin.sprout,
+            endpoint: origin.endpoint,
+            project: hidden.last(),
+            open: &hidden,
+        };
+        let origin = if general { &own } else { origin };
         let result = match namespace {
             "fs" => self.fs(origin, &permissions, method, params),
             "streams" => self.streams(origin, &permissions, method, params),
@@ -437,6 +486,7 @@ impl Api {
             "settings" => self.settings(origin, method, params),
             "storage" => self.storage(origin, method),
             "tools" => self.tools(origin, params),
+            "fields" => self.fields_call(origin),
             "jobs" => self.jobs(origin, method, params),
             "process" => self.process(origin, &permissions, method, params),
             "terminal" => self.terminal(origin, &permissions, method, params),
@@ -482,8 +532,12 @@ const SERVED: &[&str] = &[
     "projects.setSelection",
     "projects.addKind",
     "projects.open",
+    "projects.worktrees",
+    "projects.close",
     "companions.show",
     "companions.hide",
+    "companions.dock",
+    "companions.openWorkbench",
     "events.subscribe",
     "events.unsubscribe",
     "events.publish",
@@ -506,6 +560,7 @@ const SERVED: &[&str] = &[
     "fs.stat",
     "fs.delete",
     "fs.rename",
+    "fs.copyTo",
     "fs.watch",
     "fs.unwatch",
     "fs.streamUrl",
@@ -521,6 +576,7 @@ const SERVED: &[&str] = &[
     "storage.cachePath",
     "storage.usage",
     "tools.ensure",
+    "fields.current",
     "jobs.start",
     "jobs.update",
     "jobs.finish",
@@ -530,6 +586,7 @@ const SERVED: &[&str] = &[
     "switchers.setItems",
     "switchers.setCurrent",
     "providers.available",
+    "providers.extensions",
     "openers.open",
     "ui.notify",
     "ui.quickPick",
