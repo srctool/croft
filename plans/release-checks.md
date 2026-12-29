@@ -41,6 +41,13 @@ and the tests, not the app on a screen. Check these on the release build and tel
 13. **The `croft` archive** runs the same as on macOS (item 8).
 
 
+## New in 0.10.1 (a pre-release: nothing below was run in a real window)
+
+- [ ] Started from the Dock (not from a terminal), a sprout that runs a program installed with Homebrew (Burrow's video and audio with FFmpeg) finds it and plays; before, it said "FFmpeg is needed".
+- [ ] In a general field, the empty page lists each sprout that can open there as a button, and pressing one opens it.
+- [ ] Edit field (and New field): the Project and General choices are readable, one under the other, nothing cut off or overlapping.
+- [ ] The new app icon shows in the Dock and the window.
+
 ## New in 0.10.0 (a pre-release: nothing below was run in a real window)
 
 **Field modes**

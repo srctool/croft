@@ -6,6 +6,14 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ## [Unreleased]
 
+## [0.10.1], 2026-12-29
+
+### Fixed
+- No change to the plugin API. Croft finds the programs a sprout may run (`process.spawn`, `terminal.open`) in the usual places too (Homebrew's folders, `/usr/local/bin`, `~/.local/bin`, `~/.cargo/bin`) when it was started from the Dock or a launcher with the system's short `PATH`, and passes that search path to the program. A general field's empty page offers the sprouts that can open there, and the kind choice in Edit field is readable again.
+
+### Version
+- **The plugin API is `0.10.1`**, a patch with no API change; `api = "^0.10"` sprouts load as before.
+
 ## [0.10.0], 2026-12-28
 
 ### Added
