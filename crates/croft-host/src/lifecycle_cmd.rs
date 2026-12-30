@@ -12,7 +12,7 @@ use croft_core::lifecycle::{
     Area, Instance, Kept, Lifecycle, LiveState, Surface, Was, Workbench, workbench,
 };
 use croft_core::paths::Paths;
-use croft_core::projects::{ProjectsError, StateScope, StateStore};
+use croft_core::projects::{NO_PROJECT, ProjectsError, StateScope, StateStore};
 use croft_core::sidecars::Sidecars;
 use croft_core::sprouts::Sprouts;
 use serde::{Deserialize, Serialize};
@@ -21,9 +21,6 @@ use tauri::{AppHandle, Manager, State, Window};
 
 use crate::fields_cmd::CommandError;
 use crate::usage_cmd::{self, UsageState};
-
-/// The saved state's name when no project is open.
-const NO_PROJECT: &str = "_none";
 
 pub struct LifecycleState {
     paths: Paths,
@@ -202,13 +199,10 @@ fn open(
 ) -> Result<OpeningDto, CommandError> {
     let bench = state.workbench(field, sprout)?;
     let store = state.store();
-    if let Some(project) = project {
-        let mut saved = store.load(field, project).map_err(state_error)?;
-        if saved.focused_sprout.as_deref() != Some(sprout) {
-            saved.focused_sprout = Some(sprout.to_string());
-            store.save(field, project, &saved).map_err(state_error)?;
-        }
-    }
+    // Also with no project open: a general field comes back to the sprout it was on.
+    store
+        .remember_focus(field, project, sprout)
+        .map_err(state_error)?;
     let instance = Instance {
         window: window.label().to_string(),
         sprout: sprout.to_string(),
@@ -328,13 +322,12 @@ pub fn lifecycle_blur(
 pub fn lifecycle_remembered(
     state: State<'_, LifecycleState>,
     field: String,
-    project: String,
+    project: Option<String>,
 ) -> Result<Option<String>, CommandError> {
-    Ok(state
+    state
         .store()
-        .load(&field, &project)
-        .map_err(state_error)?
-        .focused_sprout)
+        .remembered_focus(&field, project.as_deref())
+        .map_err(state_error)
 }
 
 /// Async: the memory is read to find the default budget.

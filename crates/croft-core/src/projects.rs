@@ -596,6 +596,10 @@ pub struct ProjectState {
     pub companion: crate::companions::CompanionState,
 }
 
+/// What a field's state is kept under while no project is open in it (a general field, or a field
+/// before its first project): the "project" slot of the store, like the window id for window state.
+pub const NO_PROJECT: &str = "_none";
+
 /// The folder under `state/` that holds window state; not a field id (those are made by Croft).
 const WINDOWS_DIR: &str = "_windows";
 
@@ -696,6 +700,43 @@ impl StateStore {
 
     /// Drops what one sprout saved in a field, in every project: part of uninstalling it.
     ///
+    /// The sprout that had the focus in this project last time, or in the field when `project` is
+    /// `None` (no project open): what coming back to it shows again.
+    ///
+    /// # Errors
+    ///
+    /// When the state file can't be read.
+    pub fn remembered_focus(
+        &self,
+        field: &str,
+        project: Option<&str>,
+    ) -> Result<Option<String>, ProjectsError> {
+        Ok(self
+            .load(field, project.unwrap_or(NO_PROJECT))?
+            .focused_sprout)
+    }
+
+    /// Writes down which sprout has the focus in this project, or in the field when `project` is
+    /// `None`. Nothing is written when it is already so.
+    ///
+    /// # Errors
+    ///
+    /// When a state file can't be read or written.
+    pub fn remember_focus(
+        &self,
+        field: &str,
+        project: Option<&str>,
+        sprout: &str,
+    ) -> Result<(), ProjectsError> {
+        let key = project.unwrap_or(NO_PROJECT);
+        let mut state = self.load(field, key)?;
+        if state.focused_sprout.as_deref() != Some(sprout) {
+            state.focused_sprout = Some(sprout.to_owned());
+            self.save(field, key, &state)?;
+        }
+        Ok(())
+    }
+
     /// # Errors
     ///
     /// When a state file can't be read or written.
