@@ -9,7 +9,8 @@
 use std::fs;
 
 use croft_core::companions::{
-    CompanionState, Mode, beside, integrations, list, set_integration, set_width, shown, toggle,
+    CompanionState, Mode, beside, integrations, list, rail, set_integration, set_width, shown,
+    toggle,
 };
 use croft_core::fields::{FieldSpec, Fields};
 use croft_core::paths::Paths;
@@ -62,6 +63,17 @@ impl World {
             "\n[interfaces]\nprovides = [\"devices@1\"]\n",
             "\n[[contributes.views]]\nid = \"mirror\"\npart = \"main\"\nentry = \"mirror.html\"\n\
              \n[[contributes.companions]]\nid = \"mirror\"\npart = \"main\"\ntitle = \"Devices\"\nview = \"mirror\"\n",
+        )
+    }
+
+    /// A source-control-like sprout: it provides `devices`, and its companion doesn't open beside
+    /// the sprout itself (`besideSelf = false`).
+    fn scm(&self) -> String {
+        self.sprout(
+            "scm",
+            "\n[interfaces]\nprovides = [\"devices@1\"]\n",
+            "\n[[contributes.views]]\nid = \"changes\"\npart = \"main\"\nentry = \"changes.html\"\n\
+             \n[[contributes.companions]]\nid = \"changes\"\npart = \"main\"\ntitle = \"Changes\"\nview = \"changes\"\nbesideSelf = false\n",
         )
     }
 
@@ -244,4 +256,76 @@ fn fr_48_the_rail_gets_the_sprouts_icon_and_none_when_it_has_no_icon() {
     );
     assert_eq!(of(&plain).icon, None);
     assert_eq!(of(&plain).icon_art, None);
+}
+
+#[test]
+fn fr_48_a_companion_can_opt_out_of_opening_beside_its_own_sprout() {
+    let world = World::new();
+    let scm = world.scm();
+    let tend = world.wanting("tend", "recommends");
+    let companions = list(&world.sprouts(), &world.field).unwrap();
+    assert!(!companions[0].beside_self);
+    let found = integrations(&world.sprouts(), &world.field).unwrap();
+    let state = CompanionState::default();
+    // Beside its own sprout nothing opens; beside a partner it still does.
+    assert!(shown(&companions, &found, &state, Some(&scm)).is_none());
+    assert_eq!(
+        shown(&companions, &found, &state, Some(&tend)).map(croft_core::companions::Companion::key),
+        Some(format!("{scm}/changes"))
+    );
+}
+
+#[test]
+fn fr_48_the_rail_lists_only_the_companions_that_may_show_beside_the_focused_sprout() {
+    let world = World::new();
+    let scm = world.scm();
+    let tend = world.wanting("tend", "recommends");
+    let pollen = world.sprout("pollen", "", "");
+    let companions = list(&world.sprouts(), &world.field).unwrap();
+    let found = integrations(&world.sprouts(), &world.field).unwrap();
+    let state = CompanionState::default();
+    let keys = |focused: Option<&str>| -> Vec<String> {
+        rail(&companions, &found, &state, focused)
+            .into_iter()
+            .map(croft_core::companions::Companion::key)
+            .collect()
+    };
+    // Beside the sprout the companion belongs to (opted out), and beside one it has no
+    // integration with: no rail at all.
+    assert!(keys(Some(&scm)).is_empty());
+    assert!(keys(Some(&pollen)).is_empty());
+    // Beside its partner it is listed.
+    assert_eq!(keys(Some(&tend)), [format!("{scm}/changes")]);
+    // With nothing focused the rail lists them all.
+    assert_eq!(keys(None), [format!("{scm}/changes")]);
+}
+
+#[test]
+fn fr_48_a_companion_that_is_open_stays_in_the_rail_so_it_can_be_closed() {
+    let world = World::new();
+    let scm = world.scm();
+    let pollen = world.sprout("pollen", "", "");
+    let companions = list(&world.sprouts(), &world.field).unwrap();
+    let found = integrations(&world.sprouts(), &world.field).unwrap();
+    let key = format!("{scm}/changes");
+    let mut state = CompanionState::default();
+    // The sprout asked for it (`companions.show`) beside Pollen, which it has no integration with.
+    croft_core::companions::show(&mut state, &key, &pollen);
+    let listed = rail(&companions, &found, &state, Some(&pollen));
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].key(), key);
+}
+
+#[test]
+fn fr_48_a_companion_without_the_opt_out_still_opens_beside_its_own_sprout() {
+    let world = World::new();
+    let greenhouse = world.greenhouse();
+    let companions = list(&world.sprouts(), &world.field).unwrap();
+    assert!(companions[0].beside_self);
+    let found = integrations(&world.sprouts(), &world.field).unwrap();
+    let state = CompanionState::default();
+    assert_eq!(
+        rail(&companions, &found, &state, Some(&greenhouse)).len(),
+        1
+    );
 }
