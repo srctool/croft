@@ -81,6 +81,7 @@ import { getLayout, type Layout } from "./layout.ts";
 import { Controller, keyOf } from "./lifecycle/controller.ts";
 import type { CroftStage } from "./lifecycle/croft-stage.ts";
 import type { StageArea } from "./lifecycle/divider.ts";
+import { restoredSprout } from "./lifecycle/restore.ts";
 import { appLifecycle, type Lifecycle } from "./lifecycle.ts";
 import { appLooks, defaultLook, type IconLook, type Looks } from "./look.ts";
 import "./companion/croft-companion.ts";
@@ -516,12 +517,13 @@ export class CroftApp extends LitElement {
     // NFR-3: from the project changing to its focused sprout's view being shown.
     const switching = arrived && project !== null && project !== before.project;
     if (switching) performance.mark("croft:project-switch");
-    // Coming to a project brings back the sprout that was focused there.
-    if (moved && arrived && project) {
+    // Coming to a project, or to a field with none open, brings back the sprout that was on.
+    if (moved && arrived) {
       const remembered = await this.lifecycle.remembered(field, project);
-      if (remembered && this.dock.items.some((i) => i.id === remembered)) {
-        this.focused = remembered;
-        this.stageAt = { field, project, sprout: remembered };
+      const back = restoredSprout(remembered, this.dock.items);
+      if (back) {
+        this.focused = back;
+        this.stageAt = { field, project, sprout: back };
       }
     }
     await this.controller.show(field, project, this.focused);

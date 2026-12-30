@@ -55,7 +55,7 @@ export interface Lifecycle {
   /** No companion is shown (collapsed, or none beside the focused sprout). */
   companionHide(): Promise<void>;
   /** The sprout that had the focus in this project, last time. */
-  remembered(field: string, project: string): Promise<string | null>;
+  remembered(field: string, project: string | null): Promise<string | null>;
   /** What to freeze now, while the live views don't fit the budget. */
   nextFreeze(): Promise<Instance | null>;
   save(field: string, instance: Instance, state: string): Promise<void>;
