@@ -717,3 +717,36 @@ test("FR-4 workbench.side reports the side area's width and every change reaches
     ErrorCode.NotAvailable,
   );
 });
+
+test("FR-61 ui.setTabs keeps the strip and refuses what breaks its limits", async () => {
+  const host = withManifest([]);
+  const { endpoint, notified } = recorder();
+  host.attach("view", endpoint);
+  await host.call(view, "ui.setTabs", {
+    tabs: [
+      { id: "a", title: "A" },
+      { id: "b", title: "B", dirty: true },
+    ],
+    activeId: "b",
+  });
+  assert.equal(host.tabs?.activeId, "b");
+  assert.equal(host.tabs?.tabs.length, 2);
+  for (const params of [
+    {},
+    { tabs: Array.from({ length: 33 }, (_, i) => ({ id: `t${i}`, title: "T" })) },
+    {
+      tabs: [
+        { id: "a", title: "A" },
+        { id: "a", title: "B" },
+      ],
+    },
+    { tabs: [{ id: "a", title: "x".repeat(65) }] },
+    { tabs: [{ id: "a", title: "A" }], activeId: "nope" },
+  ]) {
+    assert.equal(await code(host.call(view, "ui.setTabs", params)), ErrorCode.InvalidParams);
+  }
+  // A refused call leaves the strip as it was; what the user does reaches the view.
+  assert.equal(host.tabs?.activeId, "b");
+  host.notify("view", "ui.tabActivated", { id: "a" });
+  assert.deepEqual(notified, [{ method: "ui.tabActivated", params: { id: "a" } }]);
+});

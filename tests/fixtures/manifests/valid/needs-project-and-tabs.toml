@@ -1,0 +1,23 @@
+# A sprout that works with no project open (needsProject = false) and sends its own tabs (0.12.0).
+id = "test.needs-project-and-tabs"
+name = "Needs no project, own tabs"
+version = "1.0.0"
+api = "^0.12"
+license = "Apache-2.0"
+
+[field]
+needsProject = false
+
+[[parts]]
+id = "main"
+required = true
+
+[[contributes.tabs]]
+part = "main"
+
+[[contributes.companions]]
+id = "notes"
+part = "main"
+title = "Notes"
+entry = "notes.html"
+icon = "notes.svg"

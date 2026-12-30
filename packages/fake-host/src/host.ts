@@ -170,6 +170,8 @@ export class FakeHost {
   readonly calls: CallRecord[] = [];
   readonly notifications: Array<{ level: string; title?: string; message: string }> = [];
   readonly statusItems = new Map<string, Record<string, unknown>>();
+  /** The strip the sprout sent with `ui.setTabs`, as the host would draw it (`null`: none sent). */
+  tabs: { tabs: readonly Record<string, unknown>[]; activeId?: string } | null = null;
   readonly commands = new Map<string, { title: string; endpoint: string }>();
   readonly jobs = new Map<
     string,
@@ -783,6 +785,30 @@ export class FakeHost {
       },
       "ui.statusItem": (_context, params) => {
         this.statusItems.set(str(params, "id"), params);
+        return null;
+      },
+      "ui.setTabs": (_context, params) => {
+        const tabs = params.tabs;
+        if (!Array.isArray(tabs) || tabs.length > 32)
+          throw invalid("`tabs` must be at most 32 tabs");
+        const ids = new Set<string>();
+        for (const tab of tabs as Record<string, unknown>[]) {
+          const id = tab.id;
+          if (typeof id !== "string" || id === "" || id.length > 128 || ids.has(id)) {
+            throw invalid("each tab needs its own `id` of 1 to 128 characters");
+          }
+          if (typeof tab.title !== "string" || tab.title.length > 64) {
+            throw invalid("each tab needs a `title` of at most 64 characters");
+          }
+          ids.add(id);
+        }
+        if (params.activeId !== undefined && !ids.has(String(params.activeId))) {
+          throw invalid("`activeId` must be one of the tabs' ids");
+        }
+        this.tabs = {
+          tabs: tabs as Record<string, unknown>[],
+          ...(typeof params.activeId === "string" ? { activeId: params.activeId } : {}),
+        };
         return null;
       },
 

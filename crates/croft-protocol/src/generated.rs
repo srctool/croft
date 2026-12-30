@@ -5265,6 +5265,71 @@ pub struct UiResourceMenuResult {
 pub struct UiSetFullScreenParams {
     pub on: bool,
 }
+///Replaces the tabs the host draws in the top bar while this sprout is the active one. Only a sprout that declares `contributes.tabs` has them shown; for another the host keeps them unseen. At most 32 tabs with unique ids, titles up to 64 characters, no icons yet; `activeId`, when given, is one of the ids. The host may coalesce quick updates. No permission is needed.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct UiSetTabsParams {
+    #[serde(rename = "activeId", skip_serializing_if = "::std::option::Option::is_none")]
+    pub active_id: ::std::option::Option<UiSetTabsParamsActiveId>,
+    pub tabs: ::std::vec::Vec<UiTab>,
+}
+///`UiSetTabsParamsActiveId`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct UiSetTabsParamsActiveId(::std::string::String);
+impl ::std::ops::Deref for UiSetTabsParamsActiveId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<UiSetTabsParamsActiveId> for ::std::string::String {
+    fn from(value: UiSetTabsParamsActiveId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for UiSetTabsParamsActiveId {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for UiSetTabsParamsActiveId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 128usize {
+            return Err("longer than 128 characters".into());
+        }
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for UiSetTabsParamsActiveId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for UiSetTabsParamsActiveId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
 ///`UiStatusItemParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct UiStatusItemParams {
@@ -5322,6 +5387,277 @@ impl ::std::convert::TryFrom<::std::string::String> for UiStatusItemParamsId {
     }
 }
 impl<'de> ::serde::Deserialize<'de> for UiStatusItemParamsId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///One tab of the strip a sprout sends. `id` is the sprout's own and opaque: it is not a Croft project.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct UiTab {
+    ///Shows the close button (default true).
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub closable: ::std::option::Option<bool>,
+    ///Shows the unsaved mark.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub dirty: ::std::option::Option<bool>,
+    pub id: UiTabId,
+    pub title: UiTabTitle,
+}
+///The user chose a tab of the strip, or moved to it with the keyboard.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct UiTabActivatedParams {
+    pub id: UiTabActivatedParamsId,
+}
+///`UiTabActivatedParamsId`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct UiTabActivatedParamsId(::std::string::String);
+impl ::std::ops::Deref for UiTabActivatedParamsId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<UiTabActivatedParamsId> for ::std::string::String {
+    fn from(value: UiTabActivatedParamsId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for UiTabActivatedParamsId {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for UiTabActivatedParamsId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for UiTabActivatedParamsId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for UiTabActivatedParamsId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///The user closed a tab. The strip changes only when the sprout sends the new tabs.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct UiTabClosedParams {
+    pub id: UiTabClosedParamsId,
+}
+///`UiTabClosedParamsId`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct UiTabClosedParamsId(::std::string::String);
+impl ::std::ops::Deref for UiTabClosedParamsId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<UiTabClosedParamsId> for ::std::string::String {
+    fn from(value: UiTabClosedParamsId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for UiTabClosedParamsId {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for UiTabClosedParamsId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for UiTabClosedParamsId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for UiTabClosedParamsId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///`UiTabId`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct UiTabId(::std::string::String);
+impl ::std::ops::Deref for UiTabId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<UiTabId> for ::std::string::String {
+    fn from(value: UiTabId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for UiTabId {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for UiTabId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 128usize {
+            return Err("longer than 128 characters".into());
+        }
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for UiTabId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for UiTabId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///The user pressed the + button of the strip.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(transparent)]
+pub struct UiTabRequestedParams(
+    pub ::serde_json::Map<::std::string::String, ::serde_json::Value>,
+);
+impl ::std::ops::Deref for UiTabRequestedParams {
+    type Target = ::serde_json::Map<::std::string::String, ::serde_json::Value>;
+    fn deref(&self) -> &::serde_json::Map<::std::string::String, ::serde_json::Value> {
+        &self.0
+    }
+}
+impl ::std::convert::From<UiTabRequestedParams>
+for ::serde_json::Map<::std::string::String, ::serde_json::Value> {
+    fn from(value: UiTabRequestedParams) -> Self {
+        value.0
+    }
+}
+impl ::std::convert::From<::serde_json::Map<::std::string::String, ::serde_json::Value>>
+for UiTabRequestedParams {
+    fn from(
+        value: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
+    ) -> Self {
+        Self(value)
+    }
+}
+///`UiTabTitle`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct UiTabTitle(::std::string::String);
+impl ::std::ops::Deref for UiTabTitle {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<UiTabTitle> for ::std::string::String {
+    fn from(value: UiTabTitle) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for UiTabTitle {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for UiTabTitle {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 64usize {
+            return Err("longer than 64 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for UiTabTitle {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for UiTabTitle {
     fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
     where
         D: ::serde::Deserializer<'de>,
@@ -6383,11 +6719,39 @@ pub const METHODS: &[MethodInfo] = &[
         result: Some("Null"),
     },
     MethodInfo {
+        name: "ui.setTabs",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("UiSetTabsParams"),
+        result: Some("Null"),
+    },
+    MethodInfo {
         name: "ui.statusItem",
         kind: MethodKind::Request,
         direction: Direction::SproutToHost,
         params: Some("UiStatusItemParams"),
         result: Some("Null"),
+    },
+    MethodInfo {
+        name: "ui.tabActivated",
+        kind: MethodKind::Notification,
+        direction: Direction::HostToSprout,
+        params: Some("UiTabActivatedParams"),
+        result: None,
+    },
+    MethodInfo {
+        name: "ui.tabClosed",
+        kind: MethodKind::Notification,
+        direction: Direction::HostToSprout,
+        params: Some("UiTabClosedParams"),
+        result: None,
+    },
+    MethodInfo {
+        name: "ui.tabRequested",
+        kind: MethodKind::Notification,
+        direction: Direction::HostToSprout,
+        params: Some("UiTabRequestedParams"),
+        result: None,
     },
     MethodInfo {
         name: "workbench.current",

@@ -424,3 +424,44 @@ fn fr_40_clipboard_write_and_read_need_their_own_declaration_and_serve_text_only
         Err(-32000)
     );
 }
+
+#[test]
+fn fr_61_ui_set_tabs_shows_a_strip_and_refuses_what_breaks_its_limits() {
+    let world = World::new();
+    let s = world.sprout("one", NOTHING);
+    let tabs = |n: usize| -> Value {
+        (0..n)
+            .map(|i| json!({ "id": format!("t{i}"), "title": format!("Tab {i}") }))
+            .collect()
+    };
+    let ok = json!({ "tabs": tabs(2), "activeId": "t1" });
+    assert_eq!(world.call(&s, "ui.setTabs", ok.clone()), Ok(Value::Null));
+    assert_eq!(
+        world.call(&s, "ui.setTabs", json!({ "tabs": [] })),
+        Ok(Value::Null)
+    );
+    assert_eq!(
+        world.call(&s, "ui.setTabs", json!({ "tabs": tabs(32) })),
+        Ok(Value::Null)
+    );
+    let shown = world.shown();
+    assert_eq!((shown[0].0.as_str(), &shown[0].1), ("tabs", &ok));
+    let before = shown.len();
+    for params in [
+        json!({}),
+        json!({ "tabs": tabs(33) }),
+        json!({ "tabs": [{ "id": "a", "title": "A" }, { "id": "a", "title": "B" }] }),
+        json!({ "tabs": [{ "id": "", "title": "A" }] }),
+        json!({ "tabs": [{ "id": "a" }] }),
+        json!({ "tabs": [{ "id": "a", "title": "x".repeat(65) }] }),
+        json!({ "tabs": tabs(2), "activeId": "nope" }),
+    ] {
+        assert_eq!(
+            world.call(&s, "ui.setTabs", params.clone()),
+            Err(-32602),
+            "{params}"
+        );
+    }
+    // Nothing refused reaches the host's strip.
+    assert_eq!(world.shown().len(), before);
+}
