@@ -105,8 +105,12 @@ fn dto(
     let integrations = companions::integrations(sprouts, field).map_err(failed)?;
     let shown =
         companions::shown(&list, &integrations, state, focused).map(companions::Companion::key);
+    let listed: Vec<companions::Companion> = companions::rail(&list, &integrations, state, focused)
+        .into_iter()
+        .cloned()
+        .collect();
     Ok(CompanionsDto {
-        rail: list
+        rail: listed
             .into_iter()
             .map(|c| CompanionDto {
                 key: c.key(),

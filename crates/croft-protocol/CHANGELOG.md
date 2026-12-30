@@ -6,6 +6,9 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ## [Unreleased]
 
+### Added
+- **`besideSelf` on `contributes.companions`** (srctool/croft, the companion rail). `besideSelf = false` keeps a companion from opening beside the sprout it belongs to; it still opens beside the sprouts it has an integration with. The default is `true`, as before. Companion rail: it lists, beside the focused sprout, only the companions that may show there (its own, unless it opted out, and those of the sprouts it has a turned-on integration with, plus the one that is open), and is hidden when there are none. Needs the next minor, `0.11.0`; not a version bump in this change.
+
 ## [0.10.2], 2026-12-29
 
 ### Fixed
