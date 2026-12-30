@@ -208,6 +208,7 @@ fn fr21_an_installed_package_shows_the_key_it_was_signed_with_and_its_icon() {
                 ..Confirmed::default()
             },
             allow_downgrade: false,
+            computer: false,
         },
     )
     .unwrap();

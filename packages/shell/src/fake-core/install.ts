@@ -54,6 +54,7 @@ export function createFakeInstaller(
         warnings: [],
         icon: null,
         digest: path,
+        adds_computer: false,
       };
       return review;
     },

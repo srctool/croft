@@ -33,6 +33,8 @@ export interface Review {
   /** SVG source, or `null` to draw the initial. */
   readonly icon: string | null;
   readonly digest: string;
+  /** An update that adds access to every file on the computer: it needs its own yes. */
+  readonly adds_computer: boolean;
 }
 
 export interface Choice {
@@ -41,6 +43,8 @@ export interface Choice {
   readonly new_key: boolean;
   readonly key_change: boolean;
   readonly downgrade: boolean;
+  /** Yes to an update that adds access to every file on the computer. */
+  readonly computer: boolean;
 }
 
 export interface InstalledSprout {

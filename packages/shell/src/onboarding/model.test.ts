@@ -48,6 +48,12 @@ test("FR-1 only unsigned, a changed key or an older version need a yes", async (
   expect(question({ ...review, trust: "changed" })).toContain("signing key changed");
   expect(question({ ...review, change: "downgrade", from: "2.0.0" })).toContain("2.0.0");
   expect(choiceFor({ ...review, trust: "unsigned" }, [], false).unsigned).toBe(false);
+  // An update that adds access to every file on the computer asks once more, on its own.
+  const wide = { ...review, change: "update" as const, from: "1.0.0", adds_computer: true };
+  expect(question(wide)).toBe("Allow this update to reach every file on this computer");
+  expect(choiceFor(wide, ["main"], false).computer).toBe(false);
+  expect(choiceFor(wide, ["main"], true).computer).toBe(true);
+  expect(choiceFor(review, ["main"], true).computer).toBe(false);
   expect(choiceFor({ ...review, trust: "changed" }, [], true).key_change).toBe(true);
 });
 

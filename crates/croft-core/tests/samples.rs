@@ -95,6 +95,7 @@ impl World {
                     ..Confirmed::default()
                 },
                 allow_downgrade: false,
+                computer: false,
             },
         )
         .unwrap()

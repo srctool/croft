@@ -287,3 +287,64 @@ fn fr_42_an_unanswered_prompt_that_is_cancelled_denies_the_call() {
     assert!(!broker.answer(prompt.id, Answer::Always).unwrap());
     assert!(broker.grants().unwrap().is_empty());
 }
+
+#[test]
+fn fr_41_whole_computer_access_needs_the_declaration_and_the_users_yes_and_can_be_taken_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = Paths::under(dir.path());
+    let broker = Broker::new(paths);
+    let reads = [json!({ "fs": { "read": ["computer"] } })];
+    let nothing: [Value; 0] = [];
+    let folder = || Request::ProjectsOpen(PathBuf::from(format!("{DRIVE}/Volumes/Music")));
+    let ctx = |p| context(p, None);
+    // Declared but not yet accepted: a folder asks, and no file call goes through.
+    assert_eq!(outcome(&broker, &ctx(&reads), &folder()), Ask);
+    assert_eq!(
+        outcome(&broker, &ctx(&reads), &read(Target::Project)),
+        Deny(Reason::Undeclared)
+    );
+    // Accepted at install: any folder opens with no question, and the files read; nothing writes.
+    broker.allow_computer("test.sprout").unwrap();
+    assert_eq!(outcome(&broker, &ctx(&reads), &folder()), Allow);
+    assert_eq!(
+        outcome(&broker, &ctx(&reads), &read(Target::Project)),
+        Allow
+    );
+    assert_eq!(
+        outcome(&broker, &ctx(&reads), &write(Target::Project)),
+        Deny(Reason::Undeclared)
+    );
+    // Accepted but not declared (an older version, or another manifest): nothing changes.
+    assert_eq!(outcome(&broker, &ctx(&nothing), &folder()), Ask);
+    // Another sprout never gets it.
+    let other = Context {
+        sprout: "test.other",
+        ..ctx(&reads)
+    };
+    assert_eq!(outcome(&broker, &other, &folder()), Ask);
+    // Settings takes it back: the question returns.
+    broker
+        .revoke("test.sprout", "", croft_core::broker::COMPUTER)
+        .unwrap();
+    assert_eq!(outcome(&broker, &ctx(&reads), &folder()), Ask);
+    assert_eq!(
+        outcome(&broker, &ctx(&reads), &read(Target::Project)),
+        Deny(Reason::Undeclared)
+    );
+}
+
+#[test]
+fn fr_41_whole_computer_write_lets_a_sprout_change_files_it_opened() {
+    let dir = tempfile::tempdir().unwrap();
+    let broker = Broker::new(Paths::under(dir.path()));
+    let both = [json!({ "fs": { "read": ["computer"], "write": ["computer"] } })];
+    assert_eq!(
+        outcome(&broker, &context(&both, None), &write(Target::Project)),
+        Deny(Reason::Undeclared)
+    );
+    broker.allow_computer("test.sprout").unwrap();
+    assert_eq!(
+        outcome(&broker, &context(&both, None), &write(Target::Project)),
+        Allow
+    );
+}
