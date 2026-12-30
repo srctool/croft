@@ -155,7 +155,7 @@
       }
     },
     "permissions": {
-      "description": "What the part may do once the user approves (Security and Permissions). Scopes: fs takes project, storage or a named path; process takes executable names, never a shell; network takes host names.",
+      "description": "What the part may do once the user approves (Security and Permissions). Scopes: fs takes project, storage, `computer` (every folder and disk: shown at install as \"read and change every file on this computer\", accepted once there, asked again when an update adds it, and taken back in Settings) or a named path; process takes executable names, never a shell; network takes host names.",
       "type": "object",
       "additionalProperties": false,
       "properties": {

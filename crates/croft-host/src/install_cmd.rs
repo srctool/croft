@@ -61,6 +61,8 @@ pub struct ReviewDto {
     /// SVG source, or `null` to draw the initial.
     pub icon: Option<String>,
     pub digest: String,
+    /// An update that adds access to every file on the computer: it needs its own yes.
+    pub adds_computer: bool,
 }
 
 impl From<ReviewPart> for ReviewPartDto {
@@ -106,6 +108,7 @@ fn review_dto(path: String, r: Review) -> ReviewDto {
         warnings: r.warnings,
         icon: r.icon,
         digest: r.digest,
+        adds_computer: r.adds_computer,
     }
 }
 
@@ -116,6 +119,8 @@ pub struct ChoiceDto {
     pub new_key: bool,
     pub key_change: bool,
     pub downgrade: bool,
+    /// The user said yes to an update that adds access to every file on the computer.
+    pub computer: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -186,6 +191,7 @@ pub async fn install_commit(
             key_change: choice.key_change,
         },
         allow_downgrade: choice.downgrade,
+        computer: choice.computer,
     };
     let id = installer::install(&state.0, &PathBuf::from(path), &digest, &field, &choice)?;
     // An update's old helper stops; the next call starts the new one.

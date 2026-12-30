@@ -13,6 +13,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
+use crate::broker::Broker;
 use crate::dock;
 use crate::package::{Confirmed, Limits, Package, PackageError, PartInfo, Trust, TrustStore};
 use crate::paths::Paths;
@@ -32,6 +33,10 @@ pub enum InstallerError {
     Io(PathBuf, io::Error),
     #[error("{0}")]
     NoProvider(String),
+    #[error("this update adds access to every file on this computer; say yes to that first")]
+    ComputerNotConfirmed,
+    #[error(transparent)]
+    Broker(#[from] crate::broker::BrokerError),
 }
 
 impl InstallerError {
@@ -44,6 +49,8 @@ impl InstallerError {
             Self::Sprouts(e) => e.code(),
             Self::Io(..) => "croft-installer-inspect-io",
             Self::NoProvider(_) => "croft-installer-install-noProvider",
+            Self::ComputerNotConfirmed => "croft-installer-install-computer",
+            Self::Broker(_) => "croft-installer-install-broker",
         }
     }
 }
@@ -109,9 +116,23 @@ pub fn plain_permissions(permissions: &Value) -> Vec<String> {
         path => format!("files in {path}"),
     };
     let mut words = Vec::new();
+    // "computer" is not a place but all of them: said once, and as plainly as it can be.
+    let computer = |access: &str| {
+        list(permissions.get("fs").and_then(|fs| fs.get(access)))
+            .iter()
+            .any(|scope| scope == "computer")
+    };
+    match (computer("read"), computer("write")) {
+        (true, true) => words.push("Read and change every file on this computer".to_string()),
+        (true, false) => words.push("Read every file on this computer".to_string()),
+        (false, true) => words.push("Change every file on this computer".to_string()),
+        (false, false) => {}
+    }
     for (access, verb) in [("read", "Read"), ("write", "Change")] {
         for scope in list(permissions.get("fs").and_then(|fs| fs.get(access))) {
-            words.push(format!("{verb} {}", place(&scope)));
+            if scope != "computer" {
+                words.push(format!("{verb} {}", place(&scope)));
+            }
         }
     }
     if !list(permissions.get("fs").and_then(|fs| fs.get("direct"))).is_empty() {
@@ -166,6 +187,40 @@ pub fn plain_permissions(permissions: &Value) -> Vec<String> {
         words.push("Open a terminal, which can run anything you can".to_string());
     }
     words
+}
+
+/// Whether any of these permissions asks for the whole computer (`fs.read` or `fs.write` with
+/// `"computer"`).
+fn asks_for_computer<'a>(permissions: impl IntoIterator<Item = &'a Value>) -> bool {
+    permissions.into_iter().any(|p| {
+        ["read", "write"].iter().any(|access| {
+            p.get("fs")
+                .and_then(|fs| fs.get(*access))
+                .and_then(Value::as_array)
+                .is_some_and(|scopes| scopes.iter().any(|s| s.as_str() == Some("computer")))
+        })
+    })
+}
+
+/// Whether the sprout installed now already asks for the whole computer.
+fn installed_asks_for_computer(sprouts: &Sprouts, id: &str) -> bool {
+    let Some(installed) = sprouts
+        .list()
+        .ok()
+        .and_then(|all| all.into_iter().find(|s| s.id == id && !s.dev))
+    else {
+        return false;
+    };
+    let Ok(manifest) = sprouts.manifest(&installed) else {
+        return false;
+    };
+    let parts = manifest.get("parts").and_then(Value::as_array);
+    asks_for_computer(
+        parts
+            .into_iter()
+            .flatten()
+            .filter_map(|part| part.get("permissions")),
+    )
 }
 
 /// `"80MB"`, `"1.5 GB"` or `"512KB"` in megabytes, rounded up.
@@ -248,6 +303,9 @@ pub struct Review {
     /// Identifies the bytes that were reviewed; [`install`] refuses others.
     pub digest: String,
     pub dev: bool,
+    /// An update of an installed sprout that adds whole-computer access, which it didn't have:
+    /// it needs a yes of its own ([`Choice::computer`]).
+    pub adds_computer: bool,
 }
 
 fn digest(bytes: &[u8]) -> String {
@@ -284,6 +342,13 @@ fn change(sprouts: &Sprouts, id: &str, version: &str) -> Result<Change, Installe
             from: installed.version,
         },
     })
+}
+
+/// Whether a sprout of this id is installed (not in dev), so a package of it is an update.
+fn change_is_update(sprouts: &Sprouts, id: &str) -> bool {
+    sprouts
+        .list()
+        .is_ok_and(|all| all.iter().any(|s| s.id == id && !s.dev))
 }
 
 /// What an extension needs from the sprouts installed (FR-28); `None` for a sprout.
@@ -332,6 +397,10 @@ pub fn inspect(paths: &Paths, path: &Path) -> Result<Review, InstallerError> {
                 icon: package.icon(),
                 digest,
                 dev: false,
+                adds_computer: asks_for_computer(
+                    package.parts.iter().filter_map(|p| p.permissions.as_ref()),
+                ) && !installed_asks_for_computer(&sprouts, &package.id)
+                    && change_is_update(&sprouts, &package.id),
                 id: package.id,
                 name: package.name,
                 version: package.version,
@@ -357,6 +426,7 @@ pub fn inspect(paths: &Paths, path: &Path) -> Result<Review, InstallerError> {
                 icon,
                 digest: digest(&manifest),
                 dev: true,
+                adds_computer: false,
                 id: found.id,
                 name: found.name,
                 version: found.version,
@@ -383,6 +453,8 @@ pub struct Choice {
     pub parts: Vec<String>,
     pub confirmed: Confirmed,
     pub allow_downgrade: bool,
+    /// The user said yes to an update that adds whole-computer access.
+    pub computer: bool,
 }
 
 /// Installs what was reviewed (identified by `reviewed`, the review's digest), turns it on in
@@ -409,6 +481,16 @@ pub fn install(
             }
             let package = Package::from_bytes(bytes, &Limits::default())?;
             refuse_without_provider(&sprouts, &package.manifest_toml)?;
+            let wants_computer =
+                asks_for_computer(package.parts.iter().filter_map(|p| p.permissions.as_ref()));
+            // An update that adds whole-computer access asks once more, on its own.
+            if wants_computer
+                && !choice.computer
+                && change_is_update(&sprouts, &package.id)
+                && !installed_asks_for_computer(&sprouts, &package.id)
+            {
+                return Err(InstallerError::ComputerNotConfirmed);
+            }
             if change(&sprouts, &package.id, &package.version)? != Change::Same {
                 let mut store = TrustStore::load(&paths.trust_file())?;
                 sprouts.install(
@@ -419,6 +501,10 @@ pub fn install(
                     &mut store,
                 )?;
             }
+            if wants_computer {
+                // Pressing Install on the screen that says so is the yes; Settings can take it back.
+                Broker::new(paths.clone()).allow_computer(&package.id)?;
+            }
             package.id
         }
         Dropped::DevFolder => {
@@ -427,7 +513,11 @@ pub fn install(
                 return Err(InstallerError::Changed);
             }
             refuse_without_provider(&sprouts, &String::from_utf8_lossy(&manifest))?;
-            sprouts.add_dev(path)?.id
+            let found = sprouts.add_dev(path)?;
+            if asks_for_computer(found.parts.iter().filter_map(|p| p.permissions.as_ref())) {
+                Broker::new(paths.clone()).allow_computer(&found.id)?;
+            }
+            found.id
         }
         _ => return Err(InstallerError::NotASprout),
     };

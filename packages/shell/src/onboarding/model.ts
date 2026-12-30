@@ -54,6 +54,7 @@ export function question(review: Review): string | null {
   if (review.trust === "unsigned") return "Install anyway (unsigned)";
   if (review.trust === "changed") return "Install although the signing key changed";
   if (review.change === "downgrade") return `Replace ${review.from} with this older version`;
+  if (review.adds_computer) return "Allow this update to reach every file on this computer";
   return null;
 }
 
@@ -73,6 +74,7 @@ export function choiceFor(review: Review, parts: readonly string[], agreed: bool
     new_key: review.trust === "new",
     key_change: review.trust === "changed" && agreed,
     downgrade: review.change === "downgrade" && agreed,
+    computer: review.adds_computer && agreed,
   };
 }
 

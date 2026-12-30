@@ -6,6 +6,9 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ## [Unreleased]
 
+### Added
+- **`fs.read` and `fs.write` scope `"computer"`** (srctool/burrow). A sprout that declares `permissions = { fs = { read = ["computer"] } }` (and `write = ["computer"]` to change files too) can open any folder or disk with `projects.open`, with no question per folder, and read (and change) the files in what it opened. The install screen says "Read and change every file on this computer" (or "Read every file…"); pressing Install is the one yes, kept as a grant (`fs.computer`) that Settings › Permissions can revoke. An update that adds the scope to a sprout that didn't have it asks again, on its own, before it installs. Without the grant (revoked, or never given) the declaration does nothing and `projects.open` asks per folder as before. Needs the next minor, `0.11.0`; no version bump in this change.
+
 ## [0.10.2], 2026-12-29
 
 ### Fixed

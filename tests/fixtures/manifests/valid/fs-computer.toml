@@ -1,0 +1,11 @@
+# A sprout that reads and changes every file on the computer (fs scope "computer").
+id = "test.fs-computer"
+name = "Whole computer"
+version = "1.0.0"
+api = "^0.10"
+license = "Apache-2.0"
+
+[[parts]]
+id = "main"
+required = true
+permissions = { fs = { read = ["computer"], write = ["computer"] } }

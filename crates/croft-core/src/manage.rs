@@ -218,6 +218,9 @@ pub fn grant_words(what: &str) -> String {
     match what.split_once(':') {
         Some(("network", host)) => format!("Connect to {host}"),
         Some(("process", program)) => format!("Run {program}"),
+        _ if what == crate::broker::COMPUTER => {
+            "Open any folder or disk, with no question".to_owned()
+        }
         _ if what == "system.open" => "Open files in your computer's default apps".to_owned(),
         _ => what.to_owned(),
     }

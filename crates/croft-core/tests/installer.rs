@@ -47,6 +47,7 @@ fn choice(confirmed: Confirmed) -> Choice {
         parts: vec!["main".into()],
         confirmed,
         allow_downgrade: false,
+        computer: false,
     }
 }
 
@@ -191,6 +192,88 @@ fn fr21_permissions_are_written_in_plain_words() {
             "Open a terminal, which can run anything you can",
         ]
     );
+}
+
+#[test]
+fn fr21_whole_computer_access_is_said_once_and_plainly() {
+    let both = plain_permissions(&json!({ "fs": { "read": ["computer"], "write": ["computer"] } }));
+    assert_eq!(both, ["Read and change every file on this computer"]);
+    let read_only = plain_permissions(&json!({ "fs": { "read": ["computer", "storage"] } }));
+    assert_eq!(
+        read_only,
+        [
+            "Read every file on this computer",
+            "Read its own private files"
+        ]
+    );
+}
+
+fn computer_manifest(version: &str, scope: &str) -> String {
+    manifest("acme.c", version, "^0.7", false).replace(
+        "permissions = { fs = { read = [\"project\"] } }",
+        &format!("permissions = {{ fs = {{ read = [\"{scope}\"] }} }}"),
+    )
+}
+
+#[test]
+fn fr21_a_new_install_that_asks_for_the_computer_is_the_yes_and_an_update_that_adds_it_asks_again()
+{
+    let f = fixture();
+    let yes = Confirmed {
+        unsigned: true,
+        ..Confirmed::default()
+    };
+    let put = |version: &str, scope: &str, computer: bool| {
+        let path = f.file(
+            &format!("{version}.sprout"),
+            &Builder::new("acme.c", version)
+                .manifest(&computer_manifest(version, scope))
+                .build(),
+        );
+        let review = inspect(&f.paths, &path).unwrap();
+        let mut chosen = choice(yes);
+        chosen.computer = computer;
+        let result = install(&f.paths, &path, &review.digest, "software", &chosen);
+        (review, result)
+    };
+    let allowed = || {
+        croft_core::broker::Broker::new(f.paths.clone())
+            .grants()
+            .unwrap()
+            .iter()
+            .any(|g| g.sprout == "acme.c" && g.what == croft_core::broker::COMPUTER)
+    };
+    // Version 1 asks only for the project: no grant.
+    let (review, result) = put("1.0.0", "project", false);
+    assert!(!review.adds_computer);
+    result.unwrap();
+    assert!(!allowed());
+    // Version 2 adds the whole computer: the review says so, and installing without the yes is
+    // refused and writes nothing.
+    let (review, result) = put("2.0.0", "computer", false);
+    assert!(review.adds_computer);
+    assert_eq!(
+        review.parts[0].permissions,
+        ["Read every file on this computer"]
+    );
+    assert!(matches!(result, Err(InstallerError::ComputerNotConfirmed)));
+    assert!(!allowed());
+    let installed = Sprouts::new(f.paths.clone()).list().unwrap();
+    assert_eq!(installed[0].version, "1.0.0");
+    // With the yes it installs and the grant is kept.
+    let (_, result) = put("2.0.0", "computer", true);
+    result.unwrap();
+    assert!(allowed());
+    // A sprout that asked for it from its first install needs no second yes.
+    let again = f.file(
+        "3.sprout",
+        &Builder::new("acme.c", "3.0.0")
+            .manifest(&computer_manifest("3.0.0", "computer"))
+            .build(),
+    );
+    let review = inspect(&f.paths, &again).unwrap();
+    assert!(!review.adds_computer);
+    install(&f.paths, &again, &review.digest, "software", &choice(yes)).unwrap();
 }
 
 /// An extension of `extends`. The keys go before the first table. `spec_for` checks the
