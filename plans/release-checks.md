@@ -41,6 +41,12 @@ and the tests, not the app on a screen. Check these on the release build and tel
 13. **The `croft` archive** runs the same as on macOS (item 8).
 
 
+## New in 0.11.0 (a pre-release: nothing below was run in a real window)
+
+- [ ] **Whole-computer permission** (a sprout whose manifest asks `fs.read = ["computer"]`, such as Burrow after its next release): the install screen says "Read every file on this computer" (and "Read and change…" with `write`); installing it is the one yes; the sprout then opens any folder or disk with no question per folder. Settings › Permissions lists "Open any folder or disk, with no question" with Revoke; after Revoke the sprout asks per folder again. An update that adds the scope to a sprout you already have asks once more, on its own, and refuses to install without that yes.
+- [ ] **A general field with several folders open** (Burrow): a file call for any folder the sprout has open is answered, not only the last one opened; an address in a folder it never opened is refused.
+- [ ] **Companion rail** (Graft with Tend): a companion that sets `besideSelf = false` is not offered beside its own sprout; the rail lists only the companions that may show beside the sprout in front, and is hidden when there are none. Graft's Source control still opens beside Tend.
+
 ## New in 0.10.2 (a pre-release: nothing below was run in a real window)
 
 - [ ] Nothing changes for normal use. For test runs: an app started with `CROFT_HOME=<a throwaway folder>` and `croft mcp` / `croft serve` started with the same `CROFT_HOME` use that folder, and never touch your own fields, projects or files.

@@ -6,9 +6,14 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ## [Unreleased]
 
+## [0.11.0], 2026-12-30
+
 ### Added
 - **`besideSelf` on `contributes.companions`** (srctool/croft, the companion rail). `besideSelf = false` keeps a companion from opening beside the sprout it belongs to; it still opens beside the sprouts it has an integration with. The default is `true`, as before. Companion rail: it lists, beside the focused sprout, only the companions that may show there (its own, unless it opted out, and those of the sprouts it has a turned-on integration with, plus the one that is open), and is hidden when there are none. Needs the next minor, `0.11.0`; not a version bump in this change.
 - **`fs.read` and `fs.write` scope `"computer"`** (srctool/burrow). A sprout that declares `permissions = { fs = { read = ["computer"] } }` (and `write = ["computer"]` to change files too) can open any folder or disk with `projects.open`, with no question per folder, and read (and change) the files in what it opened. The install screen says "Read and change every file on this computer" (or "Read every file…"); pressing Install is the one yes, kept as a grant (`fs.computer`) that Settings › Permissions can revoke. An update that adds the scope to a sprout that didn't have it asks again, on its own, before it installs. Without the grant (revoked, or never given) the declaration does nothing and `projects.open` asks per folder as before. Needs the next minor, `0.11.0`; no version bump in this change.
+
+### Version
+- **The plugin API is `0.11.0`**, for `croft-protocol`, `srctool-sprout`, `@srctool/sprout` and `@srctool/fake-host`: an addition under 1.0 is a minor. `api = "^0.6"` to `"^0.10"` sprouts still load.
 
 ## [0.10.2], 2026-12-29
 
