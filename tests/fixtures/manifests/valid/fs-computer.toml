@@ -1,3 +1,5 @@
+# expect-warning: parts[0].permissions.fs.read | outside the project
+# expect-warning: parts[0].permissions.fs.write | outside the project
 # A sprout that reads and changes every file on the computer (fs scope "computer").
 id = "test.fs-computer"
 name = "Whole computer"
