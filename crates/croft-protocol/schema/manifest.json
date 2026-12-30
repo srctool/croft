@@ -119,7 +119,7 @@
         "systemActions": { "type": "array", "items": { "$ref": "#/definitions/systemAction" } },
         "viewTypes": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
         "keybindings": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
-        "companions": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
+        "companions": { "type": "array", "items": { "$ref": "#/definitions/companion" } },
         "openers": { "type": "array", "items": { "$ref": "#/definitions/opener" } },
         "statusItems": { "type": "array", "items": { "$ref": "#/definitions/statusItem" } },
         "fileTree": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
@@ -155,7 +155,7 @@
       }
     },
     "permissions": {
-      "description": "What the part may do once the user approves (Security and Permissions). Scopes: fs takes project, storage or a named path; process takes executable names, never a shell; network takes host names.",
+      "description": "What the part may do once the user approves (Security and Permissions). Scopes: fs takes project, storage, `computer` (every folder and disk: shown at install as \"read and change every file on this computer\", accepted once there, asked again when an update adds it, and taken back in Settings) or a named path; process takes executable names, never a shell; network takes host names.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -198,6 +198,15 @@
       "type": "object",
       "required": ["part"],
       "properties": { "part": { "$ref": "#/definitions/partId" } }
+    },
+    "companion": {
+      "description": "A companion view. Like any contribution it names its part; other keys pass. `besideSelf = false` keeps it from opening beside the sprout it belongs to (it still opens beside the sprouts it has an integration with); the default is true.",
+      "type": "object",
+      "required": ["part"],
+      "properties": {
+        "part": { "$ref": "#/definitions/partId" },
+        "besideSelf": { "type": "boolean" }
+      }
     },
     "startAction": {
       "description": "Something Croft does when it starts. `kind = \"sidecar\"` starts the sprout's sidecar (the `[sidecar]` table) while the sprout and the part are on; it keeps the sidecar's own `keepAlive`.",

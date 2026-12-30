@@ -493,7 +493,7 @@ export class CroftSettings extends LitElement {
               }
               ${sprout.grants.map(
                 (grant) => html`<p>
-                  You always allow: ${grant.words}${grant.here ? "" : " (in another project)"}
+                  You always allow: ${grant.words}${grant.here || grant.project === "" ? "" : " (in another project)"}
                   <camo-button
                     appearance="ghost"
                     text="Revoke"

@@ -97,6 +97,11 @@ pub enum Access {
     Write,
 }
 
+/// The grant that "whole computer" access is kept under (`fs = { read = ["computer"] }`): the user
+/// accepted it when installing the sprout, and Settings › Permissions can take it back. It
+/// belongs to no project.
+pub const COMPUTER: &str = "fs.computer";
+
 /// Where a file call goes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Target {
@@ -360,8 +365,15 @@ fn below_named(permissions: &[Value], pointer: &str, path: &Path) -> bool {
 }
 
 /// The rules that need no grant: allowed, denied, or `None` for "only if the user says so".
-fn rule(context: &Context<'_>, request: &Request, trusted: bool) -> Option<Result<(), Reason>> {
+fn rule(
+    context: &Context<'_>,
+    request: &Request,
+    trusted: bool,
+    computer: bool,
+) -> Option<Result<(), Reason>> {
     let permissions = context.permissions;
+    // Declared, and accepted at install and not taken back since: every folder and disk.
+    let everywhere = |pointer: &str| computer && declares(permissions, pointer, "computer");
     let declared = |yes: bool| Some(if yes { Ok(()) } else { Err(Reason::Undeclared) });
     match request {
         Request::Fs(access, target) => {
@@ -370,7 +382,7 @@ fn rule(context: &Context<'_>, request: &Request, trusted: bool) -> Option<Resul
                 Access::Write => "/fs/write",
             };
             declared(match target {
-                Target::Project => declares(permissions, pointer, "project"),
+                Target::Project => declares(permissions, pointer, "project") || everywhere(pointer),
                 Target::Storage => declares(permissions, pointer, "storage"),
                 Target::Path(path) => below_named(permissions, pointer, path),
             })
@@ -406,7 +418,10 @@ fn rule(context: &Context<'_>, request: &Request, trusted: bool) -> Option<Resul
                 .then_some(Err(Reason::Undeclared))
         }
         // No declaration: the user's answer is the only rule.
-        Request::ProjectsOpen(_) | Request::FsCopy(_) => None,
+        // With whole-computer access a folder opens with no question; without it, or when it was
+        // taken back, the user is asked as before.
+        Request::ProjectsOpen(_) => everywhere("/fs/read").then_some(Ok(())),
+        Request::FsCopy(_) => None,
         Request::Process(program) => {
             if listed(permissions, "/process").next().is_none() {
                 Some(Err(Reason::Undeclared))
@@ -456,7 +471,12 @@ impl Broker {
             return self.deny(context, request, Reason::Unreadable);
         };
         let trusted = context.project.is_some_and(|p| trust.projects.contains(p));
-        match rule(context, request, trusted) {
+        let computer = trust.grants.contains(&Grant {
+            sprout: context.sprout.to_owned(),
+            project: String::new(),
+            what: COMPUTER.to_owned(),
+        });
+        match rule(context, request, trusted, computer) {
             Some(Ok(())) => Check::Allowed,
             Some(Err(reason)) => self.deny(context, request, reason),
             None => {
@@ -630,6 +650,22 @@ impl Broker {
             } else {
                 trust.projects.remove(project);
             }
+        })
+    }
+
+    /// The user accepted whole-computer access for the sprout (at install, or after an update that
+    /// added it). Kept until [`Self::revoke`] takes it back.
+    ///
+    /// # Errors
+    ///
+    /// `trust.toml` can't be read or written.
+    pub fn allow_computer(&self, sprout: &str) -> Result<(), BrokerError> {
+        self.change(|trust| {
+            trust.grants.insert(Grant {
+                sprout: sprout.to_owned(),
+                project: String::new(),
+                what: COMPUTER.to_owned(),
+            });
         })
     }
 

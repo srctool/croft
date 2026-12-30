@@ -336,6 +336,8 @@ export type ChoiceDto = {
 	new_key: boolean,
 	key_change: boolean,
 	downgrade: boolean,
+	/**  The user said yes to an update that adds access to every file on the computer. */
+	computer: boolean,
 };
 
 export type CommandDto = {
@@ -1021,6 +1023,8 @@ export type ReviewDto_Deserialize = {
 	/**  SVG source, or `null` to draw the initial. */
 	icon?: string | null,
 	digest: string,
+	/**  An update that adds access to every file on the computer: it needs its own yes. */
+	adds_computer: boolean,
 };
 
 export type ReviewDto_Serialize = {
@@ -1042,6 +1046,8 @@ export type ReviewDto_Serialize = {
 	/**  SVG source, or `null` to draw the initial. */
 	icon: string | null,
 	digest: string,
+	/**  An update that adds access to every file on the computer: it needs its own yes. */
+	adds_computer: boolean,
 };
 
 export type ReviewPartDto = ReviewPartDto_Serialize | ReviewPartDto_Deserialize;

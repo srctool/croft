@@ -30,6 +30,10 @@ pub struct Companion {
     /// The sprout's icon (SVG source) and color tile art, for the rail; `None` draws its initial.
     pub icon: Option<String>,
     pub icon_art: Option<String>,
+    /// Opens by itself beside its own sprout (the default). `besideSelf = false` in the manifest
+    /// keeps it away from the sprout it belongs to: a sprout whose main view already shows what the
+    /// companion would, or that has no use for it there.
+    pub beside_self: bool,
 }
 
 impl Companion {
@@ -139,6 +143,10 @@ pub fn list(sprouts: &Sprouts, field: &str) -> Result<Vec<Companion>, SproutsErr
                 entry: entry.to_owned(),
                 icon: svg("icon"),
                 icon_art: svg("icon_art"),
+                beside_self: item
+                    .get("besideSelf")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true),
             });
         }
     }
@@ -244,6 +252,36 @@ pub fn beside(integrations: &[Integration], companion_sprout: &str, focused: &st
             .any(|i| i.on && i.provider == companion_sprout && i.partner == focused)
 }
 
+/// May this companion show beside `focused` by itself: its own sprout (unless it opted out with
+/// `besideSelf = false`), or a partner it has an available, turned-on integration with.
+#[must_use]
+pub fn connects(companion: &Companion, integrations: &[Integration], focused: &str) -> bool {
+    (companion.beside_self && companion.sprout == focused)
+        || integrations
+            .iter()
+            .any(|i| i.on && i.provider == companion.sprout && i.partner == focused)
+}
+
+/// What the rail lists for the focused sprout: the companions that may show beside it, and the one
+/// that is open now (so it can be closed). Empty, so the rail is hidden, when none connects. With
+/// no sprout focused it lists them all.
+#[must_use]
+pub fn rail<'a>(
+    companions: &'a [Companion],
+    integrations: &[Integration],
+    state: &CompanionState,
+    focused: Option<&str>,
+) -> Vec<&'a Companion> {
+    let Some(focused) = focused else {
+        return companions.iter().collect();
+    };
+    let open = shown(companions, integrations, state, Some(focused)).map(Companion::key);
+    companions
+        .iter()
+        .filter(|c| connects(c, integrations, focused) || open.as_deref() == Some(&c.key()))
+        .collect()
+}
+
 /// Which companion shows now, if any, for the focused sprout.
 #[must_use]
 pub fn shown<'a>(
@@ -257,7 +295,7 @@ pub fn shown<'a>(
         && (state.keep_open
             || state.follow
             || focused.is_some_and(|f| {
-                state.opened_on.as_deref() == Some(f) || beside(integrations, &companion.sprout, f)
+                state.opened_on.as_deref() == Some(f) || connects(companion, integrations, f)
             })
             || focused.is_none())
     {
@@ -266,7 +304,7 @@ pub fn shown<'a>(
     let focused = focused?;
     companions
         .iter()
-        .find(|c| !state.dismissed.contains(&c.key()) && beside(integrations, &c.sprout, focused))
+        .find(|c| !state.dismissed.contains(&c.key()) && connects(c, integrations, focused))
 }
 
 /// The rail icon was tapped: closes the companion if it shows, else opens it beside the focused
