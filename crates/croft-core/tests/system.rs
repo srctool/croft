@@ -1571,3 +1571,41 @@ fn fr_29_fs_copy_to_refuses_what_is_not_a_project_of_the_field_or_leaves_it() {
         Err(-32000)
     );
 }
+
+#[test]
+fn fr_40_a_general_field_answers_for_any_folder_the_sprout_has_open_not_only_the_last() {
+    let world = World::new();
+    world.general();
+    let id = world.sprout("files", "permissions = { fs = { read = [\"project\"] } }");
+    let first = world.root.path().join("first");
+    let second = world.root.path().join("second");
+    for (folder, text) in [(&first, "one"), (&second, "two")] {
+        fs::create_dir_all(folder).unwrap();
+        fs::write(folder.join("note.txt"), text).unwrap();
+    }
+    let picks = Arc::new(Picks(std::sync::Mutex::new(Some(first))));
+    world.api.set_folder_picker(picks.clone());
+    let one = world.call(&id, "projects.open", json!({})).unwrap()["project"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    *picks.0.lock().unwrap() = Some(second);
+    let two = world.call(&id, "projects.open", json!({})).unwrap()["project"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let read = |project: &str| {
+        world.call(
+            &id,
+            "fs.read",
+            json!({ "uri": format!("croft://local/{project}/note.txt") }),
+        )
+    };
+    // The folder opened last, and the one opened before it: both answer.
+    assert!(read(&two).is_ok());
+    assert!(read(&one).is_ok());
+    // An address in a folder the sprout never opened is still outside.
+    assert_eq!(read("p-unknown"), Err(-32000));
+    // The window's own project never shows in a general field.
+    assert_eq!(read("p1"), Err(-32000));
+}
