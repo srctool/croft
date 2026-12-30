@@ -446,7 +446,6 @@ fn fr_61_ui_set_tabs_shows_a_strip_and_refuses_what_breaks_its_limits() {
     );
     let shown = world.shown();
     assert_eq!((shown[0].0.as_str(), &shown[0].1), ("tabs", &ok));
-    let before = shown.len();
     for params in [
         json!({}),
         json!({ "tabs": tabs(33) }),
@@ -463,5 +462,5 @@ fn fr_61_ui_set_tabs_shows_a_strip_and_refuses_what_breaks_its_limits() {
         );
     }
     // Nothing refused reaches the host's strip.
-    assert_eq!(world.shown().len(), before);
+    assert!(world.shown().is_empty());
 }
