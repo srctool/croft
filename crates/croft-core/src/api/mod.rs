@@ -472,7 +472,7 @@ impl Api {
             field: origin.field,
             sprout: origin.sprout,
             endpoint: origin.endpoint,
-            project: hidden.last(),
+            project: named_in(&hidden, params).or_else(|| hidden.last()),
             open: &hidden,
         };
         let origin = if general { &own } else { origin };
@@ -509,6 +509,35 @@ impl Api {
         }
         result
     }
+}
+
+/// The hidden project a call names, if it names one the sprout has open: by the address in `uri`
+/// (or the first of `uris`), by `from`, or by `projectId`. A sprout may have several folders open
+/// in a general field, and a call on a folder it opened earlier must reach that folder, not only
+/// the one opened last.
+fn named_in<'a>(
+    hidden: &'a [crate::projects::Project],
+    params: &Value,
+) -> Option<&'a crate::projects::Project> {
+    let named = ["uri", "from"]
+        .iter()
+        .filter_map(|key| params.get(*key).and_then(Value::as_str))
+        .chain(
+            params
+                .get("uris")
+                .and_then(Value::as_array)
+                .and_then(|list| list.first())
+                .and_then(Value::as_str),
+        )
+        .find_map(|text| text.parse::<crate::address::Address>().ok())
+        .map(|address| address.project().to_owned())
+        .or_else(|| {
+            params
+                .get("projectId")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        })?;
+    hidden.iter().find(|p| p.id == named)
 }
 
 pub(crate) fn not_served(method: &str) -> CallError {
