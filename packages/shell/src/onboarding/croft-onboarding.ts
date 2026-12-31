@@ -156,6 +156,8 @@ export class CroftOnboarding extends LitElement {
   @property({ attribute: false }) installer!: Installer;
   @property({ attribute: false }) projects!: Projects;
   @property() mode: FlowMode = "first";
+  /** The first-setup window: it ends once the sprouts are in, and the project opens in the main window. */
+  @property({ type: Boolean }) setup = false;
   /** The sprout Back returns to when the flow is left ("Tend"). */
   @property() backTo = "";
   /** The field to install into, in `install` mode. */
@@ -326,7 +328,7 @@ export class CroftOnboarding extends LitElement {
       this.fail(error);
       return;
     }
-    if (this.mode === "install") this.finish();
+    if (this.mode === "install" || this.setup) this.finish();
     else this.step = "project";
   }
 

@@ -63,6 +63,24 @@ test("FR-1 Create your own field with three dropped sprouts installs all three",
   await expect(page.getByText(/Open a folder to use (Notes|Clock|Board)\./)).toBeVisible();
 });
 
+test("FR-64 the first-setup window ends once the sprouts are in, with no project step", async ({
+  page,
+}) => {
+  await page.goto("/?platform=mac&first&setup");
+  await expect(heading(page, "Welcome to Croft")).toBeVisible();
+  await button(page, "Get started").click();
+  await option(page, "Create your own field").click();
+  await page.keyboard.type("Software");
+  await button(page, "Next").click();
+  await drag(page, { type: "drop", paths: ["/d/notes.sprout"], y: 300 });
+  await expect(page.getByRole("listitem").filter({ hasText: "about 50 MB" })).toHaveCount(1);
+  await button(page, "Review").click();
+  await button(page, "Install").click();
+  // The project is opened in the main window, not here.
+  await expect(heading(page, "Open a project")).toHaveCount(0);
+  await expect(fieldButton(page)).toHaveAttribute("label", "Field: Software");
+});
+
 test("FR-21 Dev folder… picks a sprout folder and lists it as a dev sprout (L2-21)", async ({
   page,
 }) => {

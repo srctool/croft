@@ -219,6 +219,11 @@ export const commands = {
 	 *  or `requested` (the + button), and the sprout is told.
 	 */
 	uiTabEvent: (field: string, sprout: string, kind: string, id: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("ui_tab_event", { field, sprout, kind, id }, options),
+	/**
+	 *  The wizard is done: the main window takes the field it made, shows, and reads it; the wizard
+	 *  goes. Async because windows are changed from here.
+	 */
+	setupFinish: (options?: InvokeOptions) => __TAURI_INVOKE<null>("setup_finish", undefined, options),
 	/**  Async: it reads every sprout of the field. */
 	permissionsPage: (field: string, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<PermissionsDto_Serialize>("permissions_page", { field, project }, options),
 	/**  The user trusts, or stops trusting, a folder that is open in this window. */
