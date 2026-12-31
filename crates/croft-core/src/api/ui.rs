@@ -180,7 +180,11 @@ impl Api {
             }
             "ui.setTabs" => {
                 tabs_ok(params)?;
-                self.show(origin, "tabs", params);
+                // Only a sprout that declares `contributes.tabs` has a strip; for another the
+                // call is valid and changes nothing.
+                if self.declares_tabs(origin) {
+                    self.show(origin, "tabs", params);
+                }
             }
             "ui.quickPick" => return self.pick(origin, params),
             "ui.input" => {
@@ -401,5 +405,54 @@ impl Api {
                 .collect();
             Ok(json!({ "items": items }))
         }
+    }
+}
+
+impl Api {
+    /// Whether the calling sprout declares `[[contributes.tabs]]` in this field.
+    fn declares_tabs(&self, origin: &Origin<'_>) -> bool {
+        crate::sprouts::Sprouts::new(self.paths.clone())
+            .contributions(origin.field, origin.sprout)
+            .ok()
+            .and_then(|c| {
+                c.get("tabs")
+                    .and_then(Value::as_array)
+                    .map(|t| !t.is_empty())
+            })
+            .unwrap_or(false)
+    }
+
+    /// The user did something in a sprout's tab strip: the sprout is told (`ui.tabActivated`,
+    /// `ui.tabClosed`, `ui.tabRequested`). Anything else is refused.
+    ///
+    /// # Errors
+    ///
+    /// `-32602` when `kind` isn't one of `activated`, `closed` or `requested`, or `id` is missing.
+    pub fn tab_event(
+        &self,
+        field: &str,
+        sprout: &str,
+        kind: &str,
+        id: Option<&str>,
+    ) -> Result<(), CallError> {
+        let (method, params) = match (kind, id) {
+            ("activated", Some(id)) => ("ui.tabActivated", json!({ "id": id })),
+            ("closed", Some(id)) => ("ui.tabClosed", json!({ "id": id })),
+            ("requested", _) => ("ui.tabRequested", json!({})),
+            _ => {
+                return Err(invalid(
+                    "croft-ui-tabEvent-invalid",
+                    "A tab event is activated or closed (with an id), or requested.".to_owned(),
+                ));
+            }
+        };
+        self.notify(Notice::Deliver {
+            field: field.to_owned(),
+            sprout: sprout.to_owned(),
+            method,
+            params,
+            from: None,
+        });
+        Ok(())
     }
 }

@@ -17,6 +17,11 @@ and the tests, not the app on a screen. Check these on the release build and tel
 - **Bottom bar follows the sprout (V4):** with Graft in front the bar shows Graft's branch item;
   switch to another sprout and the branch item goes (nothing stays from a sprout you left). A
   sprout's helper that kept failing still shows its warning on every sprout. Jobs always show.
+- **The top bar follows the sprout (V6):** needs a sprout that sends tabs (Burrow, after it moves
+  to the new SDK; not yet any shipped sprout). With it in front, the top bar shows its tabs
+  instead of the project tabs, with the unsaved mark, a close button and a + button; choosing,
+  closing and + reach the sprout, and the strip changes only when the sprout sends new tabs;
+  Left and Right move between tabs. Switch to Graft and the project tabs come back.
 
 ## Any system
 1. **Start the app** from the installed build (not a dev run): it opens, the dock and the

@@ -175,6 +175,9 @@ impl World {
 
 const NOTHING: &str = "";
 
+/// A sprout that declares its own tabs for the top bar.
+const TABS: &str = "\n[[contributes.tabs]]\npart = \"main\"\n";
+
 #[test]
 fn fr_40_toasts_progress_badges_and_status_items_reach_the_shell() {
     let world = World::new();
@@ -428,7 +431,7 @@ fn fr_40_clipboard_write_and_read_need_their_own_declaration_and_serve_text_only
 #[test]
 fn fr_61_ui_set_tabs_shows_a_strip_and_refuses_what_breaks_its_limits() {
     let world = World::new();
-    let s = world.sprout("one", NOTHING);
+    let s = world.sprout("one", TABS);
     let tabs = |n: usize| -> Value {
         (0..n)
             .map(|i| json!({ "id": format!("t{i}"), "title": format!("Tab {i}") }))
@@ -463,4 +466,56 @@ fn fr_61_ui_set_tabs_shows_a_strip_and_refuses_what_breaks_its_limits() {
     }
     // Nothing refused reaches the host's strip.
     assert!(world.shown().is_empty());
+}
+
+#[test]
+fn fr_61_a_sprout_without_contributes_tabs_has_no_strip() {
+    let world = World::new();
+    let plain = world.sprout("plain", NOTHING);
+    let ok = json!({ "tabs": [{ "id": "a", "title": "A" }] });
+    // The call is valid and changes nothing; the limits still apply.
+    assert_eq!(world.call(&plain, "ui.setTabs", ok), Ok(Value::Null));
+    assert_eq!(
+        world.call(&plain, "ui.setTabs", json!({ "tabs": "no" })),
+        Err(-32602)
+    );
+    assert!(world.shown().is_empty());
+}
+
+#[test]
+fn fr_61_what_the_user_does_in_the_strip_reaches_the_sprout() {
+    let world = World::new();
+    let s = world.sprout("one", TABS);
+    let mut got = Vec::new();
+    for (kind, id) in [
+        ("activated", Some("a")),
+        ("closed", Some("a")),
+        ("requested", None),
+    ] {
+        world.api.tab_event(&world.field, &s, kind, id).unwrap();
+    }
+    let mut notices = world.notices.lock().unwrap();
+    while let Ok(notice) = notices.try_recv() {
+        if let Notice::Deliver {
+            method,
+            params,
+            sprout,
+            ..
+        } = notice
+        {
+            assert_eq!(sprout, s);
+            got.push((method, params));
+        }
+    }
+    assert_eq!(
+        got,
+        [
+            ("ui.tabActivated", json!({ "id": "a" })),
+            ("ui.tabClosed", json!({ "id": "a" })),
+            ("ui.tabRequested", json!({})),
+        ]
+    );
+    for (kind, id) in [("activated", None), ("opened", Some("a")), ("closed", None)] {
+        assert!(world.api.tab_event(&world.field, &s, kind, id).is_err());
+    }
 }

@@ -21,6 +21,8 @@ import { nextProject, type Shortcut, shortcutFor } from "./model.ts";
 import "./croft-app-menu.ts";
 import "./croft-field-dialog.ts";
 import "./croft-field-menu.ts";
+import "../sprout-tabs/croft-sprout-tabs.ts";
+import type { SproutTabs } from "../sprout-tabs/model.ts";
 import "./croft-project-chips.ts";
 import "./croft-project-menu.ts";
 import "../notifications/croft-notification-center.ts";
@@ -78,6 +80,8 @@ export class CroftTitleBar extends LitElement {
   @property({ type: Boolean }) bare = false;
   /** The project switcher exists to serve sprouts: it appears once the field has one. */
   @property({ type: Boolean }) showProjects = true;
+  /** The strip of the sprout in front, when it sends its own: it replaces the project tabs. */
+  @property({ attribute: false }) sproutTabs: SproutTabs | null = null;
   @state() private fields: readonly FieldDto[] = [];
   @state() private fullscreen = false;
   @state() private field: FieldDto | null = null;
@@ -311,9 +315,11 @@ export class CroftTitleBar extends LitElement {
             : html`<croft-app-menu .menus=${this.menus}></croft-app-menu>`
         }
         ${
-          this.bare || !this.showProjects
-            ? nothing
-            : html`<croft-project-chips
+          !this.bare && this.sproutTabs
+            ? html`<croft-sprout-tabs .strip=${this.sproutTabs}></croft-sprout-tabs>`
+            : this.bare || !this.showProjects
+              ? nothing
+              : html`<croft-project-chips
                 .projects=${open}
                 .active=${active}
                 .available=${this.projects.available && this.field !== null}

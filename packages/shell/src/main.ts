@@ -67,6 +67,7 @@ import { appOpeners, noOpeners, type Openers } from "./openers.ts";
 import { appSettingsButtons, type SettingsButtons } from "./settings-buttons.ts";
 import { appUi, noUi, type Ui, type UiAsk, type UiShown } from "./ui.ts";
 import "./ui/croft-ui-ask.ts";
+import { readTabs, type SproutTabs, tabsInFront, tabsKey } from "./sprout-tabs/model.ts";
 import { emptyStatus, type StatusData, statusFor } from "./status-bar/model.ts";
 import "./status-bar/croft-status-bar.ts";
 import { appLogin, type Login } from "./login.ts";
@@ -240,6 +241,8 @@ export class CroftApp extends LitElement {
   @state() private asks: readonly PermissionAsk[] = [];
   private openers: Openers = noOpeners;
   private ui: Ui = noUi;
+  /** The tab strips sprouts sent (`ui.setTabs`), by `field\nsprout`. */
+  @state() private sproutTabs: ReadonlyMap<string, SproutTabs> = new Map();
   @state() private uiAsks: readonly UiAsk[] = [];
   @state() private fullScreen = false;
   /** Jobs the API runs and progress items sprouts show, which the status bar lists together. */
@@ -614,6 +617,13 @@ export class CroftApp extends LitElement {
     });
   }
 
+  /** The user used the strip of the sprout in front: it is told, and decides what changes. */
+  private tabEvent(kind: "activated" | "closed" | "requested", id?: string): void {
+    const field = this.field?.id;
+    if (!field || !this.focused) return;
+    void this.ui.tabEvent(field, this.focused, kind, id).catch(() => {});
+  }
+
   /** What the bar shows: the sprout in front and the companion beside it (FR-63). */
   private statusInFront(): StatusData {
     const shown = this.companions.rail.find((c) => c.key === this.companions.shown);
@@ -656,7 +666,9 @@ export class CroftApp extends LitElement {
   private uiShown({ field, sprout, kind, params }: UiShown): void {
     const text = (key: string): string | undefined =>
       typeof params[key] === "string" ? (params[key] as string) : undefined;
-    if (kind === "notify") {
+    if (kind === "tabs") {
+      this.sproutTabs = new Map(this.sproutTabs).set(tabsKey(field, sprout), readTabs(params));
+    } else if (kind === "notify") {
       const level = text("level") as "info" | "success" | "warning" | "error";
       void this.notices.post(level, text("message") ?? "", text("title"));
     } else if (kind === "badge") {
@@ -1300,6 +1312,10 @@ export class CroftApp extends LitElement {
           .menus=${this.menus}
           ?bare=${this.flow === "first"}
           .showProjects=${this.hasSprouts && this.projectsShown}
+          .sproutTabs=${tabsInFront(this.sproutTabs, this.field?.id, this.focused)}
+          @croft-tab-activate=${(e: CustomEvent<string>) => this.tabEvent("activated", e.detail)}
+          @croft-tab-close=${(e: CustomEvent<string>) => this.tabEvent("closed", e.detail)}
+          @croft-tab-request=${() => this.tabEvent("requested")}
           @croft-menu-run=${(e: CustomEvent<string>) => void this.runMenu(e.detail)}
           @croft-new-field=${() => {
             this.settingsPage = null;

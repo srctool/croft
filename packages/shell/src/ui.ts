@@ -20,7 +20,7 @@ export interface UiAsk {
 export interface UiShown {
   readonly field: string;
   readonly sprout: string;
-  readonly kind: "notify" | "progress" | "badge" | "statusItem";
+  readonly kind: "notify" | "progress" | "badge" | "statusItem" | "tabs";
   readonly params: Record<string, unknown>;
 }
 
@@ -35,6 +35,13 @@ export interface Ui {
   answer(id: number, answer: unknown): Promise<void>;
   /** The user left full screen with Esc. */
   exitFullScreen(): Promise<void>;
+  /** The user used a sprout's tab strip; the sprout is told (`ui.tabActivated` and the others). */
+  tabEvent(
+    field: string,
+    sprout: string,
+    kind: "activated" | "closed" | "requested",
+    id?: string,
+  ): Promise<void>;
 }
 
 const parse = (text: string): Record<string, unknown> => {
@@ -83,6 +90,9 @@ export function appUi(label: string): Ui {
     exitFullScreen: async () => {
       await (await bindings()).commands.uiExitFullScreen(label);
     },
+    tabEvent: async (field, sprout, kind, id) => {
+      await (await bindings()).commands.uiTabEvent(field, sprout, kind, id ?? null);
+    },
   };
 }
 
@@ -90,4 +100,5 @@ export const noUi: Ui = {
   watch: async () => {},
   answer: async () => {},
   exitFullScreen: async () => {},
+  tabEvent: async () => {},
 };
