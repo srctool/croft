@@ -31,6 +31,8 @@ export interface FakeManifest {
   openers?: Array<{ id?: string; view?: string }>;
   /** `[[contributes.companions]]`: the views `companions.show` may show (ADR-52). */
   companions?: Array<{ id: string }>;
+  /** `[[contributes.windows]]`: the tool windows `ui.openWindow` may open (FR-68). */
+  windows?: Array<{ id: string; view: string }>;
 }
 
 /** One side of a sprout the fake host talks to: its view, or its sidecar. */
@@ -172,6 +174,8 @@ export class FakeHost {
   readonly statusItems = new Map<string, Record<string, unknown>>();
   /** The strip the sprout sent with `ui.setTabs`, as the host would draw it (`null`: none sent). */
   tabs: { tabs: readonly Record<string, unknown>[]; activeId?: string } | null = null;
+  /** The tool windows the sprout opened, by id, with the params each last got. */
+  readonly windows = new Map<string, Record<string, unknown>>();
   readonly commands = new Map<string, { title: string; endpoint: string }>();
   readonly jobs = new Map<
     string,
@@ -785,6 +789,21 @@ export class FakeHost {
       },
       "ui.statusItem": (_context, params) => {
         this.statusItems.set(str(params, "id"), params);
+        return null;
+      },
+      "ui.openWindow": (_context, params) => {
+        const id = str(params, "id");
+        const given = params.params;
+        if (
+          given !== undefined &&
+          (typeof given !== "object" || given === null || Array.isArray(given))
+        ) {
+          throw invalid("`params` must be an object");
+        }
+        if (!this.manifest.windows?.some((window) => window.id === id)) {
+          throw invalid(`this sprout has no tool window \`${id}\` in contributes.windows`);
+        }
+        this.windows.set(id, (given as Record<string, unknown> | undefined) ?? {});
         return null;
       },
       "ui.setTabs": (_context, params) => {

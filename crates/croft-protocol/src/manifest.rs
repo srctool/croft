@@ -483,6 +483,17 @@ fn semantic_checks(report: &mut Report, manifest: &Value) {
                     "a companion's icon needs api = \"^0.12\": older hosts refuse a manifest that has it",
                 );
             }
+            if before_glyphs
+                && manifest
+                    .pointer("/contributes/windows")
+                    .and_then(Value::as_array)
+                    .is_some_and(|list| !list.is_empty())
+            {
+                report.warning(
+                    "api",
+                    "a tool window needs api = \"^0.12\": older hosts refuse a manifest that has it",
+                );
+            }
             let served = crate::api_version();
             if !crate::handshake::serves(&range, &served) {
                 report.warning("api", format!("`{}` doesn't match plugin API {served}, the version these tools serve, so a host that serves it would refuse this sprout", text("api")));
@@ -595,6 +606,22 @@ fn semantic_checks(report: &mut Report, manifest: &Value) {
     };
     let views = ids("views", "id");
     let switchers = ids("switchers", "id");
+    for (n, window) in contributes
+        .and_then(|c| c.get("windows"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        if let Some(view) = window.get("view").and_then(Value::as_str)
+            && !views.contains(&view)
+        {
+            report.error(
+                format!("contributes.windows[{n}].view"),
+                unknown_reference("view", view, &views),
+            );
+        }
+    }
 
     for (n, entry) in strings(manifest.get("workbench").and_then(|w| w.get("layout"))).enumerate() {
         let view = entry.split_once(':').map_or(entry, |(_, view)| view);

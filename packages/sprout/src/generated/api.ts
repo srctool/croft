@@ -1400,6 +1400,21 @@ message: string
 title?: string
 }
 /**
+ * Opens, or brings forward, the sprout's tool window `id` (declared in `contributes.windows`) and sends it `params`. One window per id. An id the sprout did not declare fails with -32602. No permission is needed: the window has the sprout's own permissions and nothing more.
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "UiOpenWindowParams".
+ */
+export interface UiOpenWindowParams {
+id: string
+/**
+ * Anything the tool needs to start, up to 64 KiB of JSON; the window's view gets it as `ui.windowParams`.
+ */
+params?: {
+
+}
+}
+/**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "UiPickItem".
  */
@@ -1565,6 +1580,27 @@ id: string
  */
 export interface UiTabRequestedParams {
 
+}
+/**
+ * The user, or the host, closed the sprout's tool window `id`.
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "UiWindowClosedParams".
+ */
+export interface UiWindowClosedParams {
+id: string
+}
+/**
+ * Sent to the sprout's views when its tool window `id` is opened, or opened again with new params.
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "UiWindowParamsParams".
+ */
+export interface UiWindowParamsParams {
+id: string
+params?: {
+
+}
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
@@ -1741,6 +1777,7 @@ export const METHODS = {
   "ui.fullScreenChanged": { kind: "notification", direction: "hostToSprout", params: "UiFullScreenChangedParams" },
   "ui.input": { kind: "request", direction: "sproutToHost", params: "UiInputParams", result: "UiInputResult" },
   "ui.notify": { kind: "request", direction: "sproutToHost", params: "UiNotifyParams", result: "Null" },
+  "ui.openWindow": { kind: "request", direction: "sproutToHost", params: "UiOpenWindowParams", result: "Null" },
   "ui.progress": { kind: "request", direction: "sproutToHost", params: "UiProgressParams", result: "Null" },
   "ui.quickPick": { kind: "request", direction: "sproutToHost", params: "UiQuickPickParams", result: "UiQuickPickResult" },
   "ui.resourceMenu": { kind: "request", direction: "sproutToHost", params: "UiResourceMenuParams", result: "UiResourceMenuResult" },
@@ -1750,6 +1787,8 @@ export const METHODS = {
   "ui.tabActivated": { kind: "notification", direction: "hostToSprout", params: "UiTabActivatedParams" },
   "ui.tabClosed": { kind: "notification", direction: "hostToSprout", params: "UiTabClosedParams" },
   "ui.tabRequested": { kind: "notification", direction: "hostToSprout", params: "UiTabRequestedParams" },
+  "ui.windowClosed": { kind: "notification", direction: "hostToSprout", params: "UiWindowClosedParams" },
+  "ui.windowParams": { kind: "notification", direction: "hostToSprout", params: "UiWindowParamsParams" },
   "workbench.current": { kind: "request", direction: "sproutToHost", result: "WorkbenchCurrentResult" },
   "workbench.layoutChanged": { kind: "notification", direction: "hostToSprout", params: "WorkbenchLayoutChangedParams" },
   "workbench.setLayout": { kind: "request", direction: "sproutToHost", params: "WorkbenchSetLayoutParams", result: "Null" },
@@ -1860,6 +1899,7 @@ export interface MethodTypes {
   "ui.fullScreenChanged": { params: UiFullScreenChangedParams; result: undefined };
   "ui.input": { params: UiInputParams; result: UiInputResult };
   "ui.notify": { params: UiNotifyParams; result: Null };
+  "ui.openWindow": { params: UiOpenWindowParams; result: Null };
   "ui.progress": { params: UiProgressParams; result: Null };
   "ui.quickPick": { params: UiQuickPickParams; result: UiQuickPickResult };
   "ui.resourceMenu": { params: UiResourceMenuParams; result: UiResourceMenuResult };
@@ -1869,6 +1909,8 @@ export interface MethodTypes {
   "ui.tabActivated": { params: UiTabActivatedParams; result: undefined };
   "ui.tabClosed": { params: UiTabClosedParams; result: undefined };
   "ui.tabRequested": { params: UiTabRequestedParams; result: undefined };
+  "ui.windowClosed": { params: UiWindowClosedParams; result: undefined };
+  "ui.windowParams": { params: UiWindowParamsParams; result: undefined };
   "workbench.current": { params: undefined; result: WorkbenchCurrentResult };
   "workbench.layoutChanged": { params: WorkbenchLayoutChangedParams; result: undefined };
   "workbench.setLayout": { params: WorkbenchSetLayoutParams; result: Null };

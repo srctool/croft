@@ -2230,6 +2230,24 @@
       ],
       "type": "object"
     },
+    "UiOpenWindowParams": {
+      "description": "Opens, or brings forward, the sprout's tool window `id` (declared in `contributes.windows`) and sends it `params`. One window per id. An id the sprout did not declare fails with -32602. No permission is needed: the window has the sprout's own permissions and nothing more.",
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "minLength": 1,
+          "type": "string"
+        },
+        "params": {
+          "description": "Anything the tool needs to start, up to 64 KiB of JSON; the window's view gets it as `ui.windowParams`.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
     "UiPickItem": {
       "properties": {
         "description": {
@@ -2499,6 +2517,35 @@
     "UiTabRequestedParams": {
       "description": "The user pressed the + button of the strip.",
       "properties": {},
+      "type": "object"
+    },
+    "UiWindowClosedParams": {
+      "description": "The user, or the host, closed the sprout's tool window `id`.",
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "UiWindowParamsParams": {
+      "description": "Sent to the sprout's views when its tool window `id` is opened, or opened again with new params.",
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "params": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "id"
+      ],
       "type": "object"
     },
     "Uri": {
@@ -3157,6 +3204,12 @@
       "params": "UiNotifyParams",
       "result": "Null"
     },
+    "ui.openWindow": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "params": "UiOpenWindowParams",
+      "result": "Null"
+    },
     "ui.progress": {
       "direction": "sprout-to-host",
       "kind": "request",
@@ -3207,6 +3260,16 @@
       "direction": "host-to-sprout",
       "kind": "notification",
       "params": "UiTabRequestedParams"
+    },
+    "ui.windowClosed": {
+      "direction": "host-to-sprout",
+      "kind": "notification",
+      "params": "UiWindowClosedParams"
+    },
+    "ui.windowParams": {
+      "direction": "host-to-sprout",
+      "kind": "notification",
+      "params": "UiWindowParamsParams"
     },
     "workbench.current": {
       "direction": "sprout-to-host",

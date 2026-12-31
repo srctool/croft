@@ -5029,6 +5029,72 @@ impl ::std::convert::TryFrom<::std::string::String> for UiNotifyParamsLevel {
         value.parse()
     }
 }
+///Opens, or brings forward, the sprout's tool window `id` (declared in `contributes.windows`) and sends it `params`. One window per id. An id the sprout did not declare fails with -32602. No permission is needed: the window has the sprout's own permissions and nothing more.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct UiOpenWindowParams {
+    pub id: UiOpenWindowParamsId,
+    ///Anything the tool needs to start, up to 64 KiB of JSON; the window's view gets it as `ui.windowParams`.
+    #[serde(default, skip_serializing_if = "::serde_json::Map::is_empty")]
+    pub params: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
+}
+///`UiOpenWindowParamsId`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct UiOpenWindowParamsId(::std::string::String);
+impl ::std::ops::Deref for UiOpenWindowParamsId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<UiOpenWindowParamsId> for ::std::string::String {
+    fn from(value: UiOpenWindowParamsId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for UiOpenWindowParamsId {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for UiOpenWindowParamsId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 40usize {
+            return Err("longer than 40 characters".into());
+        }
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for UiOpenWindowParamsId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for UiOpenWindowParamsId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
 ///`UiPickItem`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct UiPickItem {
@@ -5658,6 +5724,128 @@ impl ::std::convert::TryFrom<::std::string::String> for UiTabTitle {
     }
 }
 impl<'de> ::serde::Deserialize<'de> for UiTabTitle {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///The user, or the host, closed the sprout's tool window `id`.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct UiWindowClosedParams {
+    pub id: UiWindowClosedParamsId,
+}
+///`UiWindowClosedParamsId`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct UiWindowClosedParamsId(::std::string::String);
+impl ::std::ops::Deref for UiWindowClosedParamsId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<UiWindowClosedParamsId> for ::std::string::String {
+    fn from(value: UiWindowClosedParamsId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for UiWindowClosedParamsId {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for UiWindowClosedParamsId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for UiWindowClosedParamsId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for UiWindowClosedParamsId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///Sent to the sprout's views when its tool window `id` is opened, or opened again with new params.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct UiWindowParamsParams {
+    pub id: UiWindowParamsParamsId,
+    #[serde(default, skip_serializing_if = "::serde_json::Map::is_empty")]
+    pub params: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
+}
+///`UiWindowParamsParamsId`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct UiWindowParamsParamsId(::std::string::String);
+impl ::std::ops::Deref for UiWindowParamsParamsId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<UiWindowParamsParamsId> for ::std::string::String {
+    fn from(value: UiWindowParamsParamsId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for UiWindowParamsParamsId {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for UiWindowParamsParamsId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for UiWindowParamsParamsId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for UiWindowParamsParamsId {
     fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
     where
         D: ::serde::Deserializer<'de>,
@@ -6691,6 +6879,13 @@ pub const METHODS: &[MethodInfo] = &[
         result: Some("Null"),
     },
     MethodInfo {
+        name: "ui.openWindow",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("UiOpenWindowParams"),
+        result: Some("Null"),
+    },
+    MethodInfo {
         name: "ui.progress",
         kind: MethodKind::Request,
         direction: Direction::SproutToHost,
@@ -6751,6 +6946,20 @@ pub const METHODS: &[MethodInfo] = &[
         kind: MethodKind::Notification,
         direction: Direction::HostToSprout,
         params: Some("UiTabRequestedParams"),
+        result: None,
+    },
+    MethodInfo {
+        name: "ui.windowClosed",
+        kind: MethodKind::Notification,
+        direction: Direction::HostToSprout,
+        params: Some("UiWindowClosedParams"),
+        result: None,
+    },
+    MethodInfo {
+        name: "ui.windowParams",
+        kind: MethodKind::Notification,
+        direction: Direction::HostToSprout,
+        params: Some("UiWindowParamsParams"),
         result: None,
     },
     MethodInfo {
