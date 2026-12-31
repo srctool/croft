@@ -180,6 +180,8 @@ test("FR-66 choosing the Bar switcher replaces the round button with a bar of th
   await settings(page).getByRole("radio", { name: /^Bar/ }).check();
   await page.keyboard.press("Escape");
   await expect(page.locator("croft-sprout-button")).toHaveCount(0);
+  // The bar floats over a sprout, so one is brought to the front first.
+  await page.keyboard.press("Meta+1");
   const bar = page.locator("croft-switcher-bar");
   await expect(bar).toHaveCount(1);
   // Hidden until asked for, then shown by the shortcut and back to hidden after a moment.
