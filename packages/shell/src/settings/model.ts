@@ -88,3 +88,39 @@ export interface RunningSprout {
   /** Has the window's focus, so it can't be frozen or stopped. */
   readonly focused?: boolean;
 }
+
+/** What each page is about, beyond its name, so the search finds it (FR-65). */
+const PAGE_WORDS: Record<SettingsPage, string> = {
+  look: "theme dark light density font colour color accent compact comfortable",
+  keymap: "keyboard shortcuts keys bindings",
+  integrations: "companions panels agents tools",
+  sprouts: "install uninstall add remove tools dock",
+  permissions: "allow deny access trust folders network",
+  options: "preferences sprout settings",
+  general: "start login startup window",
+  appearance: "icons status bar",
+  storage: "disk space cache files",
+  memory: "ram freeze stop running live",
+  agents: "mcp ai claude cursor",
+  updates: "version release upgrade",
+  about: "version licence license croft",
+};
+
+/** The pages whose name or subject contains every word of `query`; all of them for no query. */
+export function filterGroups(query: string): typeof GROUPS {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return GROUPS;
+  return GROUPS.map((group) => ({
+    title: group.title,
+    pages: group.pages.filter(([id, label]) => {
+      const text = `${label} ${PAGE_WORDS[id]}`.toLowerCase();
+      return words.every((w) => text.includes(w));
+    }),
+  })).filter((group) => group.pages.length > 0);
+}
+
+/** `croft://settings/<page>` (or just `<page>`) as a page, or `null` for anything else. */
+export function parseSettingsLink(text: string): SettingsPage | null {
+  const name = text.startsWith("croft://settings/") ? text.slice("croft://settings/".length) : text;
+  return GROUPS.flatMap((g) => g.pages).find(([id]) => id === name)?.[0] ?? null;
+}
