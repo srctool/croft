@@ -67,7 +67,7 @@ import { appOpeners, noOpeners, type Openers } from "./openers.ts";
 import { appSettingsButtons, type SettingsButtons } from "./settings-buttons.ts";
 import { appUi, noUi, type Ui, type UiAsk, type UiShown } from "./ui.ts";
 import "./ui/croft-ui-ask.ts";
-import { emptyStatus, type StatusData } from "./status-bar/model.ts";
+import { emptyStatus, type StatusData, statusFor } from "./status-bar/model.ts";
 import "./status-bar/croft-status-bar.ts";
 import { appLogin, type Login } from "./login.ts";
 import { appSidecarItems, type SidecarItems } from "./sidecar-items.ts";
@@ -605,6 +605,12 @@ export class CroftApp extends LitElement {
         await this.openers.answer(handoff.id, handled);
       })();
     });
+  }
+
+  /** What the bar shows: the sprout in front and the companion beside it (FR-63). */
+  private statusInFront(): StatusData {
+    const shown = this.companions.rail.find((c) => c.key === this.companions.shown);
+    return statusFor(this.status, this.field?.id, [this.focused, shown?.sprout]);
   }
 
   /** The status bar lists API jobs, sprouts' progress items and their status items. */
@@ -1335,7 +1341,7 @@ export class CroftApp extends LitElement {
         ${
           this.statusBarShown
             ? html`<croft-status-bar
-                .status=${this.status}
+                .status=${this.statusInFront()}
                 @croft-cancel-job=${(e: CustomEvent<string>) =>
                   void this.api.cancel(e.detail).catch(() => {})}
                 @croft-sidecar-start=${(e: CustomEvent<string>) =>

@@ -9,6 +9,9 @@ and the tests, not the app on a screen. Check these on the release build and tel
   (Burrow, once it declares `needsProject = false`) still keeps its own folders. A field made
   with the old project/general choice keeps working; the choice is gone from New field and Edit
   field. The title bar shows project tabs unless the sprout in front needs none.
+- **Bottom bar follows the sprout (V4):** with Graft in front the bar shows Graft's branch item;
+  switch to another sprout and the branch item goes (nothing stays from a sprout you left). A
+  sprout's helper that kept failing still shows its warning on every sprout. Jobs always show.
 
 ## Any system
 1. **Start the app** from the installed build (not a dev run): it opens, the dock and the

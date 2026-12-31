@@ -68,6 +68,27 @@ export interface StatusData {
 
 export const emptyStatus: StatusData = { items: [], sidecars: [], jobs: [], restarting: null };
 
+/**
+ * What the bar shows for the sprout in front (and the companion beside it): only their items,
+ * their helpers, and the jobs; a helper of another sprout shows only when it stopped for good,
+ * so a failure is never hidden. Item ids are `field\nsprout\nid`.
+ */
+export function statusFor(
+  status: StatusData,
+  field: string | undefined,
+  sprouts: readonly (string | null | undefined)[],
+): StatusData {
+  const mine = (sprout: string): boolean => sprouts.includes(sprout);
+  return {
+    ...status,
+    items: status.items.filter((item) => {
+      const [itemField, sprout] = item.id.split("\n");
+      return itemField === field && sprout !== undefined && mine(sprout);
+    }),
+    sidecars: status.sidecars.filter((s) => mine(s.sprout) || s.state === "crashed"),
+  };
+}
+
 /** Work shorter than this shows nothing, so quick jobs don't flicker. */
 export const SHOW_AFTER_MS = 300;
 
