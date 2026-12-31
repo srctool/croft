@@ -15,6 +15,7 @@ import { type Core, type FieldDto, getCore } from "./core.ts";
 import type { CroftSproutButton, DockAction } from "./dock/croft-sprout-button.ts";
 import { appDock, type Dock, type DockPrefs, type DockState, emptyDock } from "./dock.ts";
 import "./dock/croft-sprout-button.ts";
+import "./switcher/croft-switcher-bar.ts";
 import { neighbour, showsSproutButton } from "./dock/model.ts";
 import { createFakeCalls } from "./fake-core/calls.ts";
 import { fakeCommands } from "./fake-core/commands.ts";
@@ -25,6 +26,7 @@ import { createFakeProjects } from "./fake-core/projects.ts";
 import { createFakeSprouts } from "./fake-core/sprouts.ts";
 import { escContext, escLeavesPage } from "./page-header/model.ts";
 import type { CroftPalette, PaletteChoice } from "./palette/croft-palette.ts";
+import type { CroftSwitcherBar } from "./switcher/croft-switcher-bar.ts";
 import "./palette/croft-palette.ts";
 import { type Agents, appAgents, createFakeAgents } from "./agents.ts";
 import {
@@ -158,6 +160,7 @@ export class CroftApp extends LitElement {
       text-align: center;
     }
     main {
+      position: relative;
       flex: 1;
       height: 100%;
       display: grid;
@@ -233,6 +236,9 @@ export class CroftApp extends LitElement {
   @state() private status: StatusData = emptyStatus;
   /** Whether the status bar is shown (Settings › General). */
   @state() private statusBarShown = true;
+  /** The sprout switcher: the round button or the floating bar (FR-66). */
+  @state() private switcherKind: "button" | "bar" = "button";
+  @query("croft-switcher-bar") private switcherBar!: CroftSwitcherBar | null;
   private login: Login = appLogin;
   /** "Start Croft at login" (Settings › General): what the user chose, and whether it's offered. */
   @state() private startAtLogin = false;
@@ -383,6 +389,7 @@ export class CroftApp extends LitElement {
     this.flow = (await this.core.fieldsList()).length === 0 ? "first" : null;
     this.stageSizes = await this.layout.stageSizes();
     this.statusBarShown = await this.layout.statusBar();
+    this.switcherKind = await this.layout.switcher();
     await this.looks.watch((look) => {
       this.iconLook = look;
     });
@@ -862,9 +869,10 @@ export class CroftApp extends LitElement {
   private dockShortcut(shortcut: Shortcut): boolean {
     const ids = this.dock.items.map((i) => i.id);
     if (!ids.length || this.flow === "first") return false;
-    if (shortcut === "showSprouts")
-      void this.sproutButton?.show(); // null while the button is hidden
-    else if (shortcut === "nextSprout") this.focusSprout(neighbour(ids, this.focused, 1));
+    if (shortcut === "showSprouts") {
+      if (this.switcherKind === "bar") this.switcherBar?.summon();
+      else void this.sproutButton?.show(); // null while the button is hidden
+    } else if (shortcut === "nextSprout") this.focusSprout(neighbour(ids, this.focused, 1));
     else if (shortcut === "previousSprout") this.focusSprout(neighbour(ids, this.focused, -1));
     else if (shortcut === "lastSprout") this.focusSprout(this.lastFocused);
     else if (shortcut.startsWith("sprout:")) this.focusSprout(ids[Number(shortcut.slice(7)) - 1]);
@@ -1016,6 +1024,7 @@ export class CroftApp extends LitElement {
   /** The button appears once the field has two or more sprouts with a workbench (Container, #301). */
   private dockView() {
     if (!showsSproutButton(this.dock.items.length) || this.flow === "first") return nothing;
+    if (this.switcherKind === "bar") return nothing;
     return html`<croft-sprout-button
       .items=${this.dock.items}
       .prefs=${this.dock.prefs}
@@ -1237,6 +1246,18 @@ export class CroftApp extends LitElement {
       aria-label="Workbench"
       ?data-sprout=${this.showingSprout}
     >
+      ${
+        this.switcherKind === "bar" && this.showingSprout
+          ? html`<croft-switcher-bar
+              .items=${this.dock.items}
+              .focused=${this.focused}
+              .badges=${this.badges}
+              .look=${this.iconLook}
+              ?fullScreen=${this.fullScreen}
+              @croft-dock-action=${(e: CustomEvent<DockAction>) => void this.dockAction(e.detail)}
+            ></croft-switcher-bar>`
+          : nothing
+      }
       <croft-stage
         .sizes=${this.stageSizes}
         @croft-stage-resize=${(e: CustomEvent<{ area: StageArea; size: number }>) => {
@@ -1284,6 +1305,11 @@ export class CroftApp extends LitElement {
                 .field=${this.field}
                 .liveSprouts=${this.liveSprouts}
                 .statusBar=${this.statusBarShown}
+                .switcher=${this.switcherKind}
+                @croft-switcher-changed=${(e: CustomEvent<"button" | "bar">) => {
+                  this.switcherKind = e.detail;
+                  void this.layout.setSwitcher(e.detail);
+                }}
                 .startAtLogin=${this.startAtLogin}
                 .startAtLoginSupported=${this.startAtLoginSupported}
                 @croft-start-at-login-changed=${(e: CustomEvent<boolean>) =>
@@ -1386,7 +1412,15 @@ export class CroftApp extends LitElement {
       }
     });
     // Settings changed the look or the field's files: read them again when this window is used.
-    window.addEventListener("focus", () => void this.titleBar?.refresh());
+    window.addEventListener("focus", () => {
+      void this.titleBar?.refresh();
+      void this.layout.statusBar().then((on) => {
+        this.statusBarShown = on;
+      });
+      void this.layout.switcher().then((kind) => {
+        this.switcherKind = kind;
+      });
+    });
   }
 
   private settingsWindowView() {

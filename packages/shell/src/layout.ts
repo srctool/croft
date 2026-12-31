@@ -12,6 +12,9 @@ export interface Layout {
   /** Whether the status bar is shown; it is until the user turns it off. */
   statusBar(): Promise<boolean>;
   setStatusBar(shown: boolean): Promise<void>;
+  /** The sprout switcher: the round `button` (default) or the floating `bar` (FR-66). */
+  switcher(): Promise<"button" | "bar">;
+  setSwitcher(kind: "button" | "bar"): Promise<void>;
 }
 
 const commands = () => import("./bindings.ts").then((m) => m.commands);
@@ -27,9 +30,15 @@ export function getLayout(): Layout {
       setStatusBar: async (shown) => {
         await (await commands()).layoutSetStatusBar(shown);
       },
+      switcher: async () =>
+        (await (await commands()).layoutSwitcher()) === "bar" ? "bar" : "button",
+      setSwitcher: async (kind) => {
+        await (await commands()).layoutSetSwitcher(kind);
+      },
     };
   }
   let statusBar = true;
+  let switcher: "button" | "bar" = "button";
   const stage: Record<StageArea, number | null> = { side: null, bottom: null };
   return {
     stageSizes: async () => ({ ...stage }),
@@ -39,6 +48,10 @@ export function getLayout(): Layout {
     statusBar: async () => statusBar,
     setStatusBar: async (shown) => {
       statusBar = shown;
+    },
+    switcher: async () => switcher,
+    setSwitcher: async (kind) => {
+      switcher = kind;
     },
   };
 }

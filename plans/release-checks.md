@@ -37,6 +37,17 @@ and the tests, not the app on a screen. Check these on the release build and tel
 - **Settings search (V8 part 2):** in the Settings window type "keyboard": only Keymap stays in
   the list; Enter opens it; a word with no page shows "No page matches."; clearing the box brings
   every page back.
+- **Sprout switcher bar and glass (V9), real window only:** Settings › General › Sprout switcher
+  › Bar: the round button goes and a bar of the sprout icons floats at the bottom of the sprout,
+  centred on the sprout's area (not under the companion panel), the active sprout marked.
+  Idle, it slides away (fades with Reduce Motion) and the sprout's bottom edge is fully usable;
+  the pointer at the bottom edge brings it back even over a sprout's view; Cmd+Shift+D (Ctrl on
+  Windows and Linux) brings it up with the keyboard on the active sprout, arrow keys move, Enter
+  focuses; it never covers the bottom bar and is gone while a sprout is full screen. **Look at
+  the glass:** the bar blurs the sprout behind it (if it is plain, say so in the release notes);
+  the round button (back on Button) is glass too; menus, top bar, bottom bar and Settings are not.
+  With Reduce Transparency on in the system, both are opaque. Changing the option in the Settings
+  window changes the main window when you click back to it.
 
 ## Any system
 1. **Start the app** from the installed build (not a dev run): it opens, the dock and the

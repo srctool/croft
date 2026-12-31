@@ -71,6 +71,28 @@ export class CroftSproutButton extends LitElement {
         left 420ms cubic-bezier(0.2, 1.3, 0.4, 1),
         top 420ms cubic-bezier(0.2, 1.3, 0.4, 1);
     }
+    /*
+     * Glass (FR-66): the button is the one place besides the switcher bar that is drawn as Liquid
+     * Glass, with the same recipe as the Cupertino skin's (translucent fill, blur, a bright edge).
+     * It stays the opaque fill above where blur isn't supported or Reduce Transparency is on.
+     */
+    @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+      @media (prefers-reduced-transparency: no-preference) {
+        .fab {
+          background: color-mix(
+            in srgb,
+            var(--camo-color-surface-container-highest, var(--camo-color-surface-container)) 55%,
+            transparent
+          );
+          -webkit-backdrop-filter: blur(16px) saturate(180%);
+          backdrop-filter: blur(16px) saturate(180%);
+          border-color: color-mix(in srgb, white 25%, transparent);
+          box-shadow:
+            inset 0 0.5px 0 color-mix(in srgb, white 55%, transparent),
+            0 4px 14px rgb(0 0 0 / 0.25);
+        }
+      }
+    }
     /* The panel takes the button's place while it is open. */
     .fab[data-away] {
       opacity: 0;

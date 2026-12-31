@@ -117,8 +117,50 @@ pub fn layout_set_status_bar(
         .map_err(error)
 }
 
+const SWITCHER_KEY: &str = "layout.switcher";
+
+/// Whether the sprout switcher is the round `button` (the default) or the floating `bar` (FR-66).
+fn switcher_kind(value: Option<&SettingValue>) -> &'static str {
+    match value {
+        Some(SettingValue::String(s)) if s == "bar" => "bar",
+        _ => "button",
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn layout_switcher(state: State<'_, LayoutState>) -> Result<String, CommandError> {
+    let settings = state.0.lock().map_err(|_| CommandError::state())?;
+    let value = settings.get(&Scope::Croft, SWITCHER_KEY).map_err(error)?;
+    Ok(switcher_kind(value.as_ref()).to_string())
+}
+
+/// `kind` is `bar` or `button`; anything else is stored as `button`.
+#[tauri::command]
+#[specta::specta]
+pub fn layout_set_switcher(
+    state: State<'_, LayoutState>,
+    kind: String,
+) -> Result<(), CommandError> {
+    let settings = state.0.lock().map_err(|_| CommandError::state())?;
+    let value = SettingValue::String(switcher_kind(Some(&SettingValue::String(kind))).to_string());
+    settings
+        .set(&Scope::Croft, SWITCHER_KEY, value)
+        .map_err(error)
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn fr_66_the_switcher_is_the_button_unless_the_bar_is_chosen() {
+        use super::*;
+        let kind = |s: &str| switcher_kind(Some(&SettingValue::String(s.into())));
+        assert_eq!(switcher_kind(None), "button");
+        assert_eq!(kind("bar"), "bar");
+        assert_eq!(kind("button"), "button");
+        assert_eq!(kind("dock"), "button");
+    }
+
     use super::*;
 
     #[test]
