@@ -216,6 +216,25 @@ pub fn ui_answer(
     Ok(())
 }
 
+/// The user used a sprout's tab strip: `kind` is `activated`, `closed` (both with the tab's `id`)
+/// or `requested` (the + button), and the sprout is told.
+#[tauri::command]
+#[specta::specta]
+pub fn ui_tab_event(
+    api: State<'_, crate::api_cmd::ApiState>,
+    field: String,
+    sprout: String,
+    kind: String,
+    id: Option<String>,
+) -> Result<(), CommandError> {
+    api.api
+        .tab_event(&field, &sprout, &kind, id.as_deref())
+        .map_err(|e| CommandError {
+            code: "croft-ui-tabEvent-invalid".into(),
+            message: e.message,
+        })
+}
+
 /// The user left full screen with Esc: the sprout is told.
 #[tauri::command]
 #[specta::specta]

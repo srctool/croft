@@ -204,6 +204,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             openers_cmd::openers_handled,
             ui_cmd::ui_answer,
             ui_cmd::ui_exit_full_screen,
+            ui_cmd::ui_tab_event,
             broker_cmd::permissions_page,
             broker_cmd::permissions_trust,
             broker_cmd::permissions_revoke,

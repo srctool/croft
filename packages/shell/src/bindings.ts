@@ -214,6 +214,11 @@ export const commands = {
 	uiAnswer: (id: number, answer: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("ui_answer", { id, answer }, options),
 	/**  The user left full screen with Esc: the sprout is told. */
 	uiExitFullScreen: (window: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("ui_exit_full_screen", { window }, options),
+	/**
+	 *  The user used a sprout's tab strip: `kind` is `activated`, `closed` (both with the tab's `id`)
+	 *  or `requested` (the + button), and the sprout is told.
+	 */
+	uiTabEvent: (field: string, sprout: string, kind: string, id: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("ui_tab_event", { field, sprout, kind, id }, options),
 	/**  Async: it reads every sprout of the field. */
 	permissionsPage: (field: string, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<PermissionsDto_Serialize>("permissions_page", { field, project }, options),
 	/**  The user trusts, or stops trusting, a folder that is open in this window. */
