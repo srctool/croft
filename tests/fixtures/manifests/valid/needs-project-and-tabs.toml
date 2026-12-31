@@ -1,3 +1,5 @@
+# expect-warning: api | a companion's icon needs api
+# (Release 0.12.0: change `api` below to "^0.12" and delete the line above.)
 # A sprout that works with no project open (needsProject = false) and sends its own tabs (0.12.0; api moves to ^0.12 at release).
 id = "test.needs-project-and-tabs"
 name = "Needs no project, own tabs"

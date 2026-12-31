@@ -15,6 +15,9 @@ export interface Layout {
   /** The sprout switcher: the round `button` (default) or the floating `bar` (FR-66). */
   switcher(): Promise<"button" | "bar">;
   setSwitcher(kind: "button" | "bar"): Promise<void>;
+  /** Whether the companion rail also writes the names (FR-67); off by default. */
+  companionNames(): Promise<boolean>;
+  setCompanionNames(shown: boolean): Promise<void>;
 }
 
 const commands = () => import("./bindings.ts").then((m) => m.commands);
@@ -35,10 +38,15 @@ export function getLayout(): Layout {
       setSwitcher: async (kind) => {
         await (await commands()).layoutSetSwitcher(kind);
       },
+      companionNames: async () => (await commands()).layoutCompanionNames(),
+      setCompanionNames: async (shown) => {
+        await (await commands()).layoutSetCompanionNames(shown);
+      },
     };
   }
   let statusBar = true;
   let switcher: "button" | "bar" = "button";
+  let names = false;
   const stage: Record<StageArea, number | null> = { side: null, bottom: null };
   return {
     stageSizes: async () => ({ ...stage }),
@@ -52,6 +60,10 @@ export function getLayout(): Layout {
     switcher: async () => switcher,
     setSwitcher: async (kind) => {
       switcher = kind;
+    },
+    companionNames: async () => names,
+    setCompanionNames: async (shown) => {
+      names = shown;
     },
   };
 }

@@ -14,9 +14,10 @@ import type { Calls } from "../calls.ts";
 import { type Companion, type CompanionChange, WIDTH } from "../companions.ts";
 import type { BridgedMessage, FrameTarget } from "../frames/bridge.ts";
 import { FrameHost } from "../frames/host.ts";
-import { sproutTile, tileStyles } from "../icons/tile.ts";
+import { tileStyles } from "../icons/tile.ts";
 import type { CompanionSurface, Controller, Saved } from "../lifecycle/controller.ts";
 import { defaultLook, type IconLook } from "../look.ts";
+import { glyphOf, glyphUrl } from "./glyph.ts";
 import { Hearers } from "./hearers.ts";
 
 /** The plugin API the shell speaks (`croft-protocol`). */
@@ -478,8 +479,30 @@ export class CroftCompanionRail extends LitElement {
       color: var(--camo-color-on-primary-container);
       background: var(--camo-color-primary-container);
     }
-    .tile {
-      --croft-tile-size: 26px;
+    /* A plain one-colour glyph in the theme's colour, never the sprout's tile. */
+    .glyph {
+      width: 20px;
+      height: 20px;
+      background: currentColor;
+      mask: var(--croft-glyph) center / contain no-repeat;
+      -webkit-mask: var(--croft-glyph) center / contain no-repeat;
+    }
+    :host([data-names]) {
+      width: auto;
+    }
+    :host([data-names]) button {
+      width: 32px;
+      height: auto;
+      min-height: 32px;
+      padding: 6px 0;
+      gap: 6px;
+      grid-auto-flow: row;
+      align-content: start;
+    }
+    .name {
+      writing-mode: vertical-rl;
+      font-size: 12px;
+      white-space: nowrap;
     }
   `,
   ];
@@ -487,9 +510,12 @@ export class CroftCompanionRail extends LitElement {
   @property({ attribute: false }) rail: readonly Companion[] = [];
   @property({ attribute: false }) shown: string | null = null;
   @property({ attribute: false }) look: IconLook = defaultLook;
+  /** Also write each companion's name, as rotated text (FR-67). */
+  @property({ type: Boolean }) names = false;
 
   protected override updated(): void {
     this.hidden = this.rail.length === 0;
+    this.toggleAttribute("data-names", this.names);
   }
 
   override render() {
@@ -509,10 +535,11 @@ export class CroftCompanionRail extends LitElement {
               }),
             )}
         >
-          ${sproutTile(
-            { name: companion.sprout_name, icon: companion.icon, iconArt: companion.icon_art },
-            this.look,
-          )}
+          <span
+            class="glyph"
+            style=${`--croft-glyph: ${glyphUrl(glyphOf(companion).svg)}`}
+          ></span>
+          ${this.names ? html`<span class="name">${companion.title}</span>` : nothing}
         </button>`,
     )}`;
   }

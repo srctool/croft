@@ -100,6 +100,17 @@ fn check_files(dir: &Path, manifest: &Value, report: &mut Report) {
             require(format!("contributes.views[{index}].entry"), entry);
         }
     }
+    for (index, companion) in contributes
+        .and_then(|c| c.get("companions"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        if let Some(icon) = companion.get("icon").and_then(Value::as_str) {
+            require(format!("contributes.companions[{index}].icon"), icon);
+        }
+    }
     for (index, tool) in contributes
         .and_then(|c| c.get("mcpTools"))
         .and_then(Value::as_array)

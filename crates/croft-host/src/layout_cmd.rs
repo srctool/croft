@@ -117,6 +117,35 @@ pub fn layout_set_status_bar(
         .map_err(error)
 }
 
+const COMPANION_NAMES_KEY: &str = "layout.companion_names";
+
+/// Whether the companion rail also writes each companion's name (FR-67); glyphs alone until then.
+#[tauri::command]
+#[specta::specta]
+pub fn layout_companion_names(state: State<'_, LayoutState>) -> Result<bool, CommandError> {
+    let settings = state.0.lock().map_err(|_| CommandError::state())?;
+    let value = settings
+        .get(&Scope::Croft, COMPANION_NAMES_KEY)
+        .map_err(error)?;
+    Ok(matches!(value, Some(SettingValue::Bool(true))))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn layout_set_companion_names(
+    state: State<'_, LayoutState>,
+    shown: bool,
+) -> Result<(), CommandError> {
+    let settings = state.0.lock().map_err(|_| CommandError::state())?;
+    settings
+        .set(
+            &Scope::Croft,
+            COMPANION_NAMES_KEY,
+            SettingValue::Bool(shown),
+        )
+        .map_err(error)
+}
+
 const SWITCHER_KEY: &str = "layout.switcher";
 
 /// Whether the sprout switcher is the round `button` (the default) or the floating `bar` (FR-66).

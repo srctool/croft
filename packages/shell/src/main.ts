@@ -238,6 +238,7 @@ export class CroftApp extends LitElement {
   @state() private statusBarShown = true;
   /** The sprout switcher: the round button or the floating bar (FR-66). */
   @state() private switcherKind: "button" | "bar" = "button";
+  @state() private companionNames = false;
   @query("croft-switcher-bar") private switcherBar!: CroftSwitcherBar | null;
   private login: Login = appLogin;
   /** "Start Croft at login" (Settings › General): what the user chose, and whether it's offered. */
@@ -390,6 +391,7 @@ export class CroftApp extends LitElement {
     this.stageSizes = await this.layout.stageSizes();
     this.statusBarShown = await this.layout.statusBar();
     this.switcherKind = await this.layout.switcher();
+    this.companionNames = await this.layout.companionNames();
     await this.looks.watch((look) => {
       this.iconLook = look;
     });
@@ -1193,6 +1195,7 @@ export class CroftApp extends LitElement {
               ></croft-companion-area>
               <croft-companion-rail
                 .look=${this.iconLook}
+                .names=${this.companionNames}
                 .rail=${this.companions.rail}
                 .shown=${this.companions.shown}
                 @croft-companion-change=${(e: CustomEvent<CompanionChange>) =>
@@ -1306,6 +1309,11 @@ export class CroftApp extends LitElement {
                 .liveSprouts=${this.liveSprouts}
                 .statusBar=${this.statusBarShown}
                 .switcher=${this.switcherKind}
+                .companionNames=${this.companionNames}
+                @croft-companion-names-changed=${(e: CustomEvent<boolean>) => {
+                  this.companionNames = e.detail;
+                  void this.layout.setCompanionNames(e.detail);
+                }}
                 @croft-switcher-changed=${(e: CustomEvent<"button" | "bar">) => {
                   this.switcherKind = e.detail;
                   void this.layout.setSwitcher(e.detail);
@@ -1419,6 +1427,9 @@ export class CroftApp extends LitElement {
       });
       void this.layout.switcher().then((kind) => {
         this.switcherKind = kind;
+      });
+      void this.layout.companionNames().then((on) => {
+        this.companionNames = on;
       });
     });
   }

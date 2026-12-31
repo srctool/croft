@@ -30,6 +30,9 @@ pub struct Companion {
     /// The sprout's icon (SVG source) and color tile art, for the rail; `None` draws its initial.
     pub icon: Option<String>,
     pub icon_art: Option<String>,
+    /// The companion's own one-colour glyph (SVG source) from `contributes.companions[].icon`,
+    /// for the rail; `None` falls back to the sprout's icon, then a generic panel glyph (FR-67).
+    pub glyph: Option<String>,
     /// Opens by itself beside its own sprout (the default). `besideSelf = false` in the manifest
     /// keeps it away from the sprout it belongs to: a sprout whose main view already shows what the
     /// companion would, or that has no use for it there.
@@ -143,6 +146,7 @@ pub fn list(sprouts: &Sprouts, field: &str) -> Result<Vec<Companion>, SproutsErr
                 entry: entry.to_owned(),
                 icon: svg("icon"),
                 icon_art: svg("icon_art"),
+                glyph: crate::dock::svg_of(&sprout, item, "icon"),
                 beside_self: item
                     .get("besideSelf")
                     .and_then(Value::as_bool)

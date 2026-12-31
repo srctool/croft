@@ -69,6 +69,9 @@ export const commands = {
 	layoutStatusBar: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("layout_status_bar", undefined, options),
 	layoutSetStatusBar: (shown: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_status_bar", { shown }, options),
 	layoutSwitcher: (options?: InvokeOptions) => __TAURI_INVOKE<string>("layout_switcher", undefined, options),
+	/**  Whether the companion rail also writes each companion's name (FR-67); glyphs alone until then. */
+	layoutCompanionNames: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("layout_companion_names", undefined, options),
+	layoutSetCompanionNames: (shown: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_companion_names", { shown }, options),
 	/**  `kind` is `bar` or `button`; anything else is stored as `button`. */
 	layoutSetSwitcher: (kind: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_switcher", { kind }, options),
 	layoutStageSizes: (options?: InvokeOptions) => __TAURI_INVOKE<StageSizes_Serialize>("layout_stage_sizes", undefined, options),
@@ -394,6 +397,8 @@ export type CompanionDto_Deserialize = {
 	/**  The sprout's icon and tile art (SVG source), or `None` to draw its initial. */
 	icon?: string | null,
 	icon_art?: string | null,
+	/**  The companion's own one-colour glyph (SVG source), if it declared one. */
+	glyph?: string | null,
 };
 
 export type CompanionDto_Serialize = {
@@ -407,6 +412,8 @@ export type CompanionDto_Serialize = {
 	/**  The sprout's icon and tile art (SVG source), or `None` to draw its initial. */
 	icon: string | null,
 	icon_art: string | null,
+	/**  The companion's own one-colour glyph (SVG source), if it declared one. */
+	glyph: string | null,
 };
 
 /**  A sprout showed or hid its companion (`companions.show`): the shell reads them again. */

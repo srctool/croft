@@ -259,6 +259,41 @@ fn fr_48_the_rail_gets_the_sprouts_icon_and_none_when_it_has_no_icon() {
 }
 
 #[test]
+fn fr_67_a_companion_can_have_its_own_glyph_for_the_rail() {
+    let world = World::new();
+    let id = world.sprout(
+        "glyphed",
+        "icon = \"icon.svg\"\n",
+        "\n[[contributes.views]]\nid = \"v\"\npart = \"main\"\nentry = \"v.html\"\n\
+         \n[[contributes.companions]]\nid = \"c\"\npart = \"main\"\ntitle = \"G\"\nview = \"v\"\nicon = \"panel.svg\"\n\
+         \n[[contributes.companions]]\nid = \"d\"\npart = \"main\"\ntitle = \"D\"\nview = \"v\"\nicon = \"../outside.svg\"\n",
+    );
+    let dir = world.root.path().join("glyphed");
+    fs::write(dir.join("icon.svg"), "<svg id=\"sprout\"/>").unwrap();
+    fs::write(dir.join("panel.svg"), "<svg id=\"own\"/>").unwrap();
+    fs::write(
+        world.root.path().join("outside.svg"),
+        "<svg id=\"escape\"/>",
+    )
+    .unwrap();
+    let rail = list(&world.sprouts(), &world.field).unwrap();
+    let of = |companion: &str| {
+        rail.iter()
+            .find(|c| c.sprout == id && c.id == companion)
+            .unwrap()
+    };
+    assert!(of("c").glyph.as_deref().is_some_and(|s| s.contains("own")));
+    // Its own glyph can't reach outside the sprout's folder; the sprout's icon is still there.
+    assert_eq!(of("d").glyph, None);
+    assert!(
+        of("d")
+            .icon
+            .as_deref()
+            .is_some_and(|s| s.contains("sprout"))
+    );
+}
+
+#[test]
 fn fr_48_a_companion_can_opt_out_of_opening_beside_its_own_sprout() {
     let world = World::new();
     let scm = world.scm();
