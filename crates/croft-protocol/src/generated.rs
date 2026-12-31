@@ -938,12 +938,12 @@ impl ::std::convert::TryFrom<::std::string::String> for FieldMode {
         value.parse()
     }
 }
-///`FieldsChangedParams`
+///Deprecated since 0.12.0: a field no longer has a kind, so the host never sends it.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct FieldsChangedParams {
     pub mode: FieldMode,
 }
-///`FieldsCurrentResult`
+///The calling sprout's field. `mode` is deprecated: it reads `general` when the sprout declares `needsProject = false`, `project` otherwise.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct FieldsCurrentResult {
     pub id: FieldsCurrentResultId,

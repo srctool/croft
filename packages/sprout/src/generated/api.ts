@@ -276,6 +276,8 @@ export interface EventsTopicParams {
 topic: string
 }
 /**
+ * Deprecated since 0.12.0: a field no longer has a kind, so the host never sends it.
+ * 
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "FieldsChangedParams".
  */
@@ -283,6 +285,8 @@ export interface FieldsChangedParams {
 mode: FieldMode
 }
 /**
+ * The calling sprout's field. `mode` is deprecated: it reads `general` when the sprout declares `needsProject = false`, `project` otherwise.
+ * 
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "FieldsCurrentResult".
  */

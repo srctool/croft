@@ -23,7 +23,6 @@ import { createFakeDock } from "./fake-core/dock.ts";
 import { createFakeNotices } from "./fake-core/notices.ts";
 import { createFakeProjects } from "./fake-core/projects.ts";
 import { createFakeSprouts } from "./fake-core/sprouts.ts";
-import { showsProjects } from "./field-mode.ts";
 import { escContext, escLeavesPage } from "./page-header/model.ts";
 import type { CroftPalette, PaletteChoice } from "./palette/croft-palette.ts";
 import "./palette/croft-palette.ts";
@@ -991,9 +990,9 @@ export class CroftApp extends LitElement {
     return this.sprouts.length > 0;
   }
 
-  /** Whether Croft manages projects in this field: a general field has none (field modes). */
+  /** Whether Croft's projects show: not while the sprout in front says it needs none. */
   private get projectsShown(): boolean {
-    return showsProjects(this.field?.spec.mode);
+    return this.dock.items.find((i) => i.id === this.focused)?.needsProject !== false;
   }
 
   private async finishFlow(): Promise<void> {

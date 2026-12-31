@@ -18,6 +18,8 @@ export interface DockItem {
   readonly icon: string | null;
   /** SVG source of the color tile art, if the sprout has any. */
   readonly iconArt: string | null;
+  /** Whether the sprout works only while a project is open (`[field] needsProject`). */
+  readonly needsProject: boolean;
 }
 
 export interface DockState {
@@ -46,10 +48,11 @@ const commands = async () => (await bindings()).commands;
 export const appDock: Dock = {
   state: async (field) => {
     const dock = await (await commands()).dockState(field);
-    const items = dock.items.map(({ icon_art, ...item }) => ({
+    const items = dock.items.map(({ icon_art, needs_project, ...item }) => ({
       ...item,
       icon: item.icon ?? null,
       iconArt: icon_art ?? null,
+      needsProject: needs_project,
     }));
     return { prefs: dock.prefs as DockPrefs, items };
   },

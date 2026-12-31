@@ -1243,42 +1243,23 @@ fn fr_48_a_sprout_can_only_show_a_companion_it_declared() {
 }
 
 #[test]
-fn fr_7_a_sprout_asks_which_kind_of_field_it_is_in() {
+fn fr_62_a_sprout_asks_for_its_field_and_reads_the_old_mode_from_what_it_needs() {
     let world = World::new();
     let id = world.sprout("modes", "");
-    let current = |world: &World| world.call(&id, "fields.current", json!({}));
-    let ok = current(&world).unwrap();
+    let free = world.free_sprout("free", "");
+    let current = |world: &World, id: &str| world.call(id, "fields.current", json!({}));
+    let ok = current(&world, &id).unwrap();
     assert_eq!(ok["id"], json!(world.field));
-    assert_eq!(ok["mode"], json!("project"));
     assert!(ok["name"].is_string());
+    // `mode` stays for a sprout made before fields had one kind: it follows `needsProject`.
+    assert_eq!(ok["mode"], json!("project"));
+    assert_eq!(current(&world, &free).unwrap()["mode"], json!("general"));
     // The call needs no permission, and a sidecar may ask too.
     assert!(
         world
             .call_as(&id, Endpoint::Sidecar, "fields.current", json!({}))
             .is_ok()
     );
-    Fields::new(world.paths.clone())
-        .edit(
-            &world.field,
-            croft_core::fields::FieldPatch {
-                mode: Some("general".into()),
-                ..Default::default()
-            },
-        )
-        .unwrap();
-    assert_eq!(current(&world).unwrap()["mode"], json!("general"));
-}
-
-#[test]
-fn fr_7_a_change_of_mode_is_told_to_each_sprout_on_in_the_field() {
-    let world = World::new();
-    let one = world.sprout("one", "");
-    let two = world.sprout("two", "");
-    world.api.field_mode_changed(&world.field, "general");
-    let seen = world.collect("fields.changed", |seen| seen.len() >= 2);
-    assert_eq!(seen.len(), 2, "{seen:?}");
-    assert!(seen.iter().all(|p| p == &json!({ "mode": "general" })));
-    let _ = (one, two);
 }
 
 /// A folder picker that answers the same folder (or none) every time.
@@ -1291,25 +1272,20 @@ impl croft_core::api::FolderPicker for Picks {
 }
 
 impl World {
-    fn general(&self) {
-        Fields::new(self.paths.clone())
-            .edit(
-                &self.field,
-                croft_core::fields::FieldPatch {
-                    mode: Some("general".into()),
-                    ..Default::default()
-                },
-            )
-            .unwrap();
+    /// A sprout that needs no project: it works on the folders it opens itself.
+    fn free_sprout(&self, name: &str, permissions: &str) -> String {
+        self.sprout(
+            name,
+            &format!("{permissions}\n[field]\nneedsProject = false\n"),
+        )
     }
 }
 
 #[test]
 fn fr_40_in_a_general_field_projects_open_makes_a_hidden_project_of_the_sprout() {
     let world = World::new();
-    world.general();
-    let one = world.sprout("one", "");
-    let two = world.sprout("two", "");
+    let one = world.free_sprout("one", "");
+    let two = world.free_sprout("two", "");
     let opens = Arc::new(Opens::default());
     world.api.set_project_opener(opens.clone());
     let folder = world.root.path().join("music");
@@ -1353,8 +1329,7 @@ fn fr_40_in_a_general_field_projects_open_makes_a_hidden_project_of_the_sprout()
 #[test]
 fn fr_40_in_a_general_field_the_folder_picker_is_the_consent() {
     let world = World::new();
-    world.general();
-    let id = world.sprout("files", "");
+    let id = world.free_sprout("files", "");
     let call = || world.call(&id, "projects.open", json!({}));
     // No host to show a picker.
     assert_eq!(call(), Err(-32601));
@@ -1385,7 +1360,7 @@ fn fr_40_projects_close_ends_a_hidden_project_and_a_project_field_has_none() {
         world.call(&id, "projects.close", json!({ "projectId": "p1" })),
         Err(-32004)
     );
-    world.general();
+    let id = world.free_sprout("free", "");
     let folder = world.root.path().join("docs");
     fs::create_dir_all(&folder).unwrap();
     world
@@ -1575,8 +1550,7 @@ fn fr_29_fs_copy_to_refuses_what_is_not_a_project_of_the_field_or_leaves_it() {
 #[test]
 fn fr_40_a_general_field_answers_for_any_folder_the_sprout_has_open_not_only_the_last() {
     let world = World::new();
-    world.general();
-    let id = world.sprout("files", "permissions = { fs = { read = [\"project\"] } }");
+    let id = world.free_sprout("files", "permissions = { fs = { read = [\"project\"] } }");
     let first = world.root.path().join("first");
     let second = world.root.path().join("second");
     for (folder, text) in [(&first, "one"), (&second, "two")] {

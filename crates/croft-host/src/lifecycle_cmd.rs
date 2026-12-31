@@ -199,7 +199,7 @@ fn open(
 ) -> Result<OpeningDto, CommandError> {
     let bench = state.workbench(field, sprout)?;
     let store = state.store();
-    // Also with no project open: a general field comes back to the sprout it was on.
+    // Also with no project open: a field comes back to the sprout it was on.
     store
         .remember_focus(field, project, sprout)
         .map_err(state_error)?;

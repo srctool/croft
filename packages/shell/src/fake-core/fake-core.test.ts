@@ -10,7 +10,6 @@ const spec = (name: string): FieldSpecDto => ({
   icon: "folder",
   color: "blue",
   purpose: "",
-  mode: "project",
   look: {
     skin: "material",
     density: "compact",
@@ -77,16 +76,4 @@ test("FR-7 duplicate copies the setup under a new name", async () => {
   expect(copy.id).toBe("software-copy");
   expect(copy.spec.color).toBe("green");
   expect(copy.open_in).toEqual([]);
-});
-
-test("FR-7 a field has a mode: project by default, general when set, nothing else", async () => {
-  const core = createFakeCore();
-  const made = await core.fieldsCreate(spec("Files"));
-  expect(made.spec.mode).toBe("project");
-  const edited = await core.fieldsEdit(made.id, { mode: "general" });
-  expect(edited.spec.mode).toBe("general");
-  await expect(core.fieldsEdit(made.id, { mode: "remote" })).rejects.toMatchObject({
-    code: "croft-fields-validate-invalid",
-  });
-  expect((await core.fieldsList())[0]?.spec.mode).toBe("general");
 });

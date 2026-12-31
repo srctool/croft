@@ -39,8 +39,6 @@ function slug(name: string): string {
   return s || "field";
 }
 
-const MODES = ["project", "general"];
-
 function check(spec: FieldSpecDto): void {
   const bad =
     spec.name.trim() === "" || spec.name.trim().length > 60
@@ -49,9 +47,7 @@ function check(spec: FieldSpecDto): void {
         ? "icon"
         : !COLORS.includes(spec.color)
           ? "color"
-          : !MODES.includes(spec.mode)
-            ? "mode"
-            : null;
+          : null;
   if (bad) fail("croft-fields-validate-invalid", `\`${bad}\` isn't a valid value for this field`);
 }
 
@@ -97,7 +93,6 @@ export function createFakeCore(window = "main"): Core {
         icon: patch.icon ?? current.icon,
         color: patch.color ?? current.color,
         purpose: patch.purpose ?? current.purpose,
-        mode: patch.mode ?? current.mode,
         look: patch.look ?? current.look,
       };
       check(next);

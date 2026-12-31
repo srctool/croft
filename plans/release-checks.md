@@ -3,6 +3,13 @@
 Nothing below was run in a real window or on a real Windows or Linux install: CI proves the code
 and the tests, not the app on a screen. Check these on the release build and tell me what fails.
 
+## New in 0.12.0 (added as each task lands; none was run in a real window)
+- **One kind of field (V2):** open a field you made before (a general one, such as Burrow's):
+  it opens as before, every installed sprout is in its dock, and a sprout that needs no project
+  (Burrow, once it declares `needsProject = false`) still keeps its own folders. A field made
+  with the old project/general choice keeps working; the choice is gone from New field and Edit
+  field. The title bar shows project tabs unless the sprout in front needs none.
+
 ## Any system
 1. **Start the app** from the installed build (not a dev run): it opens, the dock and the
    Settings page appear, and quitting and starting again keeps your fields.

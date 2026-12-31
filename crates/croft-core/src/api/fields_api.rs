@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Croft contributors
 
-//! `fields.current`: which kind of field the calling sprout is in (plans/field-modes.md). It says
+//! `fields.current`: the calling sprout's field (its `mode` is deprecated, see plans/v0.12.md). It says
 //! nothing about the machine, so it needs no permission; the sprout's own field is the only one
 //! it can ask about.
 
 use serde_json::{Value, json};
 
-use super::{Api, CallError, Notice, Origin, fail};
+use super::{Api, CallError, Origin, fail};
 use crate::fields::Fields;
-use crate::sprouts::Sprouts;
 
 impl Api {
     pub(super) fn fields_call(&self, origin: &Origin<'_>) -> Result<Value, CallError> {
@@ -22,22 +21,13 @@ impl Api {
                     "Croft couldn't read this field.",
                 )
             })?;
-        Ok(json!({ "id": field.id, "name": field.spec.name, "mode": field.spec.mode }))
-    }
-
-    /// A field's mode was edited: tell each sprout that is on in it (`fields.changed`).
-    pub fn field_mode_changed(&self, field: &str, mode: &str) {
-        let Ok(on) = Sprouts::new(self.paths.clone()).enabled_in(field) else {
-            return;
+        // `mode` stays for a sprout made before fields had one kind: it reads "general" when the
+        // sprout needs no project, "project" otherwise.
+        let mode = if self.is_projectless(origin.sprout) {
+            "general"
+        } else {
+            "project"
         };
-        for sprout in on {
-            self.notify(Notice::Deliver {
-                field: field.to_owned(),
-                sprout: sprout.id,
-                method: "fields.changed",
-                params: json!({ "mode": mode }),
-                from: None,
-            });
-        }
+        Ok(json!({ "id": field.id, "name": field.spec.name, "mode": mode }))
     }
 }
