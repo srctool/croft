@@ -5,10 +5,12 @@ import { expect, test } from "vitest";
 import type { SidecarState } from "../sidecars.ts";
 import {
   dueJobs,
+  emptyStatus,
   SHOW_AFTER_MS,
   type SidecarItem,
   sidecarButton,
   sidecarStateText,
+  statusFor,
 } from "./model.ts";
 
 test("FR-8 a job shows only after it has run for a moment", () => {
@@ -49,4 +51,29 @@ test("FR-32 a sidecar item says in words where its helper stands", () => {
     ["off", "Stopped"],
   ];
   for (const [state, words] of rows) expect(sidecarStateText(item(state)), state).toBe(words);
+});
+
+test("FR-63 the bar shows only the items of the sprout in front and its companion's", () => {
+  const status = {
+    ...emptyStatus,
+    items: [
+      { id: "f\nacme.graft\nbranch", text: "main" },
+      { id: "f\nacme.tend\nrepo", text: "tend" },
+      { id: "f\nacme.farm\nlast", text: "farm" },
+      { id: "g\nacme.graft\nbranch", text: "other field" },
+    ],
+    jobs: [{ id: "j", title: "Index" }],
+  };
+  const shown = (sprouts: string[]) => statusFor(status, "f", sprouts).items.map((i) => i.text);
+  expect(shown(["acme.graft"])).toEqual(["main"]);
+  expect(shown(["acme.graft", "acme.farm"])).toEqual(["main", "farm"]);
+  expect(shown([])).toEqual([]);
+  // Jobs always show.
+  expect(statusFor(status, "f", ["acme.graft"]).jobs).toEqual(status.jobs);
+});
+
+test("FR-63 a helper of another sprout shows only when it stopped for good", () => {
+  const status = { ...emptyStatus, sidecars: [item("running"), item("crashed"), item("off")] };
+  expect(statusFor(status, "f", ["acme.graft"]).sidecars.map((s) => s.state)).toEqual(["crashed"]);
+  expect(statusFor(status, "f", ["acme.farmhand"]).sidecars).toHaveLength(3);
 });
