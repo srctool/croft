@@ -36,6 +36,9 @@ importers:
       '@srctool/camouflage-core':
         specifier: 0.2.0
         version: 0.2.0
+      '@srctool/camouflage-skin-cupertino':
+        specifier: 0.2.0
+        version: 0.2.0
       '@srctool/camouflage-skin-material':
         specifier: 0.2.0
         version: 0.2.0
@@ -316,6 +319,9 @@ packages:
 
   '@srctool/camouflage-core@0.2.0':
     resolution: {integrity: sha512-2BCUIK3uo8BsCDcBCqQSeUqmIgGN2134PpSV1s0SjEzLT82iC/v/t1Sx9jMo7VbL/Ax2L9hMqoxHjXowNcaJbg==}
+
+  '@srctool/camouflage-skin-cupertino@0.2.0':
+    resolution: {integrity: sha512-glFQIoeBGwJNLPNajdPDTNj28OKQF2T6/KS2lMxT3n5RuhT/pavR1iI40GWDv/U9UOHRtLhTZxuLqLkPtEvMxA==}
 
   '@srctool/camouflage-skin-material@0.2.0':
     resolution: {integrity: sha512-pxf0eVA5E2dGA7KSe9DPpVsA/XYgBQC9OA6Zxo5lYFWzMtFaw1i/3nBUybGIKh9jexVZ8s409la2NOkAeHlq/g==}
@@ -1017,6 +1023,11 @@ snapshots:
     dependencies:
       '@lit/context': 1.1.6
       '@material/material-color-utilities': 0.4.0
+      lit: 3.3.3
+
+  '@srctool/camouflage-skin-cupertino@0.2.0':
+    dependencies:
+      '@srctool/camouflage-core': 0.2.0
       lit: 3.3.3
 
   '@srctool/camouflage-skin-material@0.2.0':

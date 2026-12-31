@@ -147,6 +147,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             companions_cmd::integrations_set,
             layout_cmd::layout_status_bar,
             layout_cmd::layout_set_status_bar,
+            layout_cmd::layout_switcher,
+            layout_cmd::layout_set_switcher,
             layout_cmd::layout_stage_sizes,
             layout_cmd::layout_set_stage_size,
             look_cmd::icon_look,

@@ -171,6 +171,7 @@ export class CroftSettings extends LitElement {
   @property({ type: Number }) liveSprouts = 0;
   /** Whether the status bar is shown. */
   @property({ type: Boolean }) statusBar = true;
+  @property() switcher: "button" | "bar" = "button";
   /** Whether Croft starts at login, and whether this computer offers the choice. */
   @property({ type: Boolean }) startAtLogin = false;
   @property({ type: Boolean }) startAtLoginSupported = false;
@@ -658,6 +659,20 @@ export class CroftSettings extends LitElement {
         />
         Show the status bar
       </label>
+      <fieldset>
+        <legend>Sprout switcher</legend>
+        ${(["button", "bar"] as const).map(
+          (kind) => html`<label>
+            <input
+              type="radio"
+              name="switcher"
+              .checked=${this.switcher === kind}
+              @change=${() => this.emit("croft-switcher-changed", kind)}
+            />
+            ${kind === "button" ? "Button" : "Bar (floats at the bottom, hides when idle)"}
+          </label>`,
+        )}
+      </fieldset>
       ${
         this.startAtLoginSupported
           ? html`<label>

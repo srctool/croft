@@ -68,6 +68,9 @@ export const commands = {
 	/**  Whether the status bar is shown; it is until the user turns it off. */
 	layoutStatusBar: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("layout_status_bar", undefined, options),
 	layoutSetStatusBar: (shown: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_status_bar", { shown }, options),
+	layoutSwitcher: (options?: InvokeOptions) => __TAURI_INVOKE<string>("layout_switcher", undefined, options),
+	/**  `kind` is `bar` or `button`; anything else is stored as `button`. */
+	layoutSetSwitcher: (kind: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_switcher", { kind }, options),
 	layoutStageSizes: (options?: InvokeOptions) => __TAURI_INVOKE<StageSizes_Serialize>("layout_stage_sizes", undefined, options),
 	layoutSetStageSize: (area: StageArea, size: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("layout_set_stage_size", { area, size }, options),
 	iconLook: (options?: InvokeOptions) => __TAURI_INVOKE<IconLook>("icon_look", undefined, options),
