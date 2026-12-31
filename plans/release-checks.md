@@ -28,6 +28,12 @@ and the tests, not the app on a screen. Check these on the release build and tel
   closing it quits Croft. Finish the setup (a field and a sprout): the wizard closes, the main
   window appears on the new field, and with a sprout that needs a project it asks for a folder.
   Starting again opens the main window straight away, with no wizard.
+- **Settings is its own window (V8), real window only:** `mod+,` (or Settings in a menu) opens a
+  separate Settings window, centred the first time; pressing it again brings the same window
+  forward, never a second; it shows the field of the window that opened it; Esc closes it. Resize
+  and move it, close it, open it again: it comes back the same size and place (never smaller than
+  720×520). Change the look or density: the main window follows when you return to it. On the
+  Memory page, freeze and stop work on the main window's sprouts.
 
 ## Any system
 1. **Start the app** from the installed build (not a dev run): it opens, the dock and the

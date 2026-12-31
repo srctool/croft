@@ -351,6 +351,124 @@ pub async fn setup_finish(
     Ok(())
 }
 
+/// A note one window sends the others (Settings and the main window talk this way: what runs,
+/// freeze and stop, the page to show). Typed here so the shell stays on its bindings (FR-80);
+/// `payload` is JSON the receiving shell reads.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
+pub struct ShellRelay {
+    pub topic: String,
+    pub payload: String,
+}
+
+/// Passes a note on to every window.
+#[tauri::command]
+#[specta::specta]
+pub fn shell_relay(app: AppHandle, topic: String, payload: String) {
+    use tauri_specta::Event as _;
+    let _ = ShellRelay { topic, payload }.emit(&app);
+}
+
+const SETTINGS_FRAME: &str = "windows.settings_frame";
+
+/// The Settings window's last size and position, as `w,h,x,y`.
+fn saved_frame(paths: &Paths) -> Option<[f64; 4]> {
+    let Ok(Some(SettingValue::String(text))) =
+        Settings::new(paths.clone()).get(&Scope::Croft, SETTINGS_FRAME)
+    else {
+        return None;
+    };
+    let parts: Vec<f64> = text.split(',').filter_map(|p| p.parse().ok()).collect();
+    <[f64; 4]>::try_from(parts).ok()
+}
+
+/// Remembers where the Settings window was when it was closed.
+pub fn settings_closing(app: &AppHandle, window: &tauri::Window) {
+    if window.label() != "settings" {
+        return;
+    }
+    let (Ok(size), Ok(pos), Ok(scale)) = (
+        window.inner_size(),
+        window.outer_position(),
+        window.scale_factor(),
+    ) else {
+        return;
+    };
+    if let Some(state) = app.try_state::<AppState>() {
+        let text = format!(
+            "{},{},{},{}",
+            f64::from(size.width) / scale,
+            f64::from(size.height) / scale,
+            f64::from(pos.x) / scale,
+            f64::from(pos.y) / scale
+        );
+        let _ = Settings::new(state.paths.clone()).set(
+            &Scope::Croft,
+            SETTINGS_FRAME,
+            SettingValue::String(text),
+        );
+    }
+}
+
+/// Opens Settings (FR-65): one window for the whole app, showing the field of the window that
+/// asked, on `page` when given. Asking again brings it forward. Async because windows are made
+/// here.
+#[tauri::command]
+#[specta::specta]
+pub async fn settings_open(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    window: WebviewWindow,
+    page: Option<String>,
+) -> Result<(), CommandError> {
+    {
+        let mut w = lock(&state)?;
+        let from = w.windows.field_of(window.label()).map(str::to_string);
+        if let Some(field) = from {
+            w.switch("settings", &field)?;
+        }
+    }
+    if let Some(open) = app.get_webview_window("settings") {
+        {
+            use tauri_specta::Event as _;
+            let _ = ShellRelay {
+                topic: "settings-open".into(),
+                payload: page.unwrap_or_default(),
+            }
+            .emit_to(&app, "settings");
+        }
+        let _ = open.show();
+        let _ = open.set_focus();
+        return Ok(());
+    }
+    let url = match &page {
+        Some(p) if p.chars().all(|c| c.is_ascii_alphanumeric()) => {
+            format!("index.html?settings={p}")
+        }
+        _ => "index.html?settings=look".to_string(),
+    };
+    let frame = saved_frame(&state.paths);
+    let (width, height) = frame.map_or((900.0, 640.0), |f| (f[0].max(720.0), f[1].max(520.0)));
+    let mut builder = WebviewWindowBuilder::new(&app, "settings", WebviewUrl::App(url.into()))
+        .title("Settings")
+        .inner_size(width, height)
+        .min_inner_size(720.0, 520.0);
+    builder = match frame {
+        Some(f) => builder.position(f[2], f[3]),
+        None => builder.center(),
+    };
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true);
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.decorations(false);
+    builder.build().map_err(|e| CommandError {
+        code: "croft-host-window-create".into(),
+        message: e.to_string(),
+    })?;
+    Ok(())
+}
+
 /// "New Window with Field": opens a second window showing `field_id` and returns its label.
 /// Async because creating a window from a synchronous command can deadlock on Windows.
 #[tauri::command]
