@@ -379,3 +379,38 @@ fn fr10_file_search_follows_the_tree_s_ignore_rules_and_is_bounded() {
     );
     assert_eq!(list_files(&root, 2).unwrap().len(), 2);
 }
+
+#[test]
+fn fr6_a_field_with_no_project_remembers_its_last_sprout_too() {
+    let f = fixture();
+    let store = StateStore::new(f.paths.clone());
+    // Nothing yet: the field shows its own page.
+    assert_eq!(store.remembered_focus("software", None).unwrap(), None);
+    store.remember_focus("software", None, "tend").unwrap();
+    store
+        .remember_focus("software", Some("aaaa"), "graft")
+        .unwrap();
+    assert_eq!(
+        store.remembered_focus("software", None).unwrap().as_deref(),
+        Some("tend")
+    );
+    // A project's own memory is separate from the no-project one, and from another field's.
+    assert_eq!(
+        store
+            .remembered_focus("software", Some("aaaa"))
+            .unwrap()
+            .as_deref(),
+        Some("graft")
+    );
+    assert_eq!(store.remembered_focus("streaming", None).unwrap(), None);
+    // Taking the sprout away from the field forgets it there as well.
+    store.forget_sprout("software", "tend").unwrap();
+    assert_eq!(store.remembered_focus("software", None).unwrap(), None);
+    assert_eq!(
+        store
+            .remembered_focus("software", Some("aaaa"))
+            .unwrap()
+            .as_deref(),
+        Some("graft")
+    );
+}

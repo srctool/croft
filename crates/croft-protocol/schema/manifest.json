@@ -52,7 +52,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "modes": { "description": "The kinds of field the sprout works in; Croft offers it only in a field of one of these kinds (default: project).", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["project", "general"] } }
+        "needsProject": { "description": "Whether the sprout works only while a project is open (default: true). A sprout that needs none works in any field and reaches only its own storage, what its manifest declares, and what the user opens for it. Replaces `modes`.", "type": "boolean" },
+        "modes": { "description": "Deprecated: use `needsProject`. The kinds of field the sprout works in; `general` in it means `needsProject = false`; default: project.", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["project", "general"] } }
       }
     },
     "interfaces": {
@@ -121,6 +122,7 @@
         "keybindings": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
         "companions": { "type": "array", "items": { "$ref": "#/definitions/companion" } },
         "openers": { "type": "array", "items": { "$ref": "#/definitions/opener" } },
+        "tabs": { "description": "The sprout sends its own tabs for the top bar with `ui.setTabs`; Croft draws them while the sprout is the active one. Without it the bar shows the project tabs.", "type": "array", "items": { "$ref": "#/definitions/contribution" } },
         "statusItems": { "type": "array", "items": { "$ref": "#/definitions/statusItem" } },
         "fileTree": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
         "startActions": { "type": "array", "items": { "$ref": "#/definitions/startAction" } },
@@ -205,7 +207,8 @@
       "required": ["part"],
       "properties": {
         "part": { "$ref": "#/definitions/partId" },
-        "besideSelf": { "type": "boolean" }
+        "besideSelf": { "type": "boolean" },
+        "icon": { "description": "Path of the companion's own one-colour icon inside the sprout, for example companion.svg. The companion rail draws it as a plain glyph in the theme's colour; without it the rail uses the sprout's `icon`, and without either a generic panel glyph. Never an initial.", "type": "string", "minLength": 1 }
       }
     },
     "startAction": {

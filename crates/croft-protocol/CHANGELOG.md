@@ -6,6 +6,11 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ## [Unreleased]
 
+### Added
+- **`[field] needsProject`** (srctool/croft, one kind of field). A boolean, default `true`: whether the sprout works only while a project is open. A sprout with `needsProject = false` works in any field and, with no project open, reaches only its own storage, what its manifest declares for network and programs, and `projects.open` (which asks per folder, or needs no question with the whole-computer grant). Calls on the `project` file scope then fail with "no project open". It replaces `[field] modes`, which stays accepted and deprecated: `general` in `modes` means `needsProject = false`, so a sprout made before this keeps loading and behaving as it did.
+- **`contributes.tabs`, `ui.setTabs` and the tab events** (srctool/croft, the top bar follows the active sprout). A sprout that declares `[[contributes.tabs]]` (a `part`) sends its own tabs with `ui.setTabs { tabs: [{ id, title, dirty?, closable? }], activeId? }` and Croft draws them in the top bar while that sprout is the active one; a sprout without tabs keeps the project tabs. At most 32 tabs with unique ids (1 to 128 characters), titles up to 64 characters, no icons yet; `activeId`, when given, is one of the ids; the host may coalesce quick updates; no permission. The tab ids are the sprout's own and are not Croft projects. The host tells the sprout what the user did with three notifications: `ui.tabActivated { id }`, `ui.tabClosed { id }` (the strip changes only when the sprout sends the new tabs) and `ui.tabRequested {}` (the + button). Needs the next minor, `0.12.0`; no version bump in this change.
+- **`icon` on `contributes.companions`** (srctool/croft, the companion rail). Optional path of the companion's own one-colour SVG. The rail draws it as a plain glyph in the theme's colour, not the sprout's tile; without it the rail uses the sprout's `icon` as a glyph, and without either a generic panel glyph. The rail never shows an initial. Needs `0.12.0`.
+
 ## [0.11.0], 2026-12-30
 
 ### Added

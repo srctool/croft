@@ -71,7 +71,7 @@ export function createFakeLifecycle(
         sprout,
         project: like.scope === "field" || like.scope === "window" ? null : project,
       };
-      if (project) focused.set(`${field}/${project}`, sprout);
+      focused.set(`${field}/${project ?? "_none"}`, sprout);
       const before = entries.get(key(instance));
       blur();
       clock += 1;
@@ -134,7 +134,7 @@ export function createFakeLifecycle(
       return saved.get(`${field}/${key(instance)}`) ?? null;
     },
     companionHide: async () => hideShown(true),
-    remembered: async (field, project) => focused.get(`${field}/${project}`) ?? null,
+    remembered: async (field, project) => focused.get(`${field}/${project ?? "_none"}`) ?? null,
     nextFreeze: async () => {
       const live = [...entries.values()].filter((e) => e.state !== "frozen");
       if (live.length * MB <= fake.budget) return null;

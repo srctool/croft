@@ -625,6 +625,7 @@ const SERVED: &[&str] = &[
     "ui.badge",
     "ui.statusItem",
     "ui.setFullScreen",
+    "ui.setTabs",
     "ui.resourceMenu",
     "clipboard.write",
     "clipboard.read",

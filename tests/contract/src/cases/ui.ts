@@ -46,4 +46,28 @@ export const ui: Case[] = [
       assert.equal(await call("ui.statusItem", { id: "s", text: "x" }), null);
     },
   },
+  {
+    name: "FR-61 ui.setTabs takes up to 32 unique tabs and refuses what breaks the limits",
+    async run({ call, fails }) {
+      const tabs = (n: number) =>
+        Array.from({ length: n }, (_, i) => ({ id: `t${i}`, title: `T${i}` }));
+      assert.equal(await call("ui.setTabs", { tabs: tabs(2), activeId: "t1" }), null);
+      assert.equal(await call("ui.setTabs", { tabs: [] }), null);
+      assert.equal(await call("ui.setTabs", { tabs: tabs(32) }), null);
+      await fails("ui.setTabs", {}, -32602);
+      await fails("ui.setTabs", { tabs: tabs(33) }, -32602);
+      await fails(
+        "ui.setTabs",
+        {
+          tabs: [
+            { id: "a", title: "A" },
+            { id: "a", title: "B" },
+          ],
+        },
+        -32602,
+      );
+      await fails("ui.setTabs", { tabs: [{ id: "a", title: "x".repeat(65) }] }, -32602);
+      await fails("ui.setTabs", { tabs: tabs(2), activeId: "nope" }, -32602);
+    },
+  },
 ];

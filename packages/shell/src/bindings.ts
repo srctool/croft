@@ -159,7 +159,7 @@ export const commands = {
 	 */
 	lifecycleCompanionHide: (options?: InvokeOptions) => __TAURI_INVOKE<null>("lifecycle_companion_hide", undefined, options),
 	/**  The sprout that had the focus in this project, last time. */
-	lifecycleRemembered: (field: string, project: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("lifecycle_remembered", { field, project }, options),
+	lifecycleRemembered: (field: string, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("lifecycle_remembered", { field, project }, options),
 	/**  Async: the memory is read to find the default budget. */
 	lifecycleNextFreeze: (options?: InvokeOptions) => __TAURI_INVOKE<InstanceDto_Serialize | null>("lifecycle_next_freeze", undefined, options),
 	/**  Keeps what `saveState` returned; `state` is JSON. */
