@@ -9,6 +9,11 @@ and the tests, not the app on a screen. Check these on the release build and tel
   (Burrow, once it declares `needsProject = false`) still keeps its own folders. A field made
   with the old project/general choice keeps working; the choice is gone from New field and Edit
   field. The title bar shows project tabs unless the sprout in front needs none.
+- **A field always shows a sprout (V3 and V5):** open a field and it shows the sprout that was
+  on last time; a new field shows the first sprout in its dock; the "No project open" page with
+  buttons is gone. With no project open, a sprout that needs one is skipped for the first sprout
+  that needs none (Burrow), and when every sprout needs one a "Open a folder to use X" page asks
+  for a folder (Open Folder… and recent folders) and the sprout opens once you pick one.
 - **Bottom bar follows the sprout (V4):** with Graft in front the bar shows Graft's branch item;
   switch to another sprout and the branch item goes (nothing stays from a sprout you left). A
   sprout's helper that kept failing still shows its warning on every sprout. Jobs always show.
