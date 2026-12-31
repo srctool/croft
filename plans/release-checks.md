@@ -22,6 +22,12 @@ and the tests, not the app on a screen. Check these on the release build and tel
   instead of the project tabs, with the unsaved mark, a close button and a + button; choosing,
   closing and + reach the sprout, and the strip changes only when the sprout sends new tabs;
   Left and Right move between tabs. Switch to Graft and the project tabs come back.
+- **First-setup wizard window (V7), real window only:** with an empty Croft folder (set
+  `CROFT_HOME` to a new folder), start the app: only a "Welcome to Croft" window opens, no main
+  window behind it; it can be resized (and its text made large) without cutting off a button;
+  closing it quits Croft. Finish the setup (a field and a sprout): the wizard closes, the main
+  window appears on the new field, and with a sprout that needs a project it asks for a folder.
+  Starting again opens the main window straight away, with no wizard.
 
 ## Any system
 1. **Start the app** from the installed build (not a dev run): it opens, the dock and the

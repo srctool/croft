@@ -87,6 +87,18 @@ fn shell_ready(app: AppHandle) {
     }
 }
 
+/// Whether this start shows the first-setup wizard: no field exists yet. A smoke run seeds its
+/// own field, and an automation run drives the main window, so neither shows it.
+pub(crate) fn first_setup() -> bool {
+    if smoke_requested() || automation::enabled() {
+        return false;
+    }
+    data_paths()
+        .ok()
+        .and_then(|paths| croft_core::fields::Fields::new(paths).list().ok())
+        .is_some_and(|fields| fields.is_empty())
+}
+
 fn smoke_requested() -> bool {
     std::env::args().any(|a| a == "--smoke") || std::env::var_os("CROFT_SMOKE").is_some()
 }
@@ -205,6 +217,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             ui_cmd::ui_answer,
             ui_cmd::ui_exit_full_screen,
             ui_cmd::ui_tab_event,
+            fields_cmd::setup_finish,
             broker_cmd::permissions_page,
             broker_cmd::permissions_trust,
             broker_cmd::permissions_revoke,
@@ -238,6 +251,11 @@ fn context() -> tauri::Context<tauri::Wry> {
     if automation::enabled() {
         for window in &mut context.config_mut().app.windows {
             window.create = false;
+        }
+    } else if first_setup() {
+        // The wizard window is the only one until setup is done (FR-64).
+        for window in &mut context.config_mut().app.windows {
+            window.visible = false;
         }
     }
     context
@@ -285,6 +303,7 @@ pub fn run() {
         .invoke_handler(builder.invoke_handler())
         .on_window_event(|window, event| {
             if matches!(event, WindowEvent::Destroyed) {
+                fields_cmd::setup_closed(window.app_handle(), window.label());
                 fields_cmd::window_closed(window.app_handle(), window.label());
                 projects_cmd::window_closed(window.app_handle(), window.label());
                 lifecycle_cmd::window_closed(window.app_handle(), window.label());
@@ -372,6 +391,9 @@ pub fn run() {
             // Last, so every state the shell's first commands need is managed before it loads.
             if automation::enabled() {
                 automation_window(app)?;
+            }
+            if first_setup() {
+                fields_cmd::build_setup_window(app.handle()).map_err(|e| e.message)?;
             }
             // Windows and Linux: the shell draws the title bar and the window buttons (FR-2).
             // macOS keeps its traffic lights over the overlay title bar (tauri.conf.json).

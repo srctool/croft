@@ -400,6 +400,7 @@ export class CroftApp extends LitElement {
       this.sidecarItems = fake;
       Object.assign(window, { croftSidecarItems: fake });
     }
+    if (chrome.label === "setup") this.isSetup = true;
     if (inApp) this.permissions = appPermissions(chrome.label);
     else {
       const fake = createFakePermissions();
@@ -951,6 +952,7 @@ export class CroftApp extends LitElement {
       .installer=${this.installer}
       .projects=${this.projects}
       .mode=${this.flow}
+      .setup=${this.isSetup}
       .backTo=${this.dock.items.find((i) => i.id === this.focused)?.name ?? ""}
       .field=${this.field}
       @croft-onboarding-done=${() => void this.finishFlow()}
@@ -1020,7 +1022,15 @@ export class CroftApp extends LitElement {
     return this.dock.items.find((i) => i.id === this.focused)?.needsProject !== false;
   }
 
+  /** The window is the first-setup wizard (FR-64): only the wizard shows until it is done. */
+  private isSetup = flags.has("setup");
+
   private async finishFlow(): Promise<void> {
+    if (this.isSetup && inApp) {
+      // The host shows the main window on the field this one made, and closes this one.
+      await (await import("./bindings.ts")).commands.setupFinish();
+      return;
+    }
     this.flow = null;
     await this.titleBar.refresh();
     await this.refreshSprouts();

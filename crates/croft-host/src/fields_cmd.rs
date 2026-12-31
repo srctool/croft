@@ -283,6 +283,74 @@ pub(crate) fn build_window(app: &AppHandle, label: &str) -> Result<(), CommandEr
     Ok(())
 }
 
+/// Set once the first-setup wizard is done, so closing its window then is not quitting.
+static SETUP_DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The first-setup wizard window (FR-64): the only window until it is done. It can be resized, so
+/// large text fits.
+pub(crate) fn build_setup_window(app: &AppHandle) -> Result<(), CommandError> {
+    let builder =
+        WebviewWindowBuilder::new(app, "setup", WebviewUrl::App("index.html?setup".into()))
+            .title("Welcome to Croft")
+            .inner_size(760.0, 640.0)
+            .min_inner_size(520.0, 480.0)
+            .center();
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true);
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.decorations(false);
+    builder.build().map_err(|e| CommandError {
+        code: "croft-host-window-create".into(),
+        message: e.to_string(),
+    })?;
+    Ok(())
+}
+
+/// A window closed: closing the wizard before it is done quits, since there is nothing else yet.
+pub fn setup_closed(app: &AppHandle, label: &str) {
+    if label == "setup" && !SETUP_DONE.load(std::sync::atomic::Ordering::SeqCst) {
+        app.exit(0);
+    }
+}
+
+/// The wizard is done: the main window takes the field it made, shows, and reads it; the wizard
+/// goes. Async because windows are changed from here.
+#[tauri::command]
+#[specta::specta]
+pub async fn setup_finish(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    window: WebviewWindow,
+) -> Result<(), CommandError> {
+    if window.label() != "setup" {
+        return Err(CommandError {
+            code: "croft-host-setup-notSetup".into(),
+            message: "Only the first-setup window can finish setup.".into(),
+        });
+    }
+    {
+        let mut w = lock(&state)?;
+        let field = w.windows.field_of("setup").map(str::to_string);
+        w.windows.close("setup");
+        if let Some(field) = field {
+            w.switch("main", &field)?;
+            remember_main(&state.paths, "main", &field);
+        }
+    }
+    SETUP_DONE.store(true, std::sync::atomic::Ordering::SeqCst);
+    let main = app.get_webview_window("main");
+    if let Some(main) = &main {
+        // The main shell was loaded before the field existed: read it again, then show it.
+        let _ = main.eval("window.location.reload()");
+        let _ = main.show();
+        let _ = main.set_focus();
+    }
+    let _ = window.destroy();
+    Ok(())
+}
+
 /// "New Window with Field": opens a second window showing `field_id` and returns its label.
 /// Async because creating a window from a synchronous command can deadlock on Windows.
 #[tauri::command]
