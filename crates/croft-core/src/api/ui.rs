@@ -64,6 +64,48 @@ impl Clipboard for MemoryClipboard {
 
 const TEXT: &str = "text/plain";
 
+/// The most tabs a sprout may send, and the longest title (`ui.setTabs`).
+const MAX_TABS: usize = 32;
+const MAX_TITLE: usize = 64;
+
+/// Checks what `ui.setTabs` sends: at most [`MAX_TABS`] tabs with unique, non-empty ids and titles
+/// of at most [`MAX_TITLE`] characters, and an `activeId` that is one of them.
+fn tabs_ok(params: &Value) -> Result<(), CallError> {
+    let bad = |what: &str| invalid("croft-ui-call-invalid", what.to_owned());
+    let tabs = params
+        .get("tabs")
+        .and_then(Value::as_array)
+        .ok_or_else(|| bad("`tabs` is missing."))?;
+    if tabs.len() > MAX_TABS {
+        return Err(bad("At most 32 tabs."));
+    }
+    let mut ids = Vec::with_capacity(tabs.len());
+    for tab in tabs {
+        let id = tab
+            .get("id")
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty() && id.chars().count() <= 128)
+            .ok_or_else(|| bad("Each tab has an `id` of 1 to 128 characters."))?;
+        let title = tab
+            .get("title")
+            .and_then(Value::as_str)
+            .ok_or_else(|| bad("Each tab has a `title`."))?;
+        if title.chars().count() > MAX_TITLE {
+            return Err(bad("A tab's `title` is at most 64 characters."));
+        }
+        if ids.contains(&id) {
+            return Err(bad("Tab ids are unique."));
+        }
+        ids.push(id);
+    }
+    if let Some(active) = params.get("activeId")
+        && !active.as_str().is_some_and(|a| ids.contains(&a))
+    {
+        return Err(bad("`activeId` is one of the tabs' ids."));
+    }
+    Ok(())
+}
+
 impl Api {
     /// Who shows what waits for the user; none means everything is dismissed.
     pub fn set_presenter(&self, presenter: Arc<dyn Presenter>) {
@@ -135,6 +177,10 @@ impl Api {
             "ui.statusItem" => {
                 text(params, "id")?;
                 self.show(origin, "statusItem", params);
+            }
+            "ui.setTabs" => {
+                tabs_ok(params)?;
+                self.show(origin, "tabs", params);
             }
             "ui.quickPick" => return self.pick(origin, params),
             "ui.input" => {

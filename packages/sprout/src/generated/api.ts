@@ -1491,6 +1491,37 @@ export interface UiSetFullScreenParams {
 on: boolean
 }
 /**
+ * Replaces the tabs the host draws in the top bar while this sprout is the active one. Only a sprout that declares `contributes.tabs` has them shown; for another the host keeps them unseen. At most 32 tabs with unique ids, titles up to 64 characters, no icons yet; `activeId`, when given, is one of the ids. The host may coalesce quick updates. No permission is needed.
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "UiSetTabsParams".
+ */
+export interface UiSetTabsParams {
+activeId?: string
+/**
+ * @maxItems 32
+ */
+tabs: UiTab[]
+}
+/**
+ * One tab of the strip a sprout sends. `id` is the sprout's own and opaque: it is not a Croft project.
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "UiTab".
+ */
+export interface UiTab {
+/**
+ * Shows the close button (default true).
+ */
+closable?: boolean
+/**
+ * Shows the unsaved mark.
+ */
+dirty?: boolean
+id: string
+title: string
+}
+/**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "UiStatusItemParams".
  */
@@ -1503,6 +1534,33 @@ hidden?: boolean
 id: string
 text?: string
 tooltip?: string
+}
+/**
+ * The user chose a tab of the strip, or moved to it with the keyboard.
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "UiTabActivatedParams".
+ */
+export interface UiTabActivatedParams {
+id: string
+}
+/**
+ * The user closed a tab. The strip changes only when the sprout sends the new tabs.
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "UiTabClosedParams".
+ */
+export interface UiTabClosedParams {
+id: string
+}
+/**
+ * The user pressed the + button of the strip.
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "UiTabRequestedParams".
+ */
+export interface UiTabRequestedParams {
+
 }
 /**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
@@ -1683,7 +1741,11 @@ export const METHODS = {
   "ui.quickPick": { kind: "request", direction: "sproutToHost", params: "UiQuickPickParams", result: "UiQuickPickResult" },
   "ui.resourceMenu": { kind: "request", direction: "sproutToHost", params: "UiResourceMenuParams", result: "UiResourceMenuResult" },
   "ui.setFullScreen": { kind: "request", direction: "sproutToHost", params: "UiSetFullScreenParams", result: "Null" },
+  "ui.setTabs": { kind: "request", direction: "sproutToHost", params: "UiSetTabsParams", result: "Null" },
   "ui.statusItem": { kind: "request", direction: "sproutToHost", params: "UiStatusItemParams", result: "Null" },
+  "ui.tabActivated": { kind: "notification", direction: "hostToSprout", params: "UiTabActivatedParams" },
+  "ui.tabClosed": { kind: "notification", direction: "hostToSprout", params: "UiTabClosedParams" },
+  "ui.tabRequested": { kind: "notification", direction: "hostToSprout", params: "UiTabRequestedParams" },
   "workbench.current": { kind: "request", direction: "sproutToHost", result: "WorkbenchCurrentResult" },
   "workbench.layoutChanged": { kind: "notification", direction: "hostToSprout", params: "WorkbenchLayoutChangedParams" },
   "workbench.setLayout": { kind: "request", direction: "sproutToHost", params: "WorkbenchSetLayoutParams", result: "Null" },
@@ -1798,7 +1860,11 @@ export interface MethodTypes {
   "ui.quickPick": { params: UiQuickPickParams; result: UiQuickPickResult };
   "ui.resourceMenu": { params: UiResourceMenuParams; result: UiResourceMenuResult };
   "ui.setFullScreen": { params: UiSetFullScreenParams; result: Null };
+  "ui.setTabs": { params: UiSetTabsParams; result: Null };
   "ui.statusItem": { params: UiStatusItemParams; result: Null };
+  "ui.tabActivated": { params: UiTabActivatedParams; result: undefined };
+  "ui.tabClosed": { params: UiTabClosedParams; result: undefined };
+  "ui.tabRequested": { params: UiTabRequestedParams; result: undefined };
   "workbench.current": { params: undefined; result: WorkbenchCurrentResult };
   "workbench.layoutChanged": { params: WorkbenchLayoutChangedParams; result: undefined };
   "workbench.setLayout": { params: WorkbenchSetLayoutParams; result: Null };

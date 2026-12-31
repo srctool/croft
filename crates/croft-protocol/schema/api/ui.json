@@ -13,6 +13,10 @@
     "ui.statusItem": { "kind": "request", "direction": "sprout-to-host", "params": "UiStatusItemParams", "result": "Null" },
     "ui.setFullScreen": { "kind": "request", "direction": "sprout-to-host", "params": "UiSetFullScreenParams", "result": "Null" },
     "ui.fullScreenChanged": { "kind": "notification", "direction": "host-to-sprout", "params": "UiFullScreenChangedParams" },
+    "ui.setTabs": { "kind": "request", "direction": "sprout-to-host", "params": "UiSetTabsParams", "result": "Null" },
+    "ui.tabActivated": { "kind": "notification", "direction": "host-to-sprout", "params": "UiTabActivatedParams" },
+    "ui.tabClosed": { "kind": "notification", "direction": "host-to-sprout", "params": "UiTabClosedParams" },
+    "ui.tabRequested": { "kind": "notification", "direction": "host-to-sprout", "params": "UiTabRequestedParams" },
     "ui.resourceMenu": { "kind": "request", "direction": "sprout-to-host", "params": "UiResourceMenuParams", "result": "UiResourceMenuResult" }
   },
   "definitions": {
@@ -109,6 +113,43 @@
       "type": "object",
       "required": ["on"],
       "properties": { "on": { "type": "boolean" } }
+    },
+    "UiTab": {
+      "description": "One tab of the strip a sprout sends. `id` is the sprout's own and opaque: it is not a Croft project.",
+      "type": "object",
+      "required": ["id", "title"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 64 },
+        "dirty": { "description": "Shows the unsaved mark.", "type": "boolean" },
+        "closable": { "description": "Shows the close button (default true).", "type": "boolean" }
+      }
+    },
+    "UiSetTabsParams": {
+      "description": "Replaces the tabs the host draws in the top bar while this sprout is the active one. Only a sprout that declares `contributes.tabs` has them shown; for another the host keeps them unseen. At most 32 tabs with unique ids, titles up to 64 characters, no icons yet; `activeId`, when given, is one of the ids. The host may coalesce quick updates. No permission is needed.",
+      "type": "object",
+      "required": ["tabs"],
+      "properties": {
+        "tabs": { "type": "array", "maxItems": 32, "items": { "$ref": "#/definitions/UiTab" } },
+        "activeId": { "type": "string", "minLength": 1, "maxLength": 128 }
+      }
+    },
+    "UiTabActivatedParams": {
+      "description": "The user chose a tab of the strip, or moved to it with the keyboard.",
+      "type": "object",
+      "required": ["id"],
+      "properties": { "id": { "type": "string", "minLength": 1 } }
+    },
+    "UiTabClosedParams": {
+      "description": "The user closed a tab. The strip changes only when the sprout sends the new tabs.",
+      "type": "object",
+      "required": ["id"],
+      "properties": { "id": { "type": "string", "minLength": 1 } }
+    },
+    "UiTabRequestedParams": {
+      "description": "The user pressed the + button of the strip.",
+      "type": "object",
+      "properties": {}
     },
     "UiResourceMenuItem": {
       "type": "object",
