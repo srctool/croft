@@ -218,6 +218,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             ui_cmd::ui_exit_full_screen,
             ui_cmd::ui_tab_event,
             fields_cmd::setup_finish,
+            fields_cmd::settings_open,
+            fields_cmd::shell_relay,
             broker_cmd::permissions_page,
             broker_cmd::permissions_trust,
             broker_cmd::permissions_revoke,
@@ -239,7 +241,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             openers_cmd::HandoffAsked,
             ui_cmd::UiAsked,
             ui_cmd::UiShown,
-            ui_cmd::FullScreenChanged
+            ui_cmd::FullScreenChanged,
+            fields_cmd::ShellRelay
         ])
 }
 
@@ -302,6 +305,9 @@ pub fn run() {
         })
         .invoke_handler(builder.invoke_handler())
         .on_window_event(|window, event| {
+            if matches!(event, WindowEvent::CloseRequested { .. }) {
+                fields_cmd::settings_closing(window.app_handle(), window);
+            }
             if matches!(event, WindowEvent::Destroyed) {
                 fields_cmd::setup_closed(window.app_handle(), window.label());
                 fields_cmd::window_closed(window.app_handle(), window.label());

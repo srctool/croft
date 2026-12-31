@@ -290,6 +290,13 @@ export class CroftApp extends LitElement {
       void this.ui.exitFullScreen();
       return;
     }
+    if (this.settingsWindow) {
+      if (event.key === "Escape" && escLeavesPage(escContext(event))) {
+        event.preventDefault();
+        void this.chrome?.close();
+      }
+      return;
+    }
     // Esc leaves a full page the way Back does, unless something inside has the key (#302).
     if (this.settingsPage && !this.takeover && escLeavesPage(escContext(event))) {
       event.preventDefault();
@@ -439,6 +446,11 @@ export class CroftApp extends LitElement {
     await this.watchUi(chrome.label);
     this.chrome = chrome;
     await this.updateComplete;
+    if (this.settingsWindow) {
+      await this.startSettingsWindow();
+      return;
+    }
+    if (inApp) await this.serveSettings();
     await this.notices.watch((toast) => {
       if (toast) this.toasts.show(toast);
       void this.titleBar.center.refresh();
@@ -772,6 +784,9 @@ export class CroftApp extends LitElement {
           : focused !== null && keyOf(focused.instance) === keyOf(row.instance),
       };
     });
+    if (inApp && !this.settingsWindow) {
+      await this.relay("running", { live: this.liveSprouts, running: this.running });
+    }
   }
 
   override updated(changed: Map<PropertyKey, unknown>): void {
@@ -817,18 +832,19 @@ export class CroftApp extends LitElement {
 
   /** Croft's own menu commands that the palette doesn't already run. */
   private async hostCommand(id: string): Promise<void> {
+    if (this.settingsWindow) return;
     const [, area, rest] = id.split(".");
     const target = id.split(":").slice(1).join(":");
     if (id === "croft.palette.open") await this.palette.show();
     else if (id === "croft.project.quickSwitch") this.titleBar.trigger("quickSwitch");
     else if (id === "croft.field.switch") this.titleBar.trigger("fieldSwitcher");
-    else if (id === "croft.settings.keymap") this.settingsPage = "keymap";
+    else if (id === "croft.settings.keymap") this.openSettings("keymap");
     else if (id === "croft.app.quit" || id === "croft.window.close") await this.chrome?.close();
     else if (id === "croft.sprout.next") this.dockShortcut("nextSprout");
     else if (id === "croft.sprout.previous") this.dockShortcut("previousSprout");
     else if (id === "croft.sprout.last") this.dockShortcut("lastSprout");
     else if (area === "sprout" && rest?.startsWith("focus:")) this.focusSprout(target);
-    else if (area === "sprout" && rest?.startsWith("settings:")) this.settingsPage = "sprouts";
+    else if (area === "sprout" && rest?.startsWith("settings:")) this.openSettings("sprouts");
     else if (area === "sprout" && rest?.startsWith("configure:")) this.configuring = target;
     else if (area === "sprout" && rest?.startsWith("restart:") && this.field) {
       await (await import("./bindings.ts")).commands.sidecarRestart(this.field.id, target);
@@ -872,7 +888,7 @@ export class CroftApp extends LitElement {
   private async dockAction(action: DockAction): Promise<void> {
     if (action.kind === "add") await this.install(await this.installer.pick());
     else if (action.kind === "focus") this.focusSprout(action.id);
-    else if (action.kind === "show") this.settingsPage = "sprouts";
+    else if (action.kind === "show") this.openSettings("sprouts");
     else if (action.kind === "configure") this.configuring = action.id;
     else if (action.kind === "disable") {
       if (this.field) await this.dockPort.disable(this.field.id, action.id);
@@ -1024,6 +1040,8 @@ export class CroftApp extends LitElement {
 
   /** The window is the first-setup wizard (FR-64): only the wizard shows until it is done. */
   private isSetup = flags.has("setup");
+  /** This window is Settings (FR-65): only the settings page, for the field it was opened from. */
+  private settingsWindow = flags.has("settings");
 
   private async finishFlow(): Promise<void> {
     if (this.isSetup && inApp) {
@@ -1098,10 +1116,10 @@ export class CroftApp extends LitElement {
     else if (choice.kind === "project") await this.titleBar.openProject({ id: choice.id });
     else if (choice.kind === "recent") await this.titleBar.openProject({ path: choice.path });
     else if (!(await this.titleBar.runCommand(choice.id))) {
-      if (choice.id === "croft.settings.memory") this.settingsPage = "memory";
-      else if (choice.id === "croft.settings.open") this.settingsPage = "look";
+      if (choice.id === "croft.settings.memory") this.openSettings("memory");
+      else if (choice.id === "croft.settings.open") this.openSettings("look");
       else if (choice.id === "croft.sprout.add") await this.install(await this.installer.pick());
-      else if (choice.id === "croft.sprout.manage") this.settingsPage = "sprouts";
+      else if (choice.id === "croft.sprout.manage") this.openSettings("sprouts");
     }
   }
 
@@ -1236,7 +1254,17 @@ export class CroftApp extends LitElement {
         this.takeover
           ? this.onboardingFlow()
           : this.settingsPage
-            ? html`<croft-settings
+            ? this.settingsView()
+            : this.showingSprout
+              ? nothing
+              : this.welcomeTab()
+      }
+    </main>`;
+  }
+
+  /** The Settings page, in the main window or, for the app, in its own window (FR-65). */
+  private settingsView() {
+    return html`<croft-settings
                 .core=${this.core}
                 .looks=${this.looks}
                 .iconLook=${this.iconLook}
@@ -1268,16 +1296,17 @@ export class CroftApp extends LitElement {
                 .version=${this.version}
                 .running=${this.running}
                 @croft-sprout-freeze=${(e: CustomEvent<string>) =>
-                  void this.controller.freeze(e.detail)}
+                  this.sproutControl("freeze", e.detail)}
                 @croft-sprout-stop=${(e: CustomEvent<string>) =>
-                  void this.controller.stop(e.detail)}
+                  this.sproutControl("stop", e.detail)}
                 @croft-settings-page=${(e: CustomEvent<SettingsPage>) => {
                   this.settingsPage = e.detail;
                 }}
                 @croft-settings-close=${() => {
-                  this.settingsPage = null;
+                  if (this.settingsWindow) void this.chrome?.close();
+                  else this.settingsPage = null;
                 }}
-                @croft-look-changed=${() => void this.titleBar.refresh()}
+                @croft-look-changed=${() => void this.lookChanged()}
               >
                 ${
                   this.settingsPage === "sprouts"
@@ -1293,16 +1322,102 @@ export class CroftApp extends LitElement {
                       ></croft-sprouts-page>`
                     : nothing
                 }
-              </croft-settings>`
-            : this.showingSprout
-              ? nothing
-              : this.welcomeTab()
+              </croft-settings>`;
+  }
+
+  /** A note to the other windows, through the typed relay (FR-80). */
+  private async relay(topic: string, payload: unknown): Promise<void> {
+    const { commands } = await import("./bindings.ts");
+    await commands.shellRelay(topic, JSON.stringify(payload));
+  }
+
+  private async listenRelay(handle: (topic: string, payload: string) => void): Promise<void> {
+    const { events } = await import("./bindings.ts");
+    await events.shellRelay.listen(({ payload }) => handle(payload.topic, payload.payload));
+  }
+
+  /** Freeze or stop a sprout: the frames are in the main window, so Settings asks it to. */
+  private sproutControl(action: "freeze" | "stop", id: string): void {
+    if (!this.settingsWindow) {
+      void (action === "freeze" ? this.controller.freeze(id) : this.controller.stop(id));
+      return;
+    }
+    void this.relay("sprout-control", { action, id });
+  }
+
+  /** The look changed in this window: the title bar reads it, and the other windows on focus. */
+  private async lookChanged(): Promise<void> {
+    if (this.settingsWindow) {
+      this.field = await this.core.windowField();
+    } else {
+      await this.titleBar.refresh();
+    }
+  }
+
+  /** Settings (FR-65): the field it was opened for, the page asked for, and what the main window runs. */
+  private async startSettingsWindow(): Promise<void> {
+    const load = async () => {
+      this.field = await this.core.windowField();
+      await this.refreshSprouts();
+    };
+    await load();
+    this.settingsPage = (flags.get("settings") || "look") as SettingsPage;
+    if (!inApp) return;
+    await this.listenRelay((topic, payload) => {
+      if (topic === "settings-open") {
+        void load();
+        if (payload) this.settingsPage = payload as SettingsPage;
+      } else if (topic === "running") {
+        const { live, running } = JSON.parse(payload) as { live: number; running: RunningSprout[] };
+        this.liveSprouts = live;
+        this.running = running;
       }
-    </main>`;
+    });
+    await this.relay("running-request", null);
+  }
+
+  /** The main window answers Settings: what runs, and freeze or stop. */
+  private async serveSettings(): Promise<void> {
+    await this.listenRelay((topic, payload) => {
+      if (topic === "running-request") void this.stageChanged();
+      else if (topic === "sprout-control") {
+        const { action, id } = JSON.parse(payload) as { action: "freeze" | "stop"; id: string };
+        this.sproutControl(action, id);
+      }
+    });
+    // Settings changed the look or the field's files: read them again when this window is used.
+    window.addEventListener("focus", () => void this.titleBar?.refresh());
+  }
+
+  private settingsWindowView() {
+    return html`<camo-provider
+      skin="material"
+      scheme=${schemeFor(this.field?.spec.look.theme)}
+      .theme=${themeFor(this.field?.spec.look)}
+    >
+      <div
+        class="window"
+        style="color-scheme: ${schemeFor(this.field?.spec.look.theme)}; font-family: ${fontStack(
+          this.field?.spec.look.font ?? "",
+        )}"
+      >
+        ${this.settingsPage ? this.settingsView() : nothing}
+      </div>
+    </camo-provider>`;
+  }
+
+  /** Opens Settings: its own window in the app, the page itself in a browser. */
+  private openSettings(page: SettingsPage): void {
+    if (inApp && !this.settingsWindow) {
+      void import("./bindings.ts").then(({ commands }) => commands.settingsOpen(page));
+    } else {
+      this.settingsPage = page;
+    }
   }
 
   override render() {
     if (!this.chrome) return html``;
+    if (this.settingsWindow) return this.settingsWindowView();
     return html`<camo-provider
       skin="material"
       scheme=${schemeFor(this.field?.spec.look.theme)}
@@ -1343,9 +1458,7 @@ export class CroftApp extends LitElement {
             void this.refreshSprouts();
           }}
           @croft-open-palette=${() => void this.palette.show()}
-          @croft-open-settings=${(e: CustomEvent<SettingsPage>) => {
-            this.settingsPage = e.detail;
-          }}
+          @croft-open-settings=${(e: CustomEvent<SettingsPage>) => this.openSettings(e.detail)}
           @croft-projects-changed=${(e: CustomEvent<ProjectsState>) => {
             this.projectsState = e.detail;
           }}

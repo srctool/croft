@@ -224,6 +224,14 @@ export const commands = {
 	 *  goes. Async because windows are changed from here.
 	 */
 	setupFinish: (options?: InvokeOptions) => __TAURI_INVOKE<null>("setup_finish", undefined, options),
+	/**
+	 *  Opens Settings (FR-65): one window for the whole app, showing the field of the window that
+	 *  asked, on `page` when given. Asking again brings it forward. Async because windows are made
+	 *  here.
+	 */
+	settingsOpen: (page: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("settings_open", { page }, options),
+	/**  Passes a note on to every window. */
+	shellRelay: (topic: string, payload: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("shell_relay", { topic, payload }, options),
 	/**  Async: it reads every sprout of the field. */
 	permissionsPage: (field: string, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<PermissionsDto_Serialize>("permissions_page", { field, project }, options),
 	/**  The user trusts, or stops trusting, a folder that is open in this window. */
@@ -244,6 +252,7 @@ export const events = {
 	notificationsChanged: makeEvent<NotificationsChanged_Serialize, NotificationsChanged_Deserialize>("notifications-changed"),
 	permissionAsked: makeEvent<PermissionAsked_Serialize, PermissionAsked_Deserialize>("permission-asked"),
 	projectsChanged: makeEvent<ProjectsChanged, ProjectsChanged>("projects-changed"),
+	shellRelay: makeEvent<ShellRelay, ShellRelay>("shell-relay"),
 	sidecarChanged: makeEvent<SidecarChanged_Serialize, SidecarChanged_Deserialize>("sidecar-changed"),
 	sidecarEvent: makeEvent<SidecarEvent, SidecarEvent>("sidecar-event"),
 	sproutDevChanged: makeEvent<SproutDevChanged, SproutDevChanged>("sprout-dev-changed"),
@@ -1168,6 +1177,16 @@ export type SettingsItemDto_Serialize = {
 export type SettingsOptionDto = {
 	value: string,
 	label: string,
+};
+
+/**
+ *  A note one window sends the others (Settings and the main window talk this way: what runs,
+ *  freeze and stop, the page to show). Typed here so the shell stays on its bindings (FR-80);
+ *  `payload` is JSON the receiving shell reads.
+ */
+export type ShellRelay = {
+	topic: string,
+	payload: string,
 };
 
 /**  A sidecar's state changed (FR-12): the shell shows or hides the recovery panel. */

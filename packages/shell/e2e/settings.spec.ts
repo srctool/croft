@@ -149,3 +149,12 @@ test("#302 Settings names the sprout Back returns to, and Esc leaves it too", as
   await page.keyboard.press("Escape");
   await expect(settings(page)).toHaveCount(0);
 });
+
+test("FR-65 the Settings window shows only the page asked for, with no bars or sprouts", async ({
+  page,
+}) => {
+  await page.goto("/?platform=mac&settings=keymap");
+  await expect(settings(page).getByRole("heading", { name: "Keymap" })).toBeVisible();
+  await expect(page.locator("croft-title-bar")).toHaveCount(0);
+  await expect(page.locator("croft-stage")).toHaveCount(0);
+});
