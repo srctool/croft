@@ -74,7 +74,8 @@ test("FR-11 unbuilt pages say so, and Back returns to the workbench", async ({ p
   ).toBeVisible();
   await settings(page).locator("camo-button[data-page-back]").click();
   await expect(settings(page)).toHaveCount(0);
-  await expect(page.getByText("No sprout focused.")).toBeVisible();
+  // A field always shows a sprout once it is open again (FR-62).
+  await expect(page.getByText("No sprout focused.")).toHaveCount(0);
 });
 
 test("US-6 Permissions shows what a sprout may do, trusts a folder and revokes", async ({

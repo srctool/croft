@@ -59,7 +59,8 @@ test("FR-1 Create your own field with three dropped sprouts installs all three",
   await expect(page.getByText("Installed: Notes, Clock, Board.")).toBeVisible();
   await button(page, "Skip").click();
   await expect(fieldButton(page)).toHaveAttribute("label", "Field: Software");
-  await expect(page.getByText("Sprouts in this field: Notes, Clock, Board.")).toBeVisible();
+  // Every sprout needs a project and none is open: Croft asks for a folder (FR-62).
+  await expect(page.getByText(/Open a folder to use (Notes|Clock|Board)\./)).toBeVisible();
 });
 
 test("FR-21 Dev folder… picks a sprout folder and lists it as a dev sprout (L2-21)", async ({

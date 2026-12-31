@@ -80,7 +80,7 @@ import { getLayout, type Layout } from "./layout.ts";
 import { Controller, keyOf } from "./lifecycle/controller.ts";
 import type { CroftStage } from "./lifecycle/croft-stage.ts";
 import type { StageArea } from "./lifecycle/divider.ts";
-import { restoredSprout } from "./lifecycle/restore.ts";
+import { sproutToShow } from "./lifecycle/restore.ts";
 import { appLifecycle, type Lifecycle } from "./lifecycle.ts";
 import { appLooks, defaultLook, type IconLook, type Looks } from "./look.ts";
 import "./companion/croft-companion.ts";
@@ -212,6 +212,8 @@ export class CroftApp extends LitElement {
   @state() private liveSprouts = 0;
   /** The sprout whose workbench fills the main area. */
   @state() private focused: string | null = null;
+  /** The sprout Croft asks a folder for, when it needs one and none is open (FR-62). */
+  @state() private folderSheet: string | null = null;
   @state() private uninstalling: { id: string; name: string; dev: boolean } | null = null;
   @state() private running: readonly RunningSprout[] = [];
   @query("croft-stage") private stage!: CroftStage;
@@ -509,20 +511,25 @@ export class CroftApp extends LitElement {
     const before = this.stageAt;
     if (!field) return;
     const moved = field !== before.field || project !== before.project;
-    if (!moved && this.focused === before.sprout) return;
     // A project isn't arrived at until the dock is read: only then can its sprout be focused.
     const arrived = this.dockField === field;
+    // A field whose dock was read after the window moved still has to choose its sprout.
+    const unchosen =
+      arrived && this.focused === null && this.folderSheet === null && this.dock.items.length > 0;
+    if (!moved && this.focused === before.sprout && !unchosen) return;
     this.stageAt = { field, project: arrived ? project : null, sprout: this.focused };
     // NFR-3: from the project changing to its focused sprout's view being shown.
     const switching = arrived && project !== null && project !== before.project;
     if (switching) performance.mark("croft:project-switch");
-    // Coming to a project, or to a field with none open, brings back the sprout that was on.
-    if (moved && arrived) {
-      const remembered = await this.lifecycle.remembered(field, project);
-      const back = restoredSprout(remembered, this.dock.items);
-      if (back) {
-        this.focused = back;
-        this.stageAt = { field, project, sprout: back };
+    // Opening a field or a project always shows a sprout (FR-62): the one that was on, else the
+    // first; with no project a sprout that needs one gives way to one that needs none.
+    if (arrived && (moved || this.focused === null)) {
+      const remembered = (await this.lifecycle.remembered(field, project)) ?? this.focused;
+      const pick = sproutToShow(remembered, this.dock.items, project !== null);
+      this.folderSheet = pick.sheet;
+      if (pick.sprout && pick.sprout !== this.focused) {
+        this.focused = pick.sprout;
+        this.stageAt = { field, project, sprout: pick.sprout };
       }
     }
     await this.controller.show(field, project, this.focused);
@@ -1083,43 +1090,25 @@ export class CroftApp extends LitElement {
         <p>Or drop a .sprout file on the window.</p>
       </div>`;
     }
-    if (!this.projectsShown) {
-      // Only sprouts that work in a general field can be opened: the dock lists those.
-      const usable = this.dock.items;
-      if (!usable.length) {
-        return html`<div class="welcome">
-          <p>No sprout in this field works in a general field yet.</p>
-          <p>
-            Make it a project field in Edit field, or add a sprout that supports general fields.
-          </p>
-        </div>`;
-      }
-      return html`<div class="welcome">
-        <p>Open a folder in a sprout.</p>
-        ${usable.map(
-          (item) => html`<camo-button
-            text=${item.name}
-            @click=${() => this.focusSprout(item.id)}
+    // A sprout that needs a folder and none is open: Croft asks for one (FR-62).
+    const asking = this.dock.items.find((i) => i.id === this.folderSheet);
+    if (asking) {
+      return html`<div class="welcome" data-folder-sheet>
+        <p>Open a folder to use ${asking.name}.</p>
+        <camo-button
+          text="Open Folder…"
+          @click=${() => void this.titleBar.runCommand("croft.project.open")}
+        ></camo-button>
+        ${this.projectsState.recent.map(
+          (r) => html`<camo-button
+            appearance="ghost"
+            text=${r.name}
+            @click=${() => void this.titleBar.openProject({ path: r.path })}
           ></camo-button>`,
         )}
       </div>`;
     }
-    if (this.projectsState.active) return html`<p>No sprout focused.</p>`;
-    return html`<div class="welcome">
-      <p>No project open.</p>
-      <camo-button
-        text="Open Folder…"
-        @click=${() => void this.titleBar.runCommand("croft.project.open")}
-      ></camo-button>
-      ${this.projectsState.recent.map(
-        (r) => html`<camo-button
-          appearance="ghost"
-          text=${r.name}
-          @click=${() => void this.titleBar.openProject({ path: r.path })}
-        ></camo-button>`,
-      )}
-      <p>Sprouts in this field: ${this.sprouts.map((s) => s.name).join(", ")}.</p>
-    </div>`;
+    return html`<p>No sprout focused.</p>`;
   }
 
   /** Whether the focused sprout's views are what the main area shows. */

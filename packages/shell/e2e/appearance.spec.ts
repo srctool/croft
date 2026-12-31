@@ -95,7 +95,8 @@ test("FR-3 a sprout with art is reordered by dragging its picture, and then stil
 
 test("FR-3 the floating button shows the focused sprout's tile", async ({ page }) => {
   await open(page);
-  await expect(fab(page).locator("camo-icon")).toHaveCount(1);
+  // A field opens on a sprout, so the button already shows a tile (FR-62).
+  await expect(fab(page).locator(".tile")).toHaveCount(1);
   await pickSprout(page, "Graft");
   await expect(fab(page).locator(".tile img")).toHaveCount(1);
   await expect(fab(page).locator("camo-icon")).toHaveCount(0);
