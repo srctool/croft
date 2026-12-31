@@ -169,3 +169,21 @@ test("FR-11 a sprout's settings of each kind are listed, saved when they fit and
   await expect(fake.set("f1", "acme.keeper", "shell", '"fish"')).rejects.toThrow("choices");
   await expect(fake.set("f1", "acme.keeper", "nope", "1")).rejects.toThrow("declared");
 });
+
+import { filterGroups, parseSettingsLink } from "./model.ts";
+
+test("FR-65 the search finds a page by its name or by what it is about", () => {
+  const ids = (q: string) => filterGroups(q).flatMap((g) => g.pages.map(([id]) => id));
+  expect(ids("")).toContain("look");
+  expect(ids("keyboard")).toEqual(["keymap"]);
+  expect(ids("DARK theme")).toEqual(["look"]);
+  expect(ids("memory")).toEqual(["memory"]);
+  expect(ids("zzz")).toEqual([]);
+});
+
+test("FR-65 a settings link names a page, and anything else is refused", () => {
+  expect(parseSettingsLink("croft://settings/keymap")).toBe("keymap");
+  expect(parseSettingsLink("memory")).toBe("memory");
+  expect(parseSettingsLink("croft://settings/nope")).toBeNull();
+  expect(parseSettingsLink("croft://projects/keymap")).toBeNull();
+});

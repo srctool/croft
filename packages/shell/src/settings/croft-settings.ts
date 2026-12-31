@@ -21,7 +21,13 @@ import "../page-header/croft-page-header.ts";
 import "./croft-agents.ts";
 import "./croft-integrations.ts";
 import "./croft-keymap.ts";
-import { formatBytes, GROUPS, LATER, type RunningSprout, type SettingsPage } from "./model.ts";
+import {
+  filterGroups,
+  formatBytes,
+  LATER,
+  type RunningSprout,
+  type SettingsPage,
+} from "./model.ts";
 
 @customElement("croft-settings")
 export class CroftSettings extends LitElement {
@@ -45,6 +51,21 @@ export class CroftSettings extends LitElement {
       font-size: 11px;
       letter-spacing: 0.06em;
       text-transform: uppercase;
+      color: var(--camo-color-on-surface-variant);
+    }
+    nav input {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--camo-color-outline-variant);
+      border-radius: 6px;
+      font: inherit;
+      color: inherit;
+      background: var(--camo-color-surface);
+    }
+    .none {
+      margin: 8px;
+      font-size: 12px;
       color: var(--camo-color-on-surface-variant);
     }
     nav button {
@@ -164,6 +185,7 @@ export class CroftSettings extends LitElement {
   @property() backTo = "";
   @state() private buttons: SettingsButton[] | null = null;
   @state() private settingItems: SettingsItem[] = [];
+  @state() private query = "";
   /** Whether keys are shown the Mac way. */
   @property({ type: Boolean }) mac = false;
   /** The project on screen, whose trust and grants Permissions shows. */
@@ -659,9 +681,27 @@ export class CroftSettings extends LitElement {
   }
 
   override render() {
-    const title = GROUPS.flatMap((g) => g.pages).find(([id]) => id === this.page)?.[1] ?? "";
+    const title =
+      filterGroups("")
+        .flatMap((g) => g.pages)
+        .find(([id]) => id === this.page)?.[1] ?? "";
+    const groups = filterGroups(this.query);
     return html`<nav aria-label="Settings pages">
-        ${GROUPS.map(
+        <input
+          type="search"
+          aria-label="Search settings"
+          placeholder="Search settings"
+          .value=${this.query}
+          @input=${(e: Event) => {
+            this.query = (e.target as HTMLInputElement).value;
+          }}
+          @keydown=${(e: KeyboardEvent) => {
+            const first = groups[0]?.pages[0];
+            if (e.key === "Enter" && first) this.emit("croft-settings-page", first[0]);
+          }}
+        />
+        ${groups.length === 0 ? html`<p class="none">No page matches.</p>` : nothing}
+        ${groups.map(
           (group) => html`<h2>${group.title}</h2>
             ${group.pages.map(
               ([id, label]) => html`<button

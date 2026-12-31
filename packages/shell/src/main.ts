@@ -60,7 +60,7 @@ import {
   type PermissionAsk,
   type Permissions,
 } from "./permissions.ts";
-import type { RunningSprout, SettingsPage } from "./settings/model.ts";
+import { parseSettingsLink, type RunningSprout, type SettingsPage } from "./settings/model.ts";
 import "./permissions/croft-permission-prompt.ts";
 import { type Api, appApi, noApi } from "./api.ts";
 import { appOpeners, noOpeners, type Openers } from "./openers.ts";
@@ -1361,12 +1361,12 @@ export class CroftApp extends LitElement {
       await this.refreshSprouts();
     };
     await load();
-    this.settingsPage = (flags.get("settings") || "look") as SettingsPage;
+    this.settingsPage = parseSettingsLink(flags.get("settings") ?? "") ?? "look";
     if (!inApp) return;
     await this.listenRelay((topic, payload) => {
       if (topic === "settings-open") {
         void load();
-        if (payload) this.settingsPage = payload as SettingsPage;
+        this.settingsPage = parseSettingsLink(payload) ?? this.settingsPage;
       } else if (topic === "running") {
         const { live, running } = JSON.parse(payload) as { live: number; running: RunningSprout[] };
         this.liveSprouts = live;

@@ -158,3 +158,14 @@ test("FR-65 the Settings window shows only the page asked for, with no bars or s
   await expect(page.locator("croft-title-bar")).toHaveCount(0);
   await expect(page.locator("croft-stage")).toHaveCount(0);
 });
+
+test("FR-65 searching Settings narrows the pages and Enter opens the first", async ({ page }) => {
+  await open(page);
+  const search = settings(page).getByRole("searchbox", { name: "Search settings" });
+  await search.fill("keyboard");
+  await expect(nav(page, "Look")).toHaveCount(0);
+  await search.press("Enter");
+  await expect(settings(page).getByRole("heading", { name: "Keymap" })).toBeVisible();
+  await search.fill("zzz");
+  await expect(settings(page).getByText("No page matches.")).toBeVisible();
+});

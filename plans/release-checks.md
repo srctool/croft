@@ -34,6 +34,9 @@ and the tests, not the app on a screen. Check these on the release build and tel
   and move it, close it, open it again: it comes back the same size and place (never smaller than
   720×520). Change the look or density: the main window follows when you return to it. On the
   Memory page, freeze and stop work on the main window's sprouts.
+- **Settings search (V8 part 2):** in the Settings window type "keyboard": only Keymap stays in
+  the list; Enter opens it; a word with no page shows "No page matches."; clearing the box brings
+  every page back.
 
 ## Any system
 1. **Start the app** from the installed build (not a dev run): it opens, the dock and the
