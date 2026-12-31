@@ -324,6 +324,7 @@
       ]
     },
     "FieldsChangedParams": {
+      "description": "Deprecated since 0.12.0: a field no longer has a kind, so the host never sends it.",
       "properties": {
         "mode": {
           "$ref": "#/definitions/FieldMode"
@@ -335,6 +336,7 @@
       "type": "object"
     },
     "FieldsCurrentResult": {
+      "description": "The calling sprout's field. `mode` is deprecated: it reads `general` when the sprout declares `needsProject = false`, `project` otherwise.",
       "properties": {
         "id": {
           "minLength": 1,

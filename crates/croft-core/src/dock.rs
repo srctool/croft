@@ -10,7 +10,6 @@ use std::fs;
 use serde_json::Value;
 use toml_edit::{Array, Item, Table, value};
 
-use crate::fields::Fields;
 use crate::paths::Paths;
 use crate::sprouts::{InstalledSprout, Sprouts, SproutsError};
 
@@ -36,6 +35,8 @@ pub struct DockItem {
     pub icon: Option<String>,
     /// The color art for the sprout's tile, if it has any.
     pub icon_art: Option<String>,
+    /// Whether it works only while a project is open (`[field] needsProject`).
+    pub needs_project: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -61,10 +62,6 @@ impl Dock {
     pub fn items(&self, field: &str) -> Result<Vec<DockItem>, SproutsError> {
         let enabled = self.sprouts.enabled_in(field)?;
         let order = self.prefs(field)?.order;
-        // A field that can't be read is a project field, the default.
-        let mode = Fields::new(self.paths.clone())
-            .get(field)
-            .map_or_else(|_| "project".to_owned(), |f| f.spec.mode);
         let mut items = Vec::new();
         // `list` is already by name, and the sort below is stable.
         for sprout in self.sprouts.list()? {
@@ -72,9 +69,6 @@ impl Dock {
                 continue;
             }
             let manifest = self.sprouts.manifest(&sprout)?;
-            if !works_in(&manifest, &mode) {
-                continue;
-            }
             if !self.has_workbench(field, &sprout.id, &manifest)? {
                 continue;
             }
@@ -84,6 +78,7 @@ impl Dock {
                 id: sprout.id,
                 name: sprout.name,
                 dev: sprout.dev,
+                needs_project: needs_project(&manifest),
             });
         }
         items.sort_by_key(|item| {
@@ -176,16 +171,20 @@ pub(crate) fn svg_of(sprout: &InstalledSprout, manifest: &Value, key: &str) -> O
     fs::read_to_string(path).ok()
 }
 
-/// Whether a sprout works in a field of this mode: `[field] modes` in its manifest, project only
-/// when it has no such list, so every sprout made before modes existed stays out of a general field.
+/// Whether a sprout works only while a project is open: `[field] needsProject` in its manifest,
+/// else the older `[field] modes` (a list with `general` in it means it needs none), else yes.
+/// Every sprout is offered in every field; this is what decides what it shows with no project.
 #[must_use]
-pub fn works_in(manifest: &Value, mode: &str) -> bool {
-    match manifest
-        .get("field")
+pub fn needs_project(manifest: &Value) -> bool {
+    let field = manifest.get("field");
+    if let Some(needs) = field
+        .and_then(|f| f.get("needsProject"))
+        .and_then(Value::as_bool)
+    {
+        return needs;
+    }
+    !field
         .and_then(|f| f.get("modes"))
         .and_then(Value::as_array)
-    {
-        Some(modes) => modes.iter().any(|m| m.as_str() == Some(mode)),
-        None => mode == "project",
-    }
+        .is_some_and(|modes| modes.iter().any(|m| m.as_str() == Some("general")))
 }

@@ -47,6 +47,8 @@ pub struct DockItemDto {
     pub icon: Option<String>,
     /// SVG source of the color tile art, if the sprout has any.
     pub icon_art: Option<String>,
+    /// Whether the sprout works only while a project is open.
+    pub needs_project: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -79,6 +81,7 @@ pub fn dock_state(state: State<'_, InstallState>, field: String) -> Result<DockD
                 dev: item.dev,
                 icon: item.icon,
                 icon_art: item.icon_art,
+                needs_project: item.needs_project,
             })
             .collect(),
     })

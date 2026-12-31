@@ -474,6 +474,8 @@ export type DockItemDto_Deserialize = {
 	icon?: string | null,
 	/**  SVG source of the color tile art, if the sprout has any. */
 	icon_art?: string | null,
+	/**  Whether the sprout works only while a project is open. */
+	needs_project: boolean,
 };
 
 export type DockItemDto_Serialize = {
@@ -484,6 +486,8 @@ export type DockItemDto_Serialize = {
 	icon: string | null,
 	/**  SVG source of the color tile art, if the sprout has any. */
 	icon_art: string | null,
+	/**  Whether the sprout works only while a project is open. */
+	needs_project: boolean,
 };
 
 export type DockPrefsDto = DockPrefsDto_Serialize | DockPrefsDto_Deserialize;
@@ -534,7 +538,6 @@ export type FieldPatchDto_Deserialize = {
 	icon?: string | null,
 	color?: string | null,
 	purpose?: string | null,
-	mode?: string | null,
 	look?: LookDto | null,
 };
 
@@ -543,7 +546,6 @@ export type FieldPatchDto_Serialize = {
 	icon: string | null,
 	color: string | null,
 	purpose: string | null,
-	mode: string | null,
 	look: LookDto | null,
 };
 
@@ -552,8 +554,6 @@ export type FieldSpecDto = {
 	icon: string,
 	color: string,
 	purpose: string,
-	/**  `"project"` or `"general"`; a field made before modes existed is `"project"`. */
-	mode: string,
 	look: LookDto,
 };
 

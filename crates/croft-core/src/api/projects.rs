@@ -27,7 +27,7 @@ pub trait ProjectOpener: Send + Sync + 'static {
     fn open(&self, field: &str, root: &Path) -> Result<Project, String>;
 }
 
-/// Who shows the system folder picker (`projects.open` with no `uri` in a general field): the
+/// Who shows the system folder picker (`projects.open` with no `uri` for a sprout that needs no project): the
 /// user choosing the folder is the consent.
 pub trait FolderPicker: Send + Sync + 'static {
     /// The folder the user chose, or `None` when they cancelled.
@@ -79,7 +79,7 @@ fn file_uri(path: &Path) -> String {
 }
 
 impl Api {
-    /// Who shows the folder picker for `projects.open` without a `uri` in a general field.
+    /// Who shows the folder picker for `projects.open` without a `uri` for a sprout that needs no project.
     pub fn set_folder_picker(&self, picker: Arc<dyn FolderPicker>) {
         *self
             .folder_picker
@@ -102,7 +102,7 @@ impl Api {
         permissions: &[Value],
         params: &Value,
     ) -> Result<Value, CallError> {
-        let general = self.is_general(origin.field);
+        let general = self.is_projectless(origin.sprout);
         // The user's choice in the picker is the consent; a `uri` still asks, once per folder.
         let picked = if general && params.get("uri").is_none() {
             let picker = self
@@ -165,7 +165,7 @@ impl Api {
         Ok(json!({ "project": project_json(&project, state.kinds.get(&project.id)) }))
     }
 
-    /// `projects.open` in a general field: the folder becomes a hidden project of the calling
+    /// `projects.open` for a sprout that needs no project: the folder becomes a hidden project of the calling
     /// sprout, never shown in the title bar. A folder picked by the user needs no question.
     fn hidden_open(
         &self,
@@ -194,13 +194,13 @@ impl Api {
         Ok(json!({ "project": project_json(&project, state.kinds.get(&project.id)) }))
     }
 
-    /// `projects.close`: ends a hidden project; a project field has none to close.
+    /// `projects.close`: ends a hidden project; a sprout that needs a project has none to close.
     fn projects_close(&self, origin: &Origin<'_>, params: &Value) -> Result<Value, CallError> {
-        if !self.is_general(origin.field) {
+        if !self.is_projectless(origin.sprout) {
             return Err(super::fail(
                 -32004,
                 "croft-api-projects-close-unavailable",
-                "Only a general field has projects a sprout can close.",
+                "Only a sprout that needs no project has projects it can close.",
             ));
         }
         let id = text(params, "projectId")?;

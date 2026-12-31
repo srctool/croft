@@ -30,7 +30,13 @@ export function createFakeDock(
       return {
         prefs: kept,
         items: (installed[field] ?? [])
-          .map((s) => ({ id: s.id, name: s.name, dev: s.dev, ...fakeIcons(s.name) }))
+          .map((s) => ({
+            id: s.id,
+            name: s.name,
+            dev: s.dev,
+            needsProject: true,
+            ...fakeIcons(s.name),
+          }))
           .sort((a, b) => place(a.id) - place(b.id)),
       };
     },

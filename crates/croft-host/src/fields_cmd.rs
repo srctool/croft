@@ -83,8 +83,6 @@ pub struct FieldSpecDto {
     pub icon: String,
     pub color: String,
     pub purpose: String,
-    /// `"project"` or `"general"`; a field made before modes existed is `"project"`.
-    pub mode: String,
     pub look: LookDto,
 }
 
@@ -102,7 +100,6 @@ pub struct FieldPatchDto {
     pub icon: Option<String>,
     pub color: Option<String>,
     pub purpose: Option<String>,
-    pub mode: Option<String>,
     pub look: Option<LookDto>,
 }
 
@@ -139,7 +136,6 @@ impl From<FieldSpec> for FieldSpecDto {
             icon: s.icon,
             color: s.color,
             purpose: s.purpose,
-            mode: s.mode,
             look: s.look.into(),
         }
     }
@@ -152,7 +148,6 @@ impl From<FieldSpecDto> for FieldSpec {
             icon: s.icon,
             color: s.color,
             purpose: s.purpose,
-            mode: s.mode,
             look: s.look.into(),
         }
     }
@@ -197,7 +192,6 @@ pub fn fields_create(
 #[specta::specta]
 pub fn fields_edit(
     state: State<'_, AppState>,
-    api: State<'_, crate::api_cmd::ApiState>,
     id: String,
     patch: FieldPatchDto,
 ) -> Result<FieldDto, CommandError> {
@@ -207,14 +201,9 @@ pub fn fields_edit(
         icon: patch.icon,
         color: patch.color,
         purpose: patch.purpose,
-        mode: patch.mode,
         look: patch.look.map(Into::into),
     };
-    let before = w.fields.get(&id).ok().map(|f| f.spec.mode);
     let field = w.fields.edit(&id, patch)?;
-    if before.is_some_and(|m| m != field.spec.mode) {
-        api.api.field_mode_changed(&id, &field.spec.mode);
-    }
     let open_in = w.windows.windows_of(&id);
     Ok(dto(field, open_in))
 }

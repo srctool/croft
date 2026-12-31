@@ -9,7 +9,7 @@ use std::fs;
 use std::path::Path;
 
 use croft_core::dock::{Dock, DockPrefs};
-use croft_core::fields::{FieldPatch, FieldSpec, Fields};
+use croft_core::fields::{FieldSpec, Fields};
 use croft_core::paths::Paths;
 use croft_core::sprouts::Sprouts;
 
@@ -216,7 +216,7 @@ fn fr3_the_art_is_read_with_the_same_checks_as_the_icon() {
 }
 
 #[test]
-fn fr3_a_sprout_is_offered_only_in_a_field_mode_it_lists() {
+fn fr62_every_sprout_is_offered_in_every_field_and_says_whether_it_needs_a_project() {
     let world = World::new();
     world.sprout("Plain", "", &[]);
     world.sprout(
@@ -225,17 +225,30 @@ fn fr3_a_sprout_is_offered_only_in_a_field_mode_it_lists() {
         &[],
     );
     world.sprout("OnlyGeneral", "\n[field]\nmodes = [\"general\"]\n", &[]);
-    // A field is a project field unless its mode says otherwise, and a sprout with no `[field]`
-    // table is project-only.
-    assert_eq!(world.names(&world.field), ["Both", "Plain"]);
-    Fields::new(world.paths.clone())
-        .edit(
-            &world.field,
-            FieldPatch {
-                mode: Some("general".into()),
-                ..FieldPatch::default()
-            },
-        )
-        .unwrap();
-    assert_eq!(world.names(&world.field), ["Both", "OnlyGeneral"]);
+    world.sprout("Needs", "\n[field]\nneedsProject = true\n", &[]);
+    world.sprout("Free", "\n[field]\nneedsProject = false\n", &[]);
+    // `needsProject` wins over the older `modes`; `general` in `modes` means no project needed.
+    world.sprout(
+        "Wins",
+        "\n[field]\nneedsProject = true\nmodes = [\"general\"]\n",
+        &[],
+    );
+    let found: Vec<(String, bool)> = world
+        .dock()
+        .items(&world.field)
+        .unwrap()
+        .into_iter()
+        .map(|item| (item.name, item.needs_project))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("Both".to_owned(), false),
+            ("Free".to_owned(), false),
+            ("Needs".to_owned(), true),
+            ("OnlyGeneral".to_owned(), false),
+            ("Plain".to_owned(), true),
+            ("Wins".to_owned(), true),
+        ]
+    );
 }

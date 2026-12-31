@@ -199,7 +199,7 @@ pub(crate) struct State {
     pub kinds: BTreeMap<String, BTreeSet<String>>,
     /// What sprouts reported for their switchers, by `(field, sprout, switcher id)`.
     pub switchers: BTreeMap<(String, String, String), switchers::Switcher>,
-    /// The folders a sprout opened in a general field, by `(field, sprout)`: hidden projects that
+    /// The folders a sprout that needs no project opened, by `(field, sprout)`: hidden projects that
     /// only that sprout sees. The last one is the sprout's active project.
     pub hidden: BTreeMap<(String, String), Vec<crate::projects::Project>>,
 }
@@ -309,7 +309,7 @@ impl Api {
     pub fn forget(&self, field: &str, sprout: &str) {
         self.openers_forget(field, sprout);
         self.switchers_forget(field, sprout);
-        // The folders it opened in a general field go with it.
+        // The folders it opened itself go with it.
         self.lock()
             .hidden
             .remove(&(field.to_owned(), sprout.to_owned()));
@@ -372,12 +372,15 @@ impl Api {
         }
     }
 
-    /// Whether the field is a general one (plans/field-modes.md); a field that can't be read is a
-    /// project field.
-    pub(crate) fn is_general(&self, field: &str) -> bool {
-        crate::fields::Fields::new(self.paths.clone())
-            .get(field)
-            .is_ok_and(|f| f.spec.mode == "general")
+    /// Whether the sprout works with no project of Croft's: it says `needsProject = false`. Such a
+    /// sprout sees only the folders it opened itself, as hidden projects (one kind of field,
+    /// plans/v0.12.md); a sprout whose manifest can't be read is taken to need a project.
+    pub(crate) fn is_projectless(&self, sprout: &str) -> bool {
+        let sprouts = Sprouts::new(self.paths.clone());
+        sprouts
+            .get(sprout)
+            .and_then(|s| sprouts.manifest(&s))
+            .is_ok_and(|m| !crate::dock::needs_project(&m))
     }
 
     pub(crate) fn live(&self) -> MutexGuard<'_, live::Live> {
@@ -456,9 +459,9 @@ impl Api {
             return Err(not_served(method));
         }
         let permissions = self.admit(origin, method)?;
-        // In a general field Croft manages no projects: the sprout sees only the folders it opened
-        // itself, as hidden projects, and everything that works on a project works on those.
-        let general = self.is_general(origin.field);
+        // A sprout that needs no project sees none of Croft's: only the folders it opened itself,
+        // as hidden projects, and everything that works on a project works on those.
+        let general = self.is_projectless(origin.sprout);
         let hidden: Vec<crate::projects::Project> = if general {
             self.lock()
                 .hidden
