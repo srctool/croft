@@ -519,3 +519,76 @@ fn fr_61_what_the_user_does_in_the_strip_reaches_the_sprout() {
         assert!(world.api.tab_event(&world.field, &s, kind, id).is_err());
     }
 }
+
+/// A sprout with a view and a tool window for it.
+const WINDOWS: &str = "\n[[contributes.views]]\nid = \"tool\"\npart = \"main\"\nentry = \"tool.html\"\n\
+     \n[[contributes.windows]]\nid = \"find\"\npart = \"main\"\ntitle = \"Find\"\nview = \"tool\"\n";
+
+#[test]
+fn fr_68_a_sprout_opens_only_the_tool_windows_it_declared() {
+    let world = World::new();
+    let s = world.sprout("one", WINDOWS);
+    let ok = json!({ "id": "find", "params": { "folder": "x" } });
+    assert_eq!(world.call(&s, "ui.openWindow", ok.clone()), Ok(Value::Null));
+    assert_eq!(
+        world.call(&s, "ui.openWindow", json!({ "id": "find" })),
+        Ok(Value::Null)
+    );
+    let shown = world.shown();
+    assert_eq!((shown[0].0.as_str(), &shown[0].1), ("openWindow", &ok));
+    for params in [
+        json!({}),
+        json!({ "id": "other" }),
+        json!({ "id": "find", "params": "no" }),
+        json!({ "id": "find", "params": { "big": "x".repeat(70_000) } }),
+    ] {
+        assert_eq!(
+            world.call(&s, "ui.openWindow", params.clone()),
+            Err(-32602),
+            "{params}"
+        );
+    }
+    let plain = world.sprout("plain", NOTHING);
+    assert_eq!(
+        world.call(&plain, "ui.openWindow", json!({ "id": "find" })),
+        Err(-32602)
+    );
+    assert!(world.shown().is_empty());
+}
+
+#[test]
+fn fr_68_the_sprout_is_told_when_its_window_opens_again_and_when_it_closes() {
+    let world = World::new();
+    let s = world.sprout("one", WINDOWS);
+    world
+        .api
+        .window_event(&world.field, &s, "params", "find", Some(json!({ "n": 1 })))
+        .unwrap();
+    world
+        .api
+        .window_event(&world.field, &s, "closed", "find", None)
+        .unwrap();
+    assert!(
+        world
+            .api
+            .window_event(&world.field, &s, "nope", "find", None)
+            .is_err()
+    );
+    let mut got = Vec::new();
+    let mut notices = world.notices.lock().unwrap();
+    while let Ok(notice) = notices.try_recv() {
+        if let Notice::Deliver { method, params, .. } = notice {
+            got.push((method, params));
+        }
+    }
+    assert_eq!(
+        got,
+        [
+            (
+                "ui.windowParams",
+                json!({ "id": "find", "params": { "n": 1 } })
+            ),
+            ("ui.windowClosed", json!({ "id": "find" })),
+        ]
+    );
+}

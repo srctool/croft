@@ -141,6 +141,10 @@ const ADDED: &[&str] = &[
     "ui.tabActivated",
     "ui.tabClosed",
     "ui.tabRequested",
+    // 0.12.0: a sprout's tool windows.
+    "ui.openWindow",
+    "ui.windowParams",
+    "ui.windowClosed",
     "events.event",
     "fs.unwatch",
     "fs.changed",

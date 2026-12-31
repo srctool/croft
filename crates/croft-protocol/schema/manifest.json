@@ -122,6 +122,7 @@
         "keybindings": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
         "companions": { "type": "array", "items": { "$ref": "#/definitions/companion" } },
         "openers": { "type": "array", "items": { "$ref": "#/definitions/opener" } },
+        "windows": { "description": "Tool windows the sprout can open with `ui.openWindow` (FR-68): separate native windows that belong to the sprout and show only one of its views.", "type": "array", "items": { "$ref": "#/definitions/window" } },
         "tabs": { "description": "The sprout sends its own tabs for the top bar with `ui.setTabs`; Croft draws them while the sprout is the active one. Without it the bar shows the project tabs.", "type": "array", "items": { "$ref": "#/definitions/contribution" } },
         "statusItems": { "type": "array", "items": { "$ref": "#/definitions/statusItem" } },
         "fileTree": { "type": "array", "items": { "$ref": "#/definitions/contribution" } },
@@ -200,6 +201,21 @@
       "type": "object",
       "required": ["part"],
       "properties": { "part": { "$ref": "#/definitions/partId" } }
+    },
+    "window": {
+      "description": "A tool window of the sprout. The sprout opens it by `id` with `ui.openWindow`; Croft makes one native window showing only `view`, with the sprout's own permissions, field and theme and no wider access, and no dock, tabs, companions or bars. One window per `id`: opening it again brings it forward and sends the new params (`ui.windowParams`). It closes with its sprout, and the sprout is told (`ui.windowClosed`).",
+      "type": "object",
+      "required": ["id", "part", "title", "view"],
+      "properties": {
+        "id": { "$ref": "#/definitions/partId" },
+        "part": { "$ref": "#/definitions/partId" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "view": { "description": "The id of one of the sprout's `contributes.views`.", "type": "string", "minLength": 1 },
+        "minWidth": { "type": "integer", "minimum": 240, "maximum": 4000 },
+        "minHeight": { "type": "integer", "minimum": 160, "maximum": 4000 },
+        "width": { "description": "The size it first opens at; the user's own size is remembered after that.", "type": "integer", "minimum": 240, "maximum": 4000 },
+        "height": { "type": "integer", "minimum": 160, "maximum": 4000 }
+      }
     },
     "companion": {
       "description": "A companion view. Like any contribution it names its part; other keys pass. `besideSelf = false` keeps it from opening beside the sprout it belongs to (it still opens beside the sprouts it has an integration with); the default is true.",

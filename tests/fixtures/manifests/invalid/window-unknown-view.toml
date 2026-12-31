@@ -1,0 +1,16 @@
+# expect-error: contributes.windows[0].view | view
+id = "test.window-unknown-view"
+name = "Window with a view that is not there"
+version = "1.0.0"
+api = "^0.11"
+license = "Apache-2.0"
+
+[[parts]]
+id = "main"
+required = true
+
+[[contributes.windows]]
+id = "tool"
+part = "main"
+title = "Tool"
+view = "missing"

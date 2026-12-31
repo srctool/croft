@@ -47,6 +47,14 @@ export const ui: Case[] = [
     },
   },
   {
+    name: "FR-68 ui.openWindow refuses a window the sprout did not declare, and bad params",
+    async run({ fails }) {
+      await fails("ui.openWindow", {}, -32602);
+      await fails("ui.openWindow", { id: "undeclared" }, -32602);
+      await fails("ui.openWindow", { id: "undeclared", params: "no" }, -32602);
+    },
+  },
+  {
     name: "FR-61 ui.setTabs takes up to 32 unique tabs and refuses what breaks the limits",
     async run({ call, fails }) {
       const tabs = (n: number) =>

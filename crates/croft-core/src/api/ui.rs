@@ -186,6 +186,21 @@ impl Api {
                     self.show(origin, "tabs", params);
                 }
             }
+            "ui.openWindow" => {
+                let id = str_of("id").ok_or_else(|| bad("`id` is missing."))?;
+                if let Some(p) = params.get("params")
+                    && (!p.is_object() || p.to_string().len() > WINDOW_PARAMS_LIMIT)
+                {
+                    return Err(bad("`params` must be an object of at most 64 KiB."));
+                }
+                if !self.declares_window(origin, id) {
+                    return Err(invalid(
+                        "croft-ui-openWindow-undeclared",
+                        format!("This sprout has no tool window `{id}` in contributes.windows."),
+                    ));
+                }
+                self.show(origin, "openWindow", params);
+            }
             "ui.quickPick" => return self.pick(origin, params),
             "ui.input" => {
                 str_of("prompt").ok_or_else(|| bad("`prompt` is missing."))?;
@@ -408,7 +423,61 @@ impl Api {
     }
 }
 
+/// The most JSON a tool window's start params may be (bytes).
+const WINDOW_PARAMS_LIMIT: usize = 64 * 1024;
+
 impl Api {
+    /// Whether the calling sprout declares the tool window `id` in `[[contributes.windows]]`.
+    fn declares_window(&self, origin: &Origin<'_>, id: &str) -> bool {
+        crate::sprouts::Sprouts::new(self.paths.clone())
+            .contributions(origin.field, origin.sprout)
+            .ok()
+            .and_then(|c| {
+                c.get("windows").and_then(Value::as_array).map(|list| {
+                    list.iter()
+                        .any(|w| w.get("id").and_then(Value::as_str) == Some(id))
+                })
+            })
+            .unwrap_or(false)
+    }
+
+    /// The host tells a sprout about its tool window: `params` (opened, or opened again) or
+    /// `closed` (`ui.windowParams`, `ui.windowClosed`).
+    ///
+    /// # Errors
+    ///
+    /// `-32602` when `kind` is neither.
+    pub fn window_event(
+        &self,
+        field: &str,
+        sprout: &str,
+        kind: &str,
+        id: &str,
+        params: Option<Value>,
+    ) -> Result<(), CallError> {
+        let (method, body) = match kind {
+            "params" => (
+                "ui.windowParams",
+                json!({ "id": id, "params": params.unwrap_or_else(|| json!({})) }),
+            ),
+            "closed" => ("ui.windowClosed", json!({ "id": id })),
+            _ => {
+                return Err(invalid(
+                    "croft-ui-windowEvent-invalid",
+                    "A window event is params or closed.".to_owned(),
+                ));
+            }
+        };
+        self.notify(Notice::Deliver {
+            field: field.to_owned(),
+            sprout: sprout.to_owned(),
+            method,
+            params: body,
+            from: None,
+        });
+        Ok(())
+    }
+
     /// Whether the calling sprout declares `[[contributes.tabs]]` in this field.
     fn declares_tabs(&self, origin: &Origin<'_>) -> bool {
         crate::sprouts::Sprouts::new(self.paths.clone())

@@ -629,6 +629,7 @@ const SERVED: &[&str] = &[
     "ui.statusItem",
     "ui.setFullScreen",
     "ui.setTabs",
+    "ui.openWindow",
     "ui.resourceMenu",
     "clipboard.write",
     "clipboard.read",

@@ -17,6 +17,9 @@
     "ui.tabActivated": { "kind": "notification", "direction": "host-to-sprout", "params": "UiTabActivatedParams" },
     "ui.tabClosed": { "kind": "notification", "direction": "host-to-sprout", "params": "UiTabClosedParams" },
     "ui.tabRequested": { "kind": "notification", "direction": "host-to-sprout", "params": "UiTabRequestedParams" },
+    "ui.openWindow": { "kind": "request", "direction": "sprout-to-host", "params": "UiOpenWindowParams", "result": "Null" },
+    "ui.windowParams": { "kind": "notification", "direction": "host-to-sprout", "params": "UiWindowParamsParams" },
+    "ui.windowClosed": { "kind": "notification", "direction": "host-to-sprout", "params": "UiWindowClosedParams" },
     "ui.resourceMenu": { "kind": "request", "direction": "sprout-to-host", "params": "UiResourceMenuParams", "result": "UiResourceMenuResult" }
   },
   "definitions": {
@@ -150,6 +153,27 @@
       "description": "The user pressed the + button of the strip.",
       "type": "object",
       "properties": {}
+    },
+    "UiOpenWindowParams": {
+      "description": "Opens, or brings forward, the sprout's tool window `id` (declared in `contributes.windows`) and sends it `params`. One window per id. An id the sprout did not declare fails with -32602. No permission is needed: the window has the sprout's own permissions and nothing more.",
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "params": { "description": "Anything the tool needs to start, up to 64 KiB of JSON; the window's view gets it as `ui.windowParams`.", "type": "object" }
+      }
+    },
+    "UiWindowParamsParams": {
+      "description": "Sent to the sprout's views when its tool window `id` is opened, or opened again with new params.",
+      "type": "object",
+      "required": ["id"],
+      "properties": { "id": { "type": "string", "minLength": 1 }, "params": { "type": "object" } }
+    },
+    "UiWindowClosedParams": {
+      "description": "The user, or the host, closed the sprout's tool window `id`.",
+      "type": "object",
+      "required": ["id"],
+      "properties": { "id": { "type": "string", "minLength": 1 } }
     },
     "UiResourceMenuItem": {
       "type": "object",
