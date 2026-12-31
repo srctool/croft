@@ -17,6 +17,8 @@ export interface Companion {
   /** The sprout's icon and color tile art (SVG source), or `null` to draw its initial. */
   readonly icon: string | null;
   readonly icon_art: string | null;
+  /** The companion's own one-colour glyph (SVG source), if it declared one. */
+  readonly glyph: string | null;
 }
 
 export interface CompanionsView {

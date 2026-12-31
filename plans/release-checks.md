@@ -48,6 +48,12 @@ and the tests, not the app on a screen. Check these on the release build and tel
   the round button (back on Button) is glass too; menus, top bar, bottom bar and Settings are not.
   With Reduce Transparency on in the system, both are opaque. Changing the option in the Settings
   window changes the main window when you click back to it.
+- **Companion rail glyphs (V11), real window with a companion:** each companion on the rail at
+  the right edge is a plain one-colour glyph in the theme's colour: its own (a companion with an
+  `icon`), else its sprout's icon, else a generic panel glyph; never a letter and never the
+  sprout's coloured tile; the open one is marked. Settings › General › "Show companion names"
+  adds each name beside its glyph as vertical text and widens the rail; off, the rail is glyphs
+  alone again. Graft shows its sprout icon (or the panel glyph) until it declares a glyph.
 
 ## Any system
 1. **Start the app** from the installed build (not a dev run): it opens, the dock and the

@@ -469,6 +469,20 @@ fn semantic_checks(report: &mut Report, manifest: &Value) {
                     "icon_art needs api = \"^0.9\": older hosts refuse a manifest that has it",
                 );
             }
+            // A host before 0.12 refuses a companion that has an `icon` key.
+            let before_glyphs =
+                (6..=11).any(|minor| range.matches(&semver::Version::new(0, minor, u64::MAX)));
+            if before_glyphs
+                && manifest
+                    .pointer("/contributes/companions")
+                    .and_then(Value::as_array)
+                    .is_some_and(|list| list.iter().any(|c| c.get("icon").is_some()))
+            {
+                report.warning(
+                    "api",
+                    "a companion's icon needs api = \"^0.12\": older hosts refuse a manifest that has it",
+                );
+            }
             let served = crate::api_version();
             if !crate::handshake::serves(&range, &served) {
                 report.warning("api", format!("`{}` doesn't match plugin API {served}, the version these tools serve, so a host that serves it would refuse this sprout", text("api")));

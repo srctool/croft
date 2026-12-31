@@ -38,6 +38,8 @@ pub struct CompanionDto {
     /// The sprout's icon and tile art (SVG source), or `None` to draw its initial.
     pub icon: Option<String>,
     pub icon_art: Option<String>,
+    /// The companion's own one-colour glyph (SVG source), if it declared one.
+    pub glyph: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -121,6 +123,7 @@ fn dto(
                 entry: c.entry,
                 icon: c.icon,
                 icon_art: c.icon_art,
+                glyph: c.glyph,
             })
             .collect(),
         shown,
