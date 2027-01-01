@@ -40,6 +40,7 @@ pub mod settings_items;
 pub mod sidecar_items;
 pub mod sidecars;
 pub mod sprouts;
+pub mod tools;
 pub mod usage;
 pub mod worktrees;
 

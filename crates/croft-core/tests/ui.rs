@@ -592,3 +592,26 @@ fn fr_68_the_sprout_is_told_when_its_window_opens_again_and_when_it_closes() {
         ]
     );
 }
+
+#[test]
+fn fr_68_a_declared_tool_window_resolves_to_its_view() {
+    use croft_core::tools::tool_window;
+    let world = World::new();
+    let s = world.sprout(
+        "one",
+        "\n[[contributes.views]]\nid = \"tool\"\npart = \"main\"\nentry = \"tool.html\"\n\
+         \n[[contributes.windows]]\nid = \"find\"\npart = \"main\"\ntitle = \"Find\"\nview = \"tool\"\nminWidth = 480\n",
+    );
+    let sprouts = Sprouts::new(world.paths.clone());
+    let spec = tool_window(&sprouts, &world.field, &s, "find").unwrap();
+    assert_eq!(
+        (
+            spec.title.as_str(),
+            spec.view.as_str(),
+            spec.entry.as_str(),
+            spec.min_width
+        ),
+        ("Find", "tool", "tool.html", Some(480))
+    );
+    assert_eq!(tool_window(&sprouts, &world.field, &s, "other"), None);
+}

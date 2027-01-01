@@ -35,6 +35,7 @@ mod providers_cmd;
 mod settings_buttons_cmd;
 mod sidecar_cmd;
 pub mod smoke;
+mod tools_cmd;
 pub mod ui_cmd;
 mod usage_cmd;
 
@@ -224,6 +225,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             fields_cmd::setup_finish,
             fields_cmd::settings_open,
             fields_cmd::shell_relay,
+            tools_cmd::tool_window_info,
+            tools_cmd::tool_window_ready,
+            tools_cmd::tool_window_close,
             broker_cmd::permissions_page,
             broker_cmd::permissions_trust,
             broker_cmd::permissions_revoke,
@@ -313,6 +317,7 @@ pub fn run() {
                 fields_cmd::settings_closing(window.app_handle(), window);
             }
             if matches!(event, WindowEvent::Destroyed) {
+                tools_cmd::window_closed(window.app_handle(), window.label());
                 fields_cmd::setup_closed(window.app_handle(), window.label());
                 fields_cmd::window_closed(window.app_handle(), window.label());
                 projects_cmd::window_closed(window.app_handle(), window.label());
@@ -335,6 +340,7 @@ pub fn run() {
                 workspace: Mutex::new(workspace),
                 paths: data_paths()?,
             });
+            app.manage(tools_cmd::ToolState::default());
             app.manage(install_cmd::InstallState(data_paths()?));
             let broker = broker_cmd::BrokerState::new(data_paths()?);
             let api = api_cmd::ApiState::new(data_paths()?, std::sync::Arc::clone(&broker.broker));
