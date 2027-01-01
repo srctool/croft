@@ -103,6 +103,15 @@ pub fn forward(app: &AppHandle) {
                 Notice::Ui {
                     field,
                     sprout,
+                    kind: "openWindow",
+                    params,
+                } => {
+                    crate::tools_cmd::open(&app, field, sprout, &params);
+                    Ok(())
+                }
+                Notice::Ui {
+                    field,
+                    sprout,
                     kind,
                     params,
                 } => crate::ui_cmd::UiShown {

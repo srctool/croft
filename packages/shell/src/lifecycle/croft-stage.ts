@@ -537,6 +537,14 @@ export class CroftStage extends LitElement implements Stage {
     return this.mounted.has(key);
   }
 
+  /** Settles once every view of `key` has answered `initialize`; `false` when one never does. */
+  async whenReady(key: string): Promise<boolean> {
+    const mounted = this.mounted.get(key);
+    if (!mounted) return false;
+    const answers = await Promise.all(mounted.frames.map((frame) => frame.ready));
+    return answers.every(Boolean);
+  }
+
   open(key: string, opening: Opening, field: string): void {
     const sprout = opening.instance.sprout;
     const box = document.createElement("div");

@@ -84,7 +84,7 @@ import { Controller, keyOf } from "./lifecycle/controller.ts";
 import type { CroftStage } from "./lifecycle/croft-stage.ts";
 import type { StageArea } from "./lifecycle/divider.ts";
 import { sproutToShow } from "./lifecycle/restore.ts";
-import { appLifecycle, type Lifecycle } from "./lifecycle.ts";
+import { appLifecycle, type Lifecycle, type Opening } from "./lifecycle.ts";
 import { appLooks, defaultLook, type IconLook, type Looks } from "./look.ts";
 import "./companion/croft-companion.ts";
 import "./lifecycle/croft-stage.ts";
@@ -457,6 +457,10 @@ export class CroftApp extends LitElement {
     await this.updateComplete;
     if (this.settingsWindow) {
       await this.startSettingsWindow();
+      return;
+    }
+    if (this.toolWindow) {
+      await this.startToolWindow();
       return;
     }
     if (inApp) await this.serveSettings();
@@ -1053,6 +1057,8 @@ export class CroftApp extends LitElement {
   private isSetup = flags.has("setup");
   /** This window is Settings (FR-65): only the settings page, for the field it was opened from. */
   private settingsWindow = flags.has("settings");
+  /** This window is a sprout's tool window (FR-68): one view of one sprout, nothing else of Croft. */
+  private toolWindow = flags.has("tool");
 
   private async finishFlow(): Promise<void> {
     if (this.isSetup && inApp) {
@@ -1434,6 +1440,55 @@ export class CroftApp extends LitElement {
     });
   }
 
+  /** The tool window shows only the sprout's view: no dock, tabs, companions or bars. */
+  private toolWindowView() {
+    return html`<camo-provider
+      skin="material"
+      scheme=${schemeFor(this.field?.spec.look.theme)}
+      .theme=${themeFor(this.field?.spec.look)}
+    >
+      <div
+        class="window"
+        style="color-scheme: ${schemeFor(this.field?.spec.look.theme)}; font-family: ${fontStack(
+          this.field?.spec.look.font ?? "",
+        )}"
+      >
+        <main data-sprout>
+          <croft-stage .calls=${this.calls} .sizes=${this.stageSizes}></croft-stage>
+        </main>
+      </div>
+    </camo-provider>`;
+  }
+
+  /** Shows the view the window is for, tells the host when it is up, and goes when its sprout does. */
+  private async startToolWindow(): Promise<void> {
+    if (!inApp) return;
+    const { commands } = await import("./bindings.ts");
+    const info = await commands.toolWindowInfo();
+    this.field = await this.core.windowField();
+    await this.updateComplete;
+    const opening: Opening = {
+      instance: { sprout: info.sprout, project: null },
+      name: info.name,
+      version: info.version,
+      picture_in_picture: false,
+      views: [{ id: info.view, entry: info.entry, area: "main" }],
+      layouts: [],
+      layout: null,
+      was: "new",
+      state: null,
+    };
+    this.stage.open("tool", opening, info.field);
+    this.stage.show("tool");
+    if (await this.stage.whenReady("tool")) await commands.toolWindowReady();
+    // The sprout is turned off or removed in this field: its window goes with it.
+    await this.dockPort.watch(() => {
+      void this.installer.inField(info.field).then((sprouts) => {
+        if (!sprouts.some((s) => s.id === info.sprout)) void commands.toolWindowClose();
+      });
+    });
+  }
+
   private settingsWindowView() {
     return html`<camo-provider
       skin="material"
@@ -1463,6 +1518,7 @@ export class CroftApp extends LitElement {
   override render() {
     if (!this.chrome) return html``;
     if (this.settingsWindow) return this.settingsWindowView();
+    if (this.toolWindow) return this.toolWindowView();
     return html`<camo-provider
       skin="material"
       scheme=${schemeFor(this.field?.spec.look.theme)}

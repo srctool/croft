@@ -238,6 +238,12 @@ export const commands = {
 	settingsOpen: (page: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("settings_open", { page }, options),
 	/**  Passes a note on to every window. */
 	shellRelay: (topic: string, payload: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("shell_relay", { topic, payload }, options),
+	/**  Which tool a window is, for its shell. */
+	toolWindowInfo: (options?: InvokeOptions) => __TAURI_INVOKE<ToolInfo>("tool_window_info", undefined, options),
+	/**  The window's view is up: it gets the params it was opened with (`ui.windowParams`). */
+	toolWindowReady: (options?: InvokeOptions) => __TAURI_INVOKE<void>("tool_window_ready", undefined, options),
+	/**  The sprout is gone from the field: its window goes with it. */
+	toolWindowClose: (options?: InvokeOptions) => __TAURI_INVOKE<void>("tool_window_close", undefined, options),
 	/**  Async: it reads every sprout of the field. */
 	permissionsPage: (field: string, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<PermissionsDto_Serialize>("permissions_page", { field, project }, options),
 	/**  The user trusts, or stops trusting, a folder that is open in this window. */
@@ -1433,6 +1439,17 @@ export type ToolDto = {
 	/**  `read` or `act`. */
 	kind: string,
 	on: boolean,
+};
+
+/**  What a tool window's shell needs to show its view. */
+export type ToolInfo = {
+	field: string,
+	sprout: string,
+	id: string,
+	name: string,
+	version: string,
+	view: string,
+	entry: string,
 };
 
 /**  The file tree's part of a project's saved state. */
