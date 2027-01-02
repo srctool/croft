@@ -2,7 +2,7 @@
 id = "test.window-unknown-view"
 name = "Window with a view that is not there"
 version = "1.0.0"
-api = "^0.11"
+api = "^0.12"
 license = "Apache-2.0"
 
 [[parts]]
