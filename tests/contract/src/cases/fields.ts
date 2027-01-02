@@ -15,3 +15,20 @@ export const fields: Case[] = [
     },
   },
 ];
+
+export const parts: Case[] = [
+  {
+    name: "FR-70 a sprout reads which of its parts are on, and a required one is always on",
+    async run({ call }) {
+      const { parts } = await call<{
+        parts: Array<{ id: string; required: boolean; on: boolean }>;
+      }>("parts.list");
+      assert.ok(parts.length > 0);
+      for (const part of parts) {
+        assert.equal(typeof part.id, "string");
+        assert.equal(typeof part.on, "boolean");
+        if (part.required) assert.equal(part.on, true);
+      }
+    },
+  },
+];

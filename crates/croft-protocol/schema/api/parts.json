@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://croft.srctool.dev/schema/api/v0/parts.json",
+  "title": "parts",
+  "description": "Which of a sprout's own parts are on in the field it runs in (Settings, Configure Parts). A sprout reads it to show or hide what a part that is off would have given it; it cannot turn a part on or off.",
+  "x-methods": {
+    "parts.list": { "kind": "request", "direction": "sprout-to-host", "result": "PartsListResult" }
+  },
+  "definitions": {
+    "PartsListItem": {
+      "type": "object",
+      "required": ["id", "required", "on"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string" },
+        "required": { "description": "A required part is always on.", "type": "boolean" },
+        "on": { "type": "boolean" }
+      }
+    },
+    "PartsListResult": {
+      "description": "Every part of the calling sprout that works on this system, in the manifest's order.",
+      "type": "object",
+      "required": ["parts"],
+      "properties": { "parts": { "type": "array", "items": { "$ref": "#/definitions/PartsListItem" } } }
+    }
+  }
+}
