@@ -5,6 +5,7 @@
   "description": "Commands declared in the manifest are registered for you; register adds commands at run time. execute runs one: a sprout calls the host to run any command, and the host calls the owning sprout with the same method. Commands are user-facing (a title, a keybinding, a place in the palette); a sprout doesn't declare private sidecar methods as commands: a view calls its sidecar with sidecar.call (ADR-66).",
   "x-methods": {
     "commands.register": { "kind": "request", "direction": "sprout-to-host", "params": "CommandsRegisterParams", "result": "Null" },
+    "commands.setChecked": { "kind": "request", "direction": "sprout-to-host", "params": "CommandsSetCheckedParams", "result": "Null" },
     "commands.execute": { "kind": "request", "direction": "both", "params": "CommandsExecuteParams", "result": "Json" }
   },
   "definitions": {
@@ -12,6 +13,12 @@
       "type": "object",
       "required": ["id", "title"],
       "properties": { "id": { "type": "string", "minLength": 1 }, "title": { "type": "string" } }
+    },
+    "CommandsSetCheckedParams": {
+      "description": "Whether the command's menu item shows a check mark. Only for a command of the calling sprout whose `[[contributes.menus]]` entry has `toggle = true`; the host keeps it until the sprout changes it or stops.",
+      "type": "object",
+      "required": ["id", "checked"],
+      "properties": { "id": { "type": "string", "minLength": 1 }, "checked": { "type": "boolean" } }
     },
     "CommandsExecuteParams": {
       "type": "object",

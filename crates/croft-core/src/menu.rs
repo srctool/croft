@@ -67,6 +67,8 @@ pub struct Focused {
     pub switchers: Vec<SwitcherInfo>,
     /// A part has crashed: Restart appears in its menu.
     pub crashed: bool,
+    /// Commands whose toggle the sprout says is on (`commands.setChecked`).
+    pub checked: Vec<String>,
 }
 
 /// Everything the menu depends on.
@@ -128,7 +130,10 @@ fn section(ctx: &Context, focus: &Focused, menu: &str) -> Vec<Item> {
                 .map_or(command.as_str(), |(_, title)| title.as_str());
             if let Item::Command(mut item) = ctx.command(command, title) {
                 if c.toggle {
-                    item.checked = Some(ctx.on.iter().any(|on| on == command));
+                    item.checked = Some(
+                        ctx.on.iter().any(|on| on == command)
+                            || focus.checked.iter().any(|on| on == command),
+                    );
                 }
                 out.push(Item::Command(item));
             }
