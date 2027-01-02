@@ -244,6 +244,9 @@ fn fr_70_a_sprout_reads_which_of_its_parts_are_on() {
     got = list(&w)["parts"].clone();
     assert_eq!(got[1]["on"], json!(true));
     assert_eq!(got.as_array().unwrap().len(), 2);
+}
+
+#[test]
 fn fr_69_a_sprout_checks_the_menu_item_of_its_own_command_only() {
     let w = World::new();
     let a = w.sprout("a", "");
