@@ -30,6 +30,33 @@ fn is_command_id(id: &str) -> bool {
 }
 
 impl Api {
+    /// The commands of `sprout` whose menu item shows a check mark.
+    #[must_use]
+    pub fn checked_commands(&self, field: &str, sprout: &str) -> Vec<String> {
+        self.lock()
+            .checked
+            .iter()
+            .filter(|(f, s, _)| f == field && s == sprout)
+            .map(|(_, _, id)| id.clone())
+            .collect()
+    }
+
+    pub(super) fn checked_forget(&self, field: &str, sprout: &str) {
+        let changed = {
+            let mut state = self.lock();
+            let before = state.checked.len();
+            state
+                .checked
+                .retain(|(f, s, _)| !(f == field && s == sprout));
+            state.checked.len() != before
+        };
+        if changed {
+            self.notify(Notice::SwitchersChanged {
+                field: field.to_owned(),
+            });
+        }
+    }
+
     pub(super) fn commands(
         &self,
         origin: &Origin<'_>,
@@ -70,6 +97,39 @@ impl Api {
                     (origin.sprout.to_owned(), title.to_owned()),
                 );
                 self.notify(Notice::CommandsChanged);
+                Ok(Value::Null)
+            }
+            "commands.setChecked" => {
+                let id = text(params, "id")?;
+                let checked = params
+                    .get("checked")
+                    .and_then(Value::as_bool)
+                    .ok_or_else(|| invalid("croft-api-call-invalid", "`checked` is missing."))?;
+                if self.owner_of(origin.field, id).as_deref() != Some(origin.sprout) {
+                    return Err(denied(
+                        "croft-api-commands-setChecked-owner",
+                        "A sprout checks only the commands it owns.",
+                    ));
+                }
+                let key = (
+                    origin.field.to_owned(),
+                    origin.sprout.to_owned(),
+                    id.to_owned(),
+                );
+                let changed = {
+                    let mut state = self.lock();
+                    if checked {
+                        state.checked.insert(key)
+                    } else {
+                        state.checked.remove(&key)
+                    }
+                };
+                if changed {
+                    // The menu is built again, as for a switcher.
+                    self.notify(Notice::SwitchersChanged {
+                        field: origin.field.to_owned(),
+                    });
+                }
                 Ok(Value::Null)
             }
             _ => {

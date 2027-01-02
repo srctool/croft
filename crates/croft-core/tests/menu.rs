@@ -58,6 +58,7 @@ fn farmhand() -> Focused {
             Some("work".into()),
         )],
         crashed: false,
+        checked: Vec::new(),
     }
 }
 
@@ -210,6 +211,22 @@ fn fr_47_items_show_the_keys_from_the_keymap_and_follow_the_commands_state() {
         .unwrap()
         .checked;
     assert_eq!(panel, Some(true));
+}
+
+#[test]
+fn fr_69_a_toggle_the_sprout_checked_shows_a_check() {
+    let mut context = ctx();
+    context.on.clear();
+    let panel = |context: &Context| {
+        commands(&menu(&build(context), "view").items)
+            .into_iter()
+            .find(|c| c.id == "farmhand.toggleSessionPanel")
+            .unwrap()
+            .checked
+    };
+    assert_eq!(panel(&context), Some(false));
+    context.focus.as_mut().unwrap().checked = vec!["farmhand.toggleSessionPanel".into()];
+    assert_eq!(panel(&context), Some(true));
 }
 
 #[test]
