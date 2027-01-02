@@ -1112,6 +1112,45 @@
       ],
       "type": "object"
     },
+    "PartsListItem": {
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "on": {
+          "type": "boolean"
+        },
+        "required": {
+          "description": "A required part is always on.",
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "required",
+        "on"
+      ],
+      "type": "object"
+    },
+    "PartsListResult": {
+      "description": "Every part of the calling sprout that works on this system, in the manifest's order.",
+      "properties": {
+        "parts": {
+          "items": {
+            "$ref": "#/definitions/PartsListItem"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "parts"
+      ],
+      "type": "object"
+    },
     "ProcessCloseStdinParams": {
       "description": "Closes the program's input, so one that reads until the end of its input can finish by itself. Safe to repeat; process.write afterwards fails.",
       "properties": {
@@ -2963,6 +3002,11 @@
       "kind": "request",
       "params": "OpenersOpenParams",
       "result": "OpenersOpenResult"
+    },
+    "parts.list": {
+      "direction": "sprout-to-host",
+      "kind": "request",
+      "result": "PartsListResult"
     },
     "process.closeStdin": {
       "direction": "sprout-to-host",

@@ -2612,6 +2612,76 @@ pub struct OpenersOpenResult {
     #[serde(rename = "sproutId", skip_serializing_if = "::std::option::Option::is_none")]
     pub sprout_id: ::std::option::Option<SproutId>,
 }
+///`PartsListItem`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct PartsListItem {
+    pub id: PartsListItemId,
+    pub on: bool,
+    ///A required part is always on.
+    pub required: bool,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub title: ::std::option::Option<::std::string::String>,
+}
+///`PartsListItemId`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct PartsListItemId(::std::string::String);
+impl ::std::ops::Deref for PartsListItemId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<PartsListItemId> for ::std::string::String {
+    fn from(value: PartsListItemId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for PartsListItemId {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for PartsListItemId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for PartsListItemId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for PartsListItemId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+///Every part of the calling sprout that works on this system, in the manifest's order.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct PartsListResult {
+    pub parts: ::std::vec::Vec<PartsListItem>,
+}
 ///Closes the program's input, so one that reads until the end of its input can finish by itself. Safe to repeat; process.write afterwards fails.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct ProcessCloseStdinParams {
@@ -6642,6 +6712,13 @@ pub const METHODS: &[MethodInfo] = &[
         direction: Direction::SproutToHost,
         params: Some("OpenersOpenParams"),
         result: Some("OpenersOpenResult"),
+    },
+    MethodInfo {
+        name: "parts.list",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: None,
+        result: Some("PartsListResult"),
     },
     MethodInfo {
         name: "process.closeStdin",

@@ -136,6 +136,8 @@ const NOTE_METHODS: &[&str] = &[
 /// Methods the schemas add so the note's methods are usable; each is a ruling in
 /// `plans/progress.md`.
 const ADDED: &[&str] = &[
+    // 0.12.0: a sprout reads which of its parts are on (needs the Plugin API note to list it).
+    "parts.list",
     // 0.12.0: a menu item with a check mark (needs the Plugin API note to list it).
     "commands.setChecked",
     // 0.12.0: the tabs of the top bar (needs the Plugin API note to list them).

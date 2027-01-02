@@ -727,6 +727,28 @@ opened: boolean
 sproutId?: SproutId
 }
 /**
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "PartsListItem".
+ */
+export interface PartsListItem {
+id: string
+on: boolean
+/**
+ * A required part is always on.
+ */
+required: boolean
+title?: string
+}
+/**
+ * Every part of the calling sprout that works on this system, in the manifest's order.
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "PartsListResult".
+ */
+export interface PartsListResult {
+parts: PartsListItem[]
+}
+/**
  * Closes the program's input, so one that reads until the end of its input can finish by itself. Safe to repeat; process.write afterwards fails.
  * 
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
@@ -1750,6 +1772,7 @@ export const METHODS = {
   "mcp.call": { kind: "request", direction: "hostToSprout", params: "McpCallParams", result: "McpCallResult" },
   "openers.handle": { kind: "request", direction: "hostToSprout", params: "OpenersHandleParams", result: "OpenersHandleResult" },
   "openers.open": { kind: "request", direction: "sproutToHost", params: "OpenersOpenParams", result: "OpenersOpenResult" },
+  "parts.list": { kind: "request", direction: "sproutToHost", result: "PartsListResult" },
   "process.closeStdin": { kind: "request", direction: "sproutToHost", params: "ProcessCloseStdinParams", result: "Null" },
   "process.exit": { kind: "notification", direction: "hostToSprout", params: "ProcessExitParams" },
   "process.kill": { kind: "request", direction: "sproutToHost", params: "ProcessKillParams", result: "Null" },
@@ -1874,6 +1897,7 @@ export interface MethodTypes {
   "mcp.call": { params: McpCallParams; result: McpCallResult };
   "openers.handle": { params: OpenersHandleParams; result: OpenersHandleResult };
   "openers.open": { params: OpenersOpenParams; result: OpenersOpenResult };
+  "parts.list": { params: undefined; result: PartsListResult };
   "process.closeStdin": { params: ProcessCloseStdinParams; result: Null };
   "process.exit": { params: ProcessExitParams; result: undefined };
   "process.kill": { params: ProcessKillParams; result: Null };

@@ -110,6 +110,8 @@
   "lifecycle.saveState": { "result": { "state": { "scroll": 120 } } },
   "lifecycle.restoreState": { "params": { "state": { "scroll": 120 } }, "result": null },
 
+  "parts.list": { "result": { "parts": [{ "id": "main", "title": "Burrow", "required": true, "on": true }, { "id": "archives", "required": false, "on": false }] } },
+
   "tools.ensure": { "params": { "toolId": "ffmpeg", "version": "7.1" }, "result": { "path": "/Users/a/Library/Caches/Croft/tools/ffmpeg/7.1/ffmpeg" } },
 
   "jobs.start": { "params": { "title": "Making thumbnails", "cancellable": true }, "result": { "token": "j1" } },

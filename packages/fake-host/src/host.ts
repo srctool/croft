@@ -873,6 +873,9 @@ export class FakeHost {
         mode: this.#options.fieldMode ?? "project",
       }),
 
+      // The fake sprout has one required part, always on.
+      "parts.list": () => ({ parts: [{ id: "main", required: true, on: true }] }),
+
       "tools.ensure": () => {
         throw unavailable("tool cache");
       },
