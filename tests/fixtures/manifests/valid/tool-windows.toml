@@ -1,9 +1,8 @@
-# expect-warning: api | a tool window needs api
-# A sprout with a tool window (0.12.0). Release 0.12.0: change `api` to "^0.12" and delete the line above.
+# A sprout with a tool window (0.12.0).
 id = "test.tool-windows"
 name = "Tool windows"
 version = "1.0.0"
-api = "^0.11"
+api = "^0.12"
 license = "Apache-2.0"
 
 [[parts]]

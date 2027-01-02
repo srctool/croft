@@ -6,6 +6,8 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 
 ## [Unreleased]
 
+## [0.12.0], 2027-01-02
+
 ### Deprecated
 - **`fields.current.mode` and `fields.changed`** (one kind of field). A field no longer has a kind; what changes is whether the sprout needs a project. `fields.current` still answers `mode`, `general` for a sprout with `needsProject = false` and `project` otherwise, so a sprout made before keeps working; `fields.changed` stays in the schema but the host never sends it.
 
@@ -17,6 +19,9 @@ A test (`fr40_every_api_version_has_a_changelog_entry`) fails when `API_VERSION`
 - **`contributes.tabs`, `ui.setTabs` and the tab events** (srctool/croft, the top bar follows the active sprout). A sprout that declares `[[contributes.tabs]]` (a `part`) sends its own tabs with `ui.setTabs { tabs: [{ id, title, dirty?, closable? }], activeId? }` and Croft draws them in the top bar while that sprout is the active one; a sprout without tabs keeps the project tabs. At most 32 tabs with unique ids (1 to 128 characters), titles up to 64 characters, no icons yet; `activeId`, when given, is one of the ids; the host may coalesce quick updates; no permission. The tab ids are the sprout's own and are not Croft projects. The host tells the sprout what the user did with three notifications: `ui.tabActivated { id }`, `ui.tabClosed { id }` (the strip changes only when the sprout sends the new tabs) and `ui.tabRequested {}` (the + button). Needs the next minor, `0.12.0`; no version bump in this change.
 - **`icon` on `contributes.companions`** (srctool/croft, the companion rail). Optional path of the companion's own one-colour SVG. The rail draws it as a plain glyph in the theme's colour, not the sprout's tile; without it the rail uses the sprout's `icon` as a glyph, and without either a generic panel glyph. The rail never shows an initial. Needs `0.12.0`.
 - **`contributes.windows`, `ui.openWindow`, `ui.windowParams` and `ui.windowClosed`** (srctool/croft, tool windows). A sprout declares `[[contributes.windows]]` (`id`, `part`, `title`, `view`, and optionally `minWidth`, `minHeight`, `width`, `height`) and opens one with `ui.openWindow { id, params? }`. The host makes a separate native window that belongs to the sprout, showing only that view, with the sprout's own permissions, field and theme and no wider access; one window per `id`, so opening it again brings it forward and sends the new `params` to the sprout's views as `ui.windowParams`. The sprout is told when it closes with `ui.windowClosed`; it also closes with the sprout. An `id` the sprout did not declare fails with `-32602`. No new permission.
+
+### Version
+- **The plugin API is `0.12.0`**, for `croft-protocol`, `srctool-sprout`, `@srctool/sprout` and `@srctool/fake-host`: additions and one deprecation under 1.0 are a minor. `api = "^0.6"` to `"^0.11"` sprouts still load; `[field] modes` and `fields.current.mode` still work.
 
 ## [0.11.0], 2026-12-30
 
