@@ -177,6 +177,8 @@ export class FakeHost {
   /** The tool windows the sprout opened, by id, with the params each last got. */
   readonly windows = new Map<string, Record<string, unknown>>();
   readonly commands = new Map<string, { title: string; endpoint: string }>();
+  /** The commands whose menu item the sprout checked (`commands.setChecked`). */
+  readonly checkedCommands = new Set<string>();
   readonly jobs = new Map<
     string,
     { title: string; fraction?: number; message?: string; done: boolean; error?: string }
@@ -495,6 +497,22 @@ export class FakeHost {
           title: str(params, "title"),
           endpoint: context.endpoint,
         });
+        return null;
+      },
+      "commands.setChecked": (context, params) => {
+        const id = str(params, "id");
+        if (typeof params.checked !== "boolean") throw invalid("`checked` must be a boolean");
+        if (this.commands.get(id)?.endpoint !== context.endpoint) {
+          throw new RpcError(
+            ErrorCode.PermissionDenied,
+            "A sprout checks only the commands it owns.",
+            {
+              code: "croft-fake-host-commands-setChecked-owner",
+            },
+          );
+        }
+        if (params.checked) this.checkedCommands.add(id);
+        else this.checkedCommands.delete(id);
         return null;
       },
       "commands.execute": async (_context, params) => {

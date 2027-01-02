@@ -191,6 +191,16 @@ id: string
 title: string
 }
 /**
+ * Whether the command's menu item shows a check mark. Only for a command of the calling sprout whose `[[contributes.menus]]` entry has `toggle = true`; the host keeps it until the sprout changes it or stops.
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "CommandsSetCheckedParams".
+ */
+export interface CommandsSetCheckedParams {
+checked: boolean
+id: string
+}
+/**
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
  * via the `definition` "CompanionsViewParams".
  */
@@ -1686,6 +1696,7 @@ export const METHODS = {
   "clipboard.write": { kind: "request", direction: "sproutToHost", params: "ClipboardWriteParams", result: "Null" },
   "commands.execute": { kind: "request", direction: "both", params: "CommandsExecuteParams", result: "Json" },
   "commands.register": { kind: "request", direction: "sproutToHost", params: "CommandsRegisterParams", result: "Null" },
+  "commands.setChecked": { kind: "request", direction: "sproutToHost", params: "CommandsSetCheckedParams", result: "Null" },
   "companions.dock": { kind: "request", direction: "sproutToHost", params: "CompanionsViewParams", result: "Null" },
   "companions.hide": { kind: "request", direction: "sproutToHost", params: "CompanionsViewParams", result: "Null" },
   "companions.openWorkbench": { kind: "request", direction: "sproutToHost", params: "CompanionsViewParams", result: "Null" },
@@ -1808,6 +1819,7 @@ export interface MethodTypes {
   "clipboard.write": { params: ClipboardWriteParams; result: Null };
   "commands.execute": { params: CommandsExecuteParams; result: Json };
   "commands.register": { params: CommandsRegisterParams; result: Null };
+  "commands.setChecked": { params: CommandsSetCheckedParams; result: Null };
   "companions.dock": { params: CompanionsViewParams; result: Null };
   "companions.hide": { params: CompanionsViewParams; result: Null };
   "companions.openWorkbench": { params: CompanionsViewParams; result: Null };

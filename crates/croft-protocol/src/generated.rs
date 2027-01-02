@@ -345,6 +345,67 @@ impl<'de> ::serde::Deserialize<'de> for CommandsRegisterParamsId {
             })
     }
 }
+///Whether the command's menu item shows a check mark. Only for a command of the calling sprout whose `[[contributes.menus]]` entry has `toggle = true`; the host keeps it until the sprout changes it or stops.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct CommandsSetCheckedParams {
+    pub checked: bool,
+    pub id: CommandsSetCheckedParamsId,
+}
+///`CommandsSetCheckedParamsId`
+#[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct CommandsSetCheckedParamsId(::std::string::String);
+impl ::std::ops::Deref for CommandsSetCheckedParamsId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<CommandsSetCheckedParamsId> for ::std::string::String {
+    fn from(value: CommandsSetCheckedParamsId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for CommandsSetCheckedParamsId {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value)
+    }
+}
+impl ::std::convert::TryFrom<&str> for CommandsSetCheckedParamsId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for CommandsSetCheckedParamsId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        ::std::convert::TryFrom::try_from(value.as_str())
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for CommandsSetCheckedParamsId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::convert::TryFrom::try_from(
+                ::std::string::String::deserialize(deserializer)?,
+            )
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
 ///`CompanionsViewParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct CompanionsViewParams {
@@ -6239,6 +6300,13 @@ pub const METHODS: &[MethodInfo] = &[
         kind: MethodKind::Request,
         direction: Direction::SproutToHost,
         params: Some("CommandsRegisterParams"),
+        result: Some("Null"),
+    },
+    MethodInfo {
+        name: "commands.setChecked",
+        kind: MethodKind::Request,
+        direction: Direction::SproutToHost,
+        params: Some("CommandsSetCheckedParams"),
         result: Some("Null"),
     },
     MethodInfo {

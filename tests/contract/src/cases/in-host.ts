@@ -17,6 +17,21 @@ export const commands: Case[] = [
     },
   },
   {
+    name: "FR-69 a sprout checks the menu item of its own command",
+    async run({ call, fails }) {
+      await call("commands.register", { id: `${ID}.view.grid`, title: "Grid" });
+      assert.equal(
+        await call("commands.setChecked", { id: `${ID}.view.grid`, checked: true }),
+        null,
+      );
+      assert.equal(
+        await call("commands.setChecked", { id: `${ID}.view.grid`, checked: false }),
+        null,
+      );
+      await fails("commands.setChecked", { id: `${ID}.view.grid` }, -32602);
+    },
+  },
+  {
     name: "FR-40 a command nobody has is not found",
     async run({ fails }) {
       await fails("commands.execute", { id: `${ID}.nope` }, -32002);

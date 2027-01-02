@@ -222,6 +222,77 @@ fn fr40_commands_are_registered_under_the_sprouts_own_id() {
 }
 
 #[test]
+fn fr_69_a_sprout_checks_the_menu_item_of_its_own_command_only() {
+    let w = World::new();
+    let a = w.sprout("a", "");
+    let b = w.sprout("b", "");
+    for (sprout, id) in [
+        (&a, format!("{a}.view.grid")),
+        (&b, format!("{b}.view.list")),
+    ] {
+        w.call(
+            sprout,
+            "commands.register",
+            json!({ "id": id, "title": "T" }),
+        )
+        .unwrap();
+    }
+    let grid = format!("{a}.view.grid");
+    w.drain();
+    let on = json!({ "id": grid, "checked": true });
+    assert_eq!(
+        w.call(&a, "commands.setChecked", on.clone()),
+        Ok(Value::Null)
+    );
+    assert_eq!(w.api.checked_commands(&w.field, &a), vec![grid.clone()]);
+    assert!(w.drain().contains(&Notice::SwitchersChanged {
+        field: w.field.clone()
+    }));
+    // Said again: nothing changed, so the menu isn't built again.
+    assert_eq!(w.call(&a, "commands.setChecked", on), Ok(Value::Null));
+    assert!(w.drain().is_empty());
+    // Not a command it owns, not a command at all, or no `checked`.
+    assert_eq!(
+        w.call(
+            &b,
+            "commands.setChecked",
+            json!({ "id": grid, "checked": true })
+        ),
+        Err(-32000)
+    );
+    assert_eq!(
+        w.call(
+            &a,
+            "commands.setChecked",
+            json!({ "id": "a.no.such", "checked": true })
+        ),
+        Err(-32000)
+    );
+    assert_eq!(
+        w.call(&a, "commands.setChecked", json!({ "id": grid })),
+        Err(-32602)
+    );
+    assert_eq!(
+        w.call(
+            &a,
+            "commands.setChecked",
+            json!({ "id": grid, "checked": false })
+        ),
+        Ok(Value::Null)
+    );
+    assert!(w.api.checked_commands(&w.field, &a).is_empty());
+    // A sprout that stops takes its check marks with it.
+    w.call(
+        &a,
+        "commands.setChecked",
+        json!({ "id": grid, "checked": true }),
+    )
+    .unwrap();
+    w.api.forget(&w.field, &a);
+    assert!(w.api.checked_commands(&w.field, &a).is_empty());
+}
+
+#[test]
 fn fr40_a_command_runs_through_its_owner() {
     let w = World::new();
     let a = w.sprout(

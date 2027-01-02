@@ -17,6 +17,7 @@
   "$/progress": { "params": { "token": "thumbs", "value": { "done": 3, "total": 10 } } },
 
   "commands.register": { "params": { "id": "bloom.refresh", "title": "Refresh gallery" }, "result": null },
+  "commands.setChecked": { "params": { "id": "bloom.view.grid", "checked": true }, "result": null },
   "commands.execute": { "params": { "id": "bloom.refresh", "args": [1, "a"] }, "result": { "ok": true } },
 
   "projects.list": { "result": { "projects": [{ "id": "p1", "name": "croft", "kinds": ["rust", "git"] }] } },
