@@ -49,6 +49,7 @@ import { appInstaller, type InstalledSprout, type Installer } from "./install.ts
 import type { SproutsAction } from "./installer/croft-sprouts-page.ts";
 import { uninstallText } from "./installer/model.ts";
 import { appKeymap, type Keymap } from "./keymap.ts";
+import { createDoubleShift } from "./keys/double-shift.ts";
 import { type AppMenu, appMenu, createFakeMenu, type Menu } from "./menu.ts";
 import "./installer/croft-configure.ts";
 import "./installer/croft-sprouts-page.ts";
@@ -291,7 +292,23 @@ export class CroftApp extends LitElement {
   private readonly menuPort: AppMenu = inApp ? appMenu : createFakeMenu();
   @state() private menus: readonly Menu[] = [];
 
+  private readonly doubleShift = createDoubleShift();
+
+  /** Shift pressed twice with the focus outside the sprout's views: the sprout hears it (FR-71). */
+  private readonly onKeyUp = (event: KeyboardEvent): void => {
+    this.doubleShift.up(event, performance.now());
+  };
+
   private readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (
+      this.doubleShift.down(event, performance.now()) &&
+      !this.settingsWindow &&
+      !this.toolWindow &&
+      this.focused &&
+      this.field
+    ) {
+      void this.ui.doubleShift(this.field.id, this.focused).catch(() => {});
+    }
     if (event.key === "Escape" && this.fullScreen) {
       event.preventDefault();
       void this.ui.exitFullScreen();
@@ -337,6 +354,9 @@ export class CroftApp extends LitElement {
   override async connectedCallback(): Promise<void> {
     super.connectedCallback();
     window.addEventListener("keydown", this.onKeyDown);
+    window.addEventListener("keyup", this.onKeyUp);
+    window.addEventListener("blur", () => this.doubleShift.reset());
+    window.addEventListener("pointerdown", () => this.doubleShift.reset());
     if (!inApp) {
       const installed: Record<string, InstalledSprout[]> = {};
       if (!flags.has("first")) {
@@ -485,6 +505,7 @@ export class CroftApp extends LitElement {
 
   override disconnectedCallback(): void {
     window.removeEventListener("keydown", this.onKeyDown);
+    window.removeEventListener("keyup", this.onKeyUp);
     super.disconnectedCallback();
   }
 

@@ -36,6 +36,8 @@ export interface Ui {
   /** The user left full screen with Esc. */
   exitFullScreen(): Promise<void>;
   /** The user used a sprout's tab strip; the sprout is told (`ui.tabActivated` and the others). */
+  /** Shift was pressed twice with the focus outside the sprout's views (`ui.doubleShift`). */
+  doubleShift(field: string, sprout: string): Promise<void>;
   tabEvent(
     field: string,
     sprout: string,
@@ -90,6 +92,9 @@ export function appUi(label: string): Ui {
     exitFullScreen: async () => {
       await (await bindings()).commands.uiExitFullScreen(label);
     },
+    doubleShift: async (field, sprout) => {
+      await (await bindings()).commands.uiDoubleShift(field, sprout);
+    },
     tabEvent: async (field, sprout, kind, id) => {
       await (await bindings()).commands.uiTabEvent(field, sprout, kind, id ?? null);
     },
@@ -100,5 +105,6 @@ export const noUi: Ui = {
   watch: async () => {},
   answer: async () => {},
   exitFullScreen: async () => {},
+  doubleShift: async () => {},
   tabEvent: async () => {},
 };

@@ -235,6 +235,13 @@ pub fn ui_tab_event(
         })
 }
 
+/// The user pressed Shift twice with the focus outside the sprout's views: the sprout is told.
+#[tauri::command]
+#[specta::specta]
+pub fn ui_double_shift(api: State<'_, crate::api_cmd::ApiState>, field: String, sprout: String) {
+    api.api.double_shift(&field, &sprout);
+}
+
 /// The user left full screen with Esc: the sprout is told.
 #[tauri::command]
 #[specta::specta]

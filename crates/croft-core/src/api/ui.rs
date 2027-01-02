@@ -494,6 +494,18 @@ impl Api {
     /// The user did something in a sprout's tab strip: the sprout is told (`ui.tabActivated`,
     /// `ui.tabClosed`, `ui.tabRequested`). Anything else is refused.
     ///
+    /// The user pressed Shift twice while the focus was outside the sprout's views: the sprout is
+    /// told (`ui.doubleShift`).
+    pub fn double_shift(&self, field: &str, sprout: &str) {
+        self.notify(Notice::Deliver {
+            field: field.to_owned(),
+            sprout: sprout.to_owned(),
+            method: "ui.doubleShift",
+            params: json!({}),
+            from: None,
+        });
+    }
+
     /// # Errors
     ///
     /// `-32602` when `kind` isn't one of `activated`, `closed` or `requested`, or `id` is missing.

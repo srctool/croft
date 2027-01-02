@@ -225,6 +225,8 @@ export const commands = {
 	 *  or `requested` (the + button), and the sprout is told.
 	 */
 	uiTabEvent: (field: string, sprout: string, kind: string, id: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("ui_tab_event", { field, sprout, kind, id }, options),
+	/**  The user pressed Shift twice with the focus outside the sprout's views: the sprout is told. */
+	uiDoubleShift: (field: string, sprout: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("ui_double_shift", { field, sprout }, options),
 	/**
 	 *  The wizard is done: the main window takes the field it made, shows, and reads it; the wizard
 	 *  goes. Async because windows are changed from here.

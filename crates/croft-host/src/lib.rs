@@ -222,6 +222,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             ui_cmd::ui_answer,
             ui_cmd::ui_exit_full_screen,
             ui_cmd::ui_tab_event,
+            ui_cmd::ui_double_shift,
             fields_cmd::setup_finish,
             fields_cmd::settings_open,
             fields_cmd::shell_relay,

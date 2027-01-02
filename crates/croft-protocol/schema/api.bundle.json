@@ -2159,6 +2159,11 @@
       ],
       "type": "object"
     },
+    "UiDoubleShiftParams": {
+      "description": "The user pressed Shift twice in a row (two presses within 400 ms, with no other key between) while the sprout was in front but the focus was outside its views, for example in Croft's top bar. Pressed inside a view, the view sees the keys itself and gets no notification.",
+      "properties": {},
+      "type": "object"
+    },
     "UiFullScreenChangedParams": {
       "description": "The host tells the view that full screen began or ended, including when the user left it with Esc.",
       "properties": {
@@ -3186,6 +3191,11 @@
       "kind": "request",
       "params": "UiConfirmParams",
       "result": "UiConfirmResult"
+    },
+    "ui.doubleShift": {
+      "direction": "host-to-sprout",
+      "kind": "notification",
+      "params": "UiDoubleShiftParams"
     },
     "ui.fullScreenChanged": {
       "direction": "host-to-sprout",
