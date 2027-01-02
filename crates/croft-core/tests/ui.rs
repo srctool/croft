@@ -615,3 +615,24 @@ fn fr_68_a_declared_tool_window_resolves_to_its_view() {
     );
     assert_eq!(tool_window(&sprouts, &world.field, &s, "other"), None);
 }
+
+#[test]
+fn fr_71_the_sprout_hears_a_double_shift_from_outside_its_views() {
+    let world = World::new();
+    let s = world.sprout("one", NOTHING);
+    world.api.double_shift(&world.field, &s);
+    let mut notices = world.notices.lock().unwrap();
+    let mut got = Vec::new();
+    while let Ok(notice) = notices.try_recv() {
+        if let Notice::Deliver {
+            method,
+            params,
+            sprout,
+            ..
+        } = notice
+        {
+            got.push((sprout, method, params));
+        }
+    }
+    assert_eq!(got, [(s, "ui.doubleShift", json!({}))]);
+}

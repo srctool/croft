@@ -1394,6 +1394,15 @@ export interface UiConfirmResult {
 confirmed: boolean
 }
 /**
+ * The user pressed Shift twice in a row (two presses within 400 ms, with no other key between) while the sprout was in front but the focus was outside its views, for example in Croft's top bar. Pressed inside a view, the view sees the keys itself and gets no notification.
+ * 
+ * This interface was referenced by `PluginApiV0`'s JSON-Schema
+ * via the `definition` "UiDoubleShiftParams".
+ */
+export interface UiDoubleShiftParams {
+
+}
+/**
  * The host tells the view that full screen began or ended, including when the user left it with Esc.
  * 
  * This interface was referenced by `PluginApiV0`'s JSON-Schema
@@ -1808,6 +1817,7 @@ export const METHODS = {
   "tools.ensure": { kind: "request", direction: "sproutToHost", params: "ToolsEnsureParams", result: "ToolsEnsureResult" },
   "ui.badge": { kind: "request", direction: "sproutToHost", params: "UiBadgeParams", result: "Null" },
   "ui.confirm": { kind: "request", direction: "sproutToHost", params: "UiConfirmParams", result: "UiConfirmResult" },
+  "ui.doubleShift": { kind: "notification", direction: "hostToSprout", params: "UiDoubleShiftParams" },
   "ui.fullScreenChanged": { kind: "notification", direction: "hostToSprout", params: "UiFullScreenChangedParams" },
   "ui.input": { kind: "request", direction: "sproutToHost", params: "UiInputParams", result: "UiInputResult" },
   "ui.notify": { kind: "request", direction: "sproutToHost", params: "UiNotifyParams", result: "Null" },
@@ -1932,6 +1942,7 @@ export interface MethodTypes {
   "tools.ensure": { params: ToolsEnsureParams; result: ToolsEnsureResult };
   "ui.badge": { params: UiBadgeParams; result: Null };
   "ui.confirm": { params: UiConfirmParams; result: UiConfirmResult };
+  "ui.doubleShift": { params: UiDoubleShiftParams; result: undefined };
   "ui.fullScreenChanged": { params: UiFullScreenChangedParams; result: undefined };
   "ui.input": { params: UiInputParams; result: UiInputResult };
   "ui.notify": { params: UiNotifyParams; result: Null };

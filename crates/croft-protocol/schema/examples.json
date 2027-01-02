@@ -90,6 +90,7 @@
   "ui.setTabs": { "params": { "tabs": [{ "id": "music", "title": "Music", "dirty": false }, { "id": "photos", "title": "Photos", "closable": true }], "activeId": "music" }, "result": null },
   "ui.tabActivated": { "params": { "id": "photos" } },
   "ui.tabClosed": { "params": { "id": "photos" } },
+  "ui.doubleShift": { "params": {} },
   "ui.tabRequested": { "params": {} },
   "ui.resourceMenu": { "params": { "uris": ["croft://local/p1/a.png"], "at": { "x": 120, "y": 80 }, "items": [{ "id": "rate", "label": "Rate", "disabled": false }] }, "result": { "chosen": "rate" } },
   "ui.statusItem": { "params": { "id": "branch", "text": "main", "tooltip": "Current branch", "command": "graft.switchBranch" }, "result": null },

@@ -5066,6 +5066,32 @@ pub struct UiConfirmParams {
 pub struct UiConfirmResult {
     pub confirmed: bool,
 }
+///The user pressed Shift twice in a row (two presses within 400 ms, with no other key between) while the sprout was in front but the focus was outside its views, for example in Croft's top bar. Pressed inside a view, the view sees the keys itself and gets no notification.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(transparent)]
+pub struct UiDoubleShiftParams(
+    pub ::serde_json::Map<::std::string::String, ::serde_json::Value>,
+);
+impl ::std::ops::Deref for UiDoubleShiftParams {
+    type Target = ::serde_json::Map<::std::string::String, ::serde_json::Value>;
+    fn deref(&self) -> &::serde_json::Map<::std::string::String, ::serde_json::Value> {
+        &self.0
+    }
+}
+impl ::std::convert::From<UiDoubleShiftParams>
+for ::serde_json::Map<::std::string::String, ::serde_json::Value> {
+    fn from(value: UiDoubleShiftParams) -> Self {
+        value.0
+    }
+}
+impl ::std::convert::From<::serde_json::Map<::std::string::String, ::serde_json::Value>>
+for UiDoubleShiftParams {
+    fn from(
+        value: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
+    ) -> Self {
+        Self(value)
+    }
+}
 ///The host tells the view that full screen began or ended, including when the user left it with Esc.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 pub struct UiFullScreenChangedParams {
@@ -7001,6 +7027,13 @@ pub const METHODS: &[MethodInfo] = &[
         direction: Direction::SproutToHost,
         params: Some("UiConfirmParams"),
         result: Some("UiConfirmResult"),
+    },
+    MethodInfo {
+        name: "ui.doubleShift",
+        kind: MethodKind::Notification,
+        direction: Direction::HostToSprout,
+        params: Some("UiDoubleShiftParams"),
+        result: None,
     },
     MethodInfo {
         name: "ui.fullScreenChanged",

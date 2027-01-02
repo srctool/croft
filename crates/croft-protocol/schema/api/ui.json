@@ -17,6 +17,7 @@
     "ui.tabActivated": { "kind": "notification", "direction": "host-to-sprout", "params": "UiTabActivatedParams" },
     "ui.tabClosed": { "kind": "notification", "direction": "host-to-sprout", "params": "UiTabClosedParams" },
     "ui.tabRequested": { "kind": "notification", "direction": "host-to-sprout", "params": "UiTabRequestedParams" },
+    "ui.doubleShift": { "kind": "notification", "direction": "host-to-sprout", "params": "UiDoubleShiftParams" },
     "ui.openWindow": { "kind": "request", "direction": "sprout-to-host", "params": "UiOpenWindowParams", "result": "Null" },
     "ui.windowParams": { "kind": "notification", "direction": "host-to-sprout", "params": "UiWindowParamsParams" },
     "ui.windowClosed": { "kind": "notification", "direction": "host-to-sprout", "params": "UiWindowClosedParams" },
@@ -148,6 +149,11 @@
       "type": "object",
       "required": ["id"],
       "properties": { "id": { "type": "string", "minLength": 1 } }
+    },
+    "UiDoubleShiftParams": {
+      "description": "The user pressed Shift twice in a row (two presses within 400 ms, with no other key between) while the sprout was in front but the focus was outside its views, for example in Croft's top bar. Pressed inside a view, the view sees the keys itself and gets no notification.",
+      "type": "object",
+      "properties": {}
     },
     "UiTabRequestedParams": {
       "description": "The user pressed the + button of the strip.",
