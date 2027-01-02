@@ -132,8 +132,10 @@ fn focused(
                 && matches!(status, croft_core::sidecars::Status::Crashed)
         })
     });
+    let checked = api.api.checked_commands(field, sprout);
     Some(Focused {
         id: sprout.to_owned(),
+        checked,
         name: installed.name,
         menus: menu::contributions(&contributes),
         commands: list("commands")

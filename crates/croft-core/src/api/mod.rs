@@ -200,6 +200,8 @@ pub(crate) struct State {
     pub kinds: BTreeMap<String, BTreeSet<String>>,
     /// What sprouts reported for their switchers, by `(field, sprout, switcher id)`.
     pub switchers: BTreeMap<(String, String, String), switchers::Switcher>,
+    /// The commands whose menu item a sprout checked (`commands.setChecked`), by `(field, sprout, command)`.
+    pub checked: BTreeSet<(String, String, String)>,
     /// The folders a sprout that needs no project opened, by `(field, sprout)`: hidden projects that
     /// only that sprout sees. The last one is the sprout's active project.
     pub hidden: BTreeMap<(String, String), Vec<crate::projects::Project>>,
@@ -310,6 +312,7 @@ impl Api {
     pub fn forget(&self, field: &str, sprout: &str) {
         self.openers_forget(field, sprout);
         self.switchers_forget(field, sprout);
+        self.checked_forget(field, sprout);
         // The folders it opened itself go with it.
         self.lock()
             .hidden
@@ -618,6 +621,7 @@ const SERVED: &[&str] = &[
     "workbench.setLayout",
     "workbench.current",
     "providers.call",
+    "commands.setChecked",
     "switchers.setItems",
     "switchers.setCurrent",
     "providers.available",
