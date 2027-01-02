@@ -28,6 +28,7 @@ mod images;
 mod jobs;
 mod live;
 mod openers;
+mod parts_api;
 mod process;
 mod projects;
 mod providers;
@@ -490,6 +491,7 @@ impl Api {
             "storage" => self.storage(origin, method),
             "tools" => self.tools(origin, params),
             "fields" => self.fields_call(origin),
+            "parts" => self.parts_call(origin),
             "jobs" => self.jobs(origin, method, params),
             "process" => self.process(origin, &permissions, method, params),
             "terminal" => self.terminal(origin, &permissions, method, params),
@@ -609,6 +611,7 @@ const SERVED: &[&str] = &[
     "storage.usage",
     "tools.ensure",
     "fields.current",
+    "parts.list",
     "jobs.start",
     "jobs.update",
     "jobs.finish",

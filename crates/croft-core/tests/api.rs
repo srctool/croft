@@ -222,6 +222,31 @@ fn fr40_commands_are_registered_under_the_sprouts_own_id() {
 }
 
 #[test]
+fn fr_70_a_sprout_reads_which_of_its_parts_are_on() {
+    let w = World::new();
+    let id = w.sprout(
+        "p",
+        "\n[[parts]]\nid = \"extra\"\ntitle = \"Extra\"\ndefault = false\n",
+    );
+    let list = |w: &World| w.call(&id, "parts.list", json!({})).unwrap();
+    let mut got = list(&w)["parts"].clone();
+    assert_eq!(
+        got[0],
+        json!({ "id": "main", "required": true, "on": true })
+    );
+    assert_eq!(
+        got[1],
+        json!({ "id": "extra", "title": "Extra", "required": false, "on": false })
+    );
+    Sprouts::new(w.paths.clone())
+        .set_parts(&w.field, &id, &["main".to_owned(), "extra".to_owned()])
+        .unwrap();
+    got = list(&w)["parts"].clone();
+    assert_eq!(got[1]["on"], json!(true));
+    assert_eq!(got.as_array().unwrap().len(), 2);
+}
+
+#[test]
 fn fr40_a_command_runs_through_its_owner() {
     let w = World::new();
     let a = w.sprout(
